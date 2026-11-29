@@ -145,6 +145,7 @@ describe("Design System Quality Gates", () => {
       const declarations = [...source.matchAll(/(?:^|[;{}])\s*transition(?:-[\w-]+)?\s*:\s*([^;{}]+);/g)].map((match) => match[1]);
       for (const declaration of declarations) {
         expect(declaration).toMatch(/(?:var\(--transition-[\w-]+\)|\bnone\b)/);
+        expect(declaration, `${filePath} appends duplicate easing after --transition-* token`).not.toMatch(/var\(--transition-[\w-]+\)\s+(?:ease(?:-in(?:-out)?|-out)?|linear|cubic-bezier\(|steps\()/i);
       }
       const autofillRule = /[^{}]*autofill[^{}]*\{[^}]*5000s[^}]*\}/gi;
       expect(source.replace(autofillRule, "")).not.toMatch(/transition[^:]*:[^;{}]*\d+(?:\.\d+)?(?:ms|s)/i);

@@ -127,7 +127,7 @@
 .chevron {
   color: var(--text-secondary);
   flex-shrink: 0;
-  transition: transform var(--transition-base) ease;
+  transition: transform var(--transition-base);
 }
 
 .chevronOpen {

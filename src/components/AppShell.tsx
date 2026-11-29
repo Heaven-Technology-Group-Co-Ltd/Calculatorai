@@ -200,9 +200,9 @@ export function AppShell() {
       <Sidebar
         lang={lang}
         activeLevel={activeLevel}
-        setActiveLevel={(level) => { setActiveLevel(level); if (window.innerWidth <= 640) setShowSidebar(false); }}
+        setActiveLevel={(level) => { setActiveLevel(level); if (isMobile) setShowSidebar(false); }}
         activeDepartment={activeDepartment}
-        setActiveDepartment={(department) => { setActiveDepartment(department); if (window.innerWidth <= 640) setShowSidebar(false); }}
+        setActiveDepartment={(department) => { setActiveDepartment(department); if (isMobile) setShowSidebar(false); }}
         departments={departments}
         onShowHistory={() => setShowHistory(true)}
         onShowInfo={() => setShowModal(true)}

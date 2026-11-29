@@ -363,7 +363,7 @@
   height: 100%;
   border-radius: 6px;
   background: linear-gradient(90deg, var(--secondary), var(--primary));
-  transition: width var(--transition-slow) ease;
+  transition: width var(--transition-slow);
 }
 .funnelStageCount {
   width: 50px;
@@ -414,7 +414,7 @@
   font-size: var(--fs-1);
   font-weight: 500;
   cursor: pointer;
-  transition: all var(--transition-fast) ease;
+  transition: all var(--transition-fast);
 }
 .chip:hover {
   background: var(--ursa-primary-alpha-08);

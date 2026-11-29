@@ -19,9 +19,9 @@
   user-select: none;
   cursor: pointer;
   transition:
-    background var(--transition-base) ease,
-    border-color var(--transition-base) ease,
-    color var(--transition-base) ease;
+    background var(--transition-base),
+    border-color var(--transition-base),
+    color var(--transition-base);
   position: relative;
   overflow: hidden;
 }
@@ -39,7 +39,7 @@
     transparent 60%
   );
   transform: translateX(-100%);
-  transition: transform var(--transition-slow) ease;
+  transition: transform var(--transition-slow);
   pointer-events: none;
 }
 
@@ -92,9 +92,9 @@
   background: var(--ursa-text-alpha-04);
   border: 1px solid var(--ursa-text-alpha-06);
   transition:
-    background var(--transition-base) ease,
-    border-color var(--transition-base) ease,
-    color var(--transition-base) ease;
+    background var(--transition-base),
+    border-color var(--transition-base),
+    color var(--transition-base);
 }
 
 .sectionTrigger:hover .sectionCount {
@@ -114,8 +114,8 @@
   flex-shrink: 0;
   opacity: 0.4;
   transition:
-    opacity var(--transition-base) ease,
-    color var(--transition-base) ease;
+    opacity var(--transition-base),
+    color var(--transition-base);
 }
 
 .sectionTrigger:hover .sectionChevron {
@@ -152,7 +152,7 @@
 .sectionContent::-webkit-scrollbar-thumb {
   background: var(--ursa-primary-alpha-12);
   border-radius: 999px;
-  transition: background var(--transition-base) ease;
+  transition: background var(--transition-base);
 }
 .sectionContent::-webkit-scrollbar-thumb:hover {
   background: var(--ursa-primary-alpha-30);

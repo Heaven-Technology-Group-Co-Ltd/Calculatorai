@@ -135,7 +135,7 @@
 .scrollNav::-webkit-scrollbar-thumb {
   background: var(--ursa-primary-alpha-12);
   border-radius: 999px;
-  transition: background var(--transition-base) ease;
+  transition: background var(--transition-base);
 }
 .scrollNav::-webkit-scrollbar-thumb:hover {
   background: var(--ursa-primary-alpha-30);
@@ -159,7 +159,7 @@
   border: 1px solid var(--border);
   color: var(--text-secondary);
   cursor: pointer;
-  transition: all var(--transition-base) ease;
+  transition: all var(--transition-base);
 }
 
 .logoutBtn:hover {

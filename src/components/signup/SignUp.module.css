@@ -107,7 +107,7 @@
   color: var(--text);
   font-size: var(--fs-3);
   font-family: inherit;
-  transition: border-color var(--transition-base) ease, box-shadow var(--transition-base) ease;
+  transition: border-color var(--transition-base), box-shadow var(--transition-base);
   min-height: 46px;
   box-sizing: border-box;
 }
@@ -152,7 +152,7 @@
   font-family: inherit;
   background: var(--primary);
   color: var(--bg);
-  transition: filter var(--transition-base) ease, box-shadow var(--transition-base) ease, transform var(--transition-fast) ease;
+  transition: filter var(--transition-base), box-shadow var(--transition-base), transform var(--transition-fast);
   min-height: 48px;
   cursor: pointer;
   display: flex;
@@ -215,7 +215,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--space-12);
-  transition: background var(--transition-base) ease, border-color var(--transition-base) ease;
+  transition: background var(--transition-base), border-color var(--transition-base);
   min-height: 48px;
 }
 
@@ -247,7 +247,7 @@
   color: var(--primary);
   font-weight: 600;
   text-decoration: none;
-  transition: opacity var(--transition-base) ease;
+  transition: opacity var(--transition-base);
 }
 
 .footerLink:hover {

@@ -152,7 +152,7 @@
   background: var(--primary);
   color: var(--bg);
   cursor: pointer;
-  transition: filter var(--transition-base) ease, box-shadow var(--transition-base) ease, transform var(--transition-fast) ease;
+  transition: filter var(--transition-base), box-shadow var(--transition-base), transform var(--transition-fast);
   min-height: 48px;
   text-decoration: none;
 }

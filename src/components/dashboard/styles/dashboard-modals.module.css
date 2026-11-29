@@ -56,7 +56,7 @@
   padding: var(--space-4);
   line-height: 1;
   border-radius: 6px;
-  transition: color var(--transition-fast) ease, background var(--transition-fast) ease;
+  transition: color var(--transition-fast), background var(--transition-fast);
 }
 .closeBtn:hover {
   color: var(--text);
@@ -105,7 +105,7 @@
   resize: vertical;
   min-height: 120px;
   box-sizing: border-box;
-  transition: border-color var(--transition-fast) ease;
+  transition: border-color var(--transition-fast);
 }
 .modalTextarea:focus {
   border-color: var(--ursa-primary-alpha-35);
@@ -127,7 +127,7 @@
   outline: none;
   box-sizing: border-box;
   cursor: pointer;
-  transition: border-color var(--transition-fast) ease;
+  transition: border-color var(--transition-fast);
 }
 .modalSelect:focus {
   border-color: var(--ursa-primary-alpha-35);
@@ -151,7 +151,7 @@
   font-weight: 500;
   font-family: inherit;
   cursor: pointer;
-  transition: all var(--transition-fast) ease;
+  transition: all var(--transition-fast);
 }
 .btnCancel:hover {
   background: var(--ursa-primary-alpha-06);
@@ -168,7 +168,7 @@
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
-  transition: all var(--transition-fast) ease;
+  transition: all var(--transition-fast);
 }
 .btnPrimary:hover {
   background: var(--ursa-primary-alpha-22);
@@ -188,7 +188,7 @@
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
-  transition: all var(--transition-fast) ease;
+  transition: all var(--transition-fast);
 }
 .btnDanger:hover {
   background: var(--ursa-error-alpha-22);

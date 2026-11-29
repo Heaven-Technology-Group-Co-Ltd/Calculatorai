@@ -21,8 +21,8 @@
   overflow: hidden;
   opacity: 1;
   transform: scale(1);
-  transition: opacity var(--transition-slow) cubic-bezier(0.22, 1, 0.36, 1),
-              transform var(--transition-slow) cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity var(--transition-slow),
+              transform var(--transition-slow);
 }
 
 .container.exiting {
@@ -112,7 +112,7 @@
   width: clamp(12px, 3vw, 18px);
   height: 3px;
   border-radius: 2px;
-  transition: background var(--transition-base) ease;
+  transition: background var(--transition-base);
 }
 
 .segmentFilled {
@@ -131,7 +131,7 @@
   letter-spacing: 0.16em;
   color: var(--text-secondary);
   text-transform: uppercase;
-  transition: opacity var(--transition-base) ease;
+  transition: opacity var(--transition-base);
   min-height: 1.3em;
   user-select: none;
 }
@@ -149,10 +149,10 @@
   letter-spacing: 0.22em;
   border-radius: 4px;
   cursor: pointer;
-  transition: opacity var(--transition-slow) ease,
-              transform var(--transition-slow) cubic-bezier(0.22, 1, 0.36, 1),
-              background var(--transition-base) ease,
-              color var(--transition-base) ease;
+  transition: opacity var(--transition-slow),
+              transform var(--transition-slow),
+              background var(--transition-base),
+              color var(--transition-base);
   user-select: none;
 }
 
@@ -186,6 +186,6 @@
     transition: none;
   }
   .exploreBtn {
-    transition: opacity var(--transition-fast) ease;
+    transition: opacity var(--transition-fast);
   }
 }
