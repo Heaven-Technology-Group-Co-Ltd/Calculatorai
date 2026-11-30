@@ -70,3 +70,42 @@ describe("dashboard proxy gate", () => {
     expect(response.status).toBe(503);
   });
 });
+
+describe("desktop shell CORS", () => {
+  const desktopOrigin = "http://tauri.localhost";
+
+  function request(method = "GET", origin?: string) {
+    return new NextRequest("https://calculatorai.click/api/health", {
+      method,
+      ...(origin === undefined ? {} : { headers: { origin } }),
+    });
+  }
+
+  it("echoes the desktop origin with credentials allowed", async () => {
+    const response = await proxy(request("GET", desktopOrigin));
+
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe(desktopOrigin);
+    expect(response.headers.get("Access-Control-Allow-Credentials")).toBe("true");
+    expect(response.headers.get("Vary")).toContain("Origin");
+  });
+
+  it("answers the preflight without reaching the route", async () => {
+    const response = await proxy(request("OPTIONS", desktopOrigin));
+
+    expect(response.status).toBe(204);
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBe(desktopOrigin);
+  });
+
+  it("stays silent for origins outside the allowlist", async () => {
+    const response = await proxy(request("GET", "https://evil.example"));
+
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBeNull();
+    expect(response.headers.get("Access-Control-Allow-Credentials")).toBeNull();
+  });
+
+  it("stays silent when no origin is sent", async () => {
+    const response = await proxy(request("GET"));
+
+    expect(response.headers.get("Access-Control-Allow-Origin")).toBeNull();
+  });
+});
