@@ -17,7 +17,8 @@
     "lint:fix": "eslint --fix",
     "type-check": "tsc --noEmit",
     "test": "vitest run",
-    "guardrails": "vitest run src/lib/quality-gates.test.ts"
+    "guardrails": "vitest run src/lib/quality-gates.test.ts",
+    "dev:desktop": "pnpm --filter premium-calculator-desktop tauri dev"
   },
   "dependencies": {
     "@heroicons/react": "^2.2.0",

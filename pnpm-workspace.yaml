@@ -1,6 +1,7 @@
 packages:
   - "."
   - "discord-bot"
+  - "desktop"
 
 allowBuilds:
   esbuild: true
