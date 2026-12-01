@@ -12,8 +12,7 @@ vi.mock("@/lib/stripe", () => ({ getStripe: mocks.getStripe }));
 vi.mock("@/lib/rate-limiter", () => ({
   checkRateLimit: mocks.quota,
 }));
-vi.mock("next-auth", () => ({ getServerSession: vi.fn().mockResolvedValue(null) }));
-vi.mock("@/lib/auth-options", () => ({ authOptions: {} }));
+vi.mock("@/lib/auth-session", () => ({ getSessionFromRequest: vi.fn().mockResolvedValue(null) }));
 
 import { POST } from "./route";
 

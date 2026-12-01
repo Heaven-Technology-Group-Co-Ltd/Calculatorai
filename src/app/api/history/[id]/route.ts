@@ -5,8 +5,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth-options";
+import { getSessionFromRequest } from "@/lib/auth-session";
 import { getSupabaseAdmin } from "@/lib/supabase-client";
 import {
   successResponse,
@@ -23,11 +22,11 @@ function getUserId(session: unknown): string | null {
 }
 
 export async function DELETE(
-  _request: NextRequest,
+  request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getSessionFromRequest(request);
     const userId = getUserId(session);
     if (!userId) {
       return unauthorizedResponse();
