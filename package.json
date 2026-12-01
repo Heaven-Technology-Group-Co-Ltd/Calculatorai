@@ -25,6 +25,7 @@
     "@supabase/supabase-js": "^2.106.1",
     "@types/canvas-confetti": "^1.9.0",
     "bcryptjs": "^3.0.3",
+    "better-auth": "^1.7.29",
     "canvas-confetti": "^1.9.4",
     "framer-motion": "^12.36.0",
     "lucide-react": "^0.577.0",
