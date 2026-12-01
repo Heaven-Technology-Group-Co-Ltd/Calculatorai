@@ -38,8 +38,17 @@ ON CONFLICT (provider, provider_account_id) DO NOTHING;
 CREATE OR REPLACE FUNCTION public.sync_user_flags() RETURNS TRIGGER AS $$
 BEGIN
   IF TG_OP = 'INSERT' THEN
-    NEW.role   := CASE WHEN NEW.is_admin  THEN 'admin' ELSE 'user' END;
-    NEW.banned := COALESCE(NEW.is_banned, FALSE);
+    IF NEW.role = 'admin' THEN
+      NEW.is_admin := TRUE;
+    END IF;
+    IF COALESCE(NEW.banned, FALSE) THEN
+      NEW.is_banned := TRUE;
+    END IF;
+    NEW.role   := CASE WHEN NEW.is_admin THEN 'admin' ELSE 'user' END;
+    NEW.banned := NEW.is_banned;
+    IF NEW.banned_reason IS NOT NULL THEN
+      NEW.ban_reason := NEW.banned_reason;
+    END IF;
     RETURN NEW;
   END IF;
   IF NEW.is_admin IS DISTINCT FROM OLD.is_admin THEN
@@ -51,6 +60,11 @@ BEGIN
     NEW.banned := NEW.is_banned;
   ELSIF NEW.banned IS DISTINCT FROM OLD.banned THEN
     NEW.is_banned := NEW.banned;
+  END IF;
+  IF NEW.banned_reason IS DISTINCT FROM OLD.banned_reason THEN
+    NEW.ban_reason := NEW.banned_reason;
+  ELSIF NEW.ban_reason IS DISTINCT FROM OLD.ban_reason THEN
+    NEW.banned_reason := NEW.ban_reason;
   END IF;
   RETURN NEW;
 END; $$ LANGUAGE plpgsql;
