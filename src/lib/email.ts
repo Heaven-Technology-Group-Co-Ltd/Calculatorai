@@ -7,6 +7,8 @@
  */
 
 const RESEND_ENDPOINT = "https://api.resend.com/emails";
+const SEND_TIMEOUT_MS = 10_000;
+const MAX_ERROR_BODY = 500;
 
 export class EmailConfigError extends Error {
   constructor(message: string) {
@@ -31,12 +33,21 @@ interface EmailMessage {
   html: string;
 }
 
+function nonEmpty(value: string | undefined): string | undefined {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : undefined;
+}
+
 export function senderAddress(baseUrl: string): string {
-  return process.env.EMAIL_FROM ?? process.env.SMTP_FROM ?? `"Premium Math Calculator" <noreply@${new URL(baseUrl).hostname}>`;
+  return (
+    nonEmpty(process.env.EMAIL_FROM) ??
+    nonEmpty(process.env.SMTP_FROM) ??
+    `"Premium Math Calculator" <noreply@${new URL(baseUrl).hostname}>`
+  );
 }
 
 export async function sendEmail(message: EmailMessage): Promise<void> {
-  const apiKey = process.env.EMAIL_API_KEY;
+  const apiKey = nonEmpty(process.env.EMAIL_API_KEY);
   if (!apiKey) throw new EmailConfigError("EMAIL_API_KEY is not set");
 
   const response = await fetch(RESEND_ENDPOINT, {
@@ -51,9 +62,17 @@ export async function sendEmail(message: EmailMessage): Promise<void> {
       subject: message.subject,
       html: message.html,
     }),
+    signal: AbortSignal.timeout(SEND_TIMEOUT_MS),
   });
 
   if (!response.ok) {
-    throw new EmailSendError(`Resend rejected the email (${response.status})`, response.status);
+    const detail = await response.text().catch(() => "");
+    const trimmed = detail.trim().slice(0, MAX_ERROR_BODY);
+    throw new EmailSendError(
+      trimmed
+        ? `Resend rejected the email (${response.status}): ${trimmed}`
+        : `Resend rejected the email (${response.status})`,
+      response.status,
+    );
   }
 }
