@@ -16,6 +16,8 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { useLanguage } from "@/lib/LanguageContext";
+import { authClient } from "@/lib/auth-client";
+import { canPurchasePlan, type CheckoutPlanId } from "@/lib/plans";
 import { formulas } from "@/lib/formulas/registry";
 import { apiPost } from "@/lib/api-client";
 import styles from "./Purchase.module.css";
@@ -71,16 +73,28 @@ const plans = [
   },
 ];
 
-export function PurchaseClient() {
+export function PurchaseClient({ initialSelectedPlan = "yearly" }: { initialSelectedPlan?: string } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isCanceled = searchParams.get("canceled") === "true";
   const { language: lang } = useLanguage();
-  const [selectedPlan, setSelectedPlan] = useState<string>("yearly");
+  const { data: session } = authClient.useSession();
+  const currentPlan = session?.user?.plan ?? "free";
+  const isPurchasable = (planId: string) => canPurchasePlan(currentPlan, planId as CheckoutPlanId);
+  const currentPlanLabel = plans.find((p) => p.id === currentPlan)?.name[lang as "en" | "th"] ?? null;
+  const [selectedPlan, setSelectedPlan] = useState<string>(initialSelectedPlan);
+  // The session resolves after mount, so a stored selection can be locked by
+  // then; derive the effective one instead of syncing it back into state.
+  const effectiveSelectedPlan = isPurchasable(selectedPlan)
+    ? selectedPlan
+    : (plans.find((p) => p.highlighted && isPurchasable(p.id))?.id ??
+      plans.find((p) => isPurchasable(p.id))?.id ??
+      "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handlePurchase = useCallback(async (planId: string) => {
+    if (!canPurchasePlan(currentPlan, planId as CheckoutPlanId)) return;
     setSelectedPlan(planId);
     setLoading(true);
     setError(null);
@@ -103,7 +117,7 @@ export function PurchaseClient() {
       
       setLoading(false);
     }
-  }, []);
+  }, [currentPlan]);
 
   return (
     <div className={styles.container}>
@@ -137,7 +151,10 @@ export function PurchaseClient() {
       <div className={styles.planGrid}>
         {plans.map(pkg => {
           const Icon = pkg.icon;
-          const isActive = selectedPlan === pkg.id;
+          const isCurrent = pkg.id === currentPlan;
+          const purchasable = isPurchasable(pkg.id);
+          const locked = isCurrent || !purchasable;
+          const isActive = !locked && effectiveSelectedPlan === pkg.id;
           const planName = pkg.name[lang as "en" | "th"] || pkg.name.en;
           const planDesc = pkg.description[lang as "en" | "th"] || pkg.description.en;
           const planPeriod = pkg.period[lang as "en" | "th"] || pkg.period.en;
@@ -146,19 +163,28 @@ export function PurchaseClient() {
             <div
               key={pkg.id}
               role="button"
-              tabIndex={0}
-              onClick={() => setSelectedPlan(pkg.id)}
+              aria-disabled={locked}
+              tabIndex={locked ? -1 : 0}
+              onClick={() => { if (!locked) setSelectedPlan(pkg.id); }}
               onKeyDown={(e) => {
+                if (locked) return;
                 if (e.key === "Enter" || e.key === " ") {
                   e.preventDefault();
                   setSelectedPlan(pkg.id);
                 }
               }}
-              className={`${styles.planCard} ${pkg.highlighted ? styles.active : ""} ${loading ? styles.planCardDisabled : ""} ${isActive ? styles.planCardActive : ""}`}
+              className={`${styles.planCard} ${pkg.highlighted ? styles.active : ""} ${loading || locked ? styles.planCardDisabled : ""} ${isActive ? styles.planCardActive : ""}`}
               style={{
                 transform: isActive ? "scale(0.97)" : "scale(1)",
               }}
             >
+              {/* ── Current Plan Badge ── */}
+              {isCurrent && (
+                <span className={styles.currentPlanBadge}>
+                  <Check size={14} />
+                  {lang === "th" ? "แพ็กเกจปัจจุบัน" : "Current Plan"}
+                </span>
+              )}
               {/* ── Highlight Background ── */}
               {pkg.highlighted && (
                 <div
@@ -227,11 +253,18 @@ export function PurchaseClient() {
                 aria-hidden="true"
                 className={`${styles.selectCardBtn} ${isActive ? styles.selectedCardBtn : ""}`}
               >
-                {isActive ? (
+                {isCurrent ? (
+                  <>
+                    <Check size={16} />
+                    {lang === "th" ? "แพ็กเกจปัจจุบันของคุณ" : "Your current plan"}
+                  </>
+                ) : isActive ? (
                   <>
                     <Check size={16} />
                     {lang === "th" ? "เลือกแพ็กเกจนี้แล้ว" : "Selected"}
                   </>
+                ) : locked ? (
+                  lang === "th" ? "มีแพ็กเกจสูงกว่าอยู่แล้ว" : "Included in your plan"
                 ) : (
                   lang === "th" ? `เลือก ${planName}` : `Select ${planName}`
                 )}
@@ -243,22 +276,34 @@ export function PurchaseClient() {
 
       {/* ── Single Checkout CTA (F-21) ── */}
       {(() => {
-        const activePlan = plans.find((p) => p.id === selectedPlan) || plans[1];
-        const aName = activePlan.name[lang as "en" | "th"] || activePlan.name.en;
-        const aPrice = activePlan.price[lang as "en" | "th"] || activePlan.price.en;
+        const activePlan = plans.find((p) => p.id === effectiveSelectedPlan);
+        const aName = activePlan ? activePlan.name[lang as "en" | "th"] || activePlan.name.en : "";
+        const aPrice = activePlan ? activePlan.price[lang as "en" | "th"] || activePlan.price.en : "";
+        const noUpgrade = !activePlan;
         return (
           <div className={styles.checkoutActionWrap}>
+            {currentPlanLabel && (
+              <p className={styles.currentPlanBanner} role="status">
+                {lang === "th" ? "แพ็กเกจปัจจุบันของคุณ: " : "Current Plan: "}
+                <strong>{currentPlanLabel}</strong>
+              </p>
+            )}
             <button
               type="button"
               className={styles.checkoutSubmitBtn}
-              disabled={loading}
-              onClick={() => handlePurchase(activePlan.id)}
+              disabled={loading || noUpgrade}
+              onClick={() => { if (activePlan) void handlePurchase(activePlan.id); }}
             >
               {loading ? (
                 <span className={styles.checkoutPending}>
                   <Loader2 size={18} className="spin-animation" />
                   {lang === "th" ? "กำลังนำทางไปหน้าชำระเงิน..." : "Redirecting to checkout..."}
                 </span>
+              ) : noUpgrade ? (
+                <>
+                  <Check size={18} />
+                  {lang === "th" ? `คุณมีแพ็กเกจ ${currentPlanLabel ?? ""} อยู่แล้ว` : "You already have the highest plan"}
+                </>
               ) : (
                 <>
                   <Sparkles size={18} />

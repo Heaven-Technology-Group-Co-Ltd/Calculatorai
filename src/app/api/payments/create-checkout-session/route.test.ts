@@ -3,7 +3,12 @@ import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => {
   const create = vi.fn().mockResolvedValue({ id: "cs_test_1", url: "https://checkout.stripe.com/c/pay/1" });
-  return { maintenance: vi.fn(), quota: vi.fn(), create, getStripe: vi.fn(() => ({ checkout: { sessions: { create } } })) };
+  return {
+    maintenance: vi.fn(), quota: vi.fn(), create,
+    getStripe: vi.fn(() => ({ checkout: { sessions: { create } } })),
+    getSessionFromRequest: vi.fn().mockResolvedValue(null),
+    userPlan: { value: null as string | null },
+  };
 });
 
 vi.mock("@/lib/admin/state", () => ({ readMaintenanceState: mocks.maintenance }));
@@ -12,15 +17,24 @@ vi.mock("@/lib/stripe", () => ({ getStripe: mocks.getStripe }));
 vi.mock("@/lib/rate-limiter", () => ({
   checkRateLimit: mocks.quota,
 }));
-vi.mock("@/lib/auth-session", () => ({ getSessionFromRequest: vi.fn().mockResolvedValue(null) }));
+vi.mock("@/lib/auth-session", () => ({ getSessionFromRequest: mocks.getSessionFromRequest }));
+vi.mock("@/lib/supabase-client", () => ({
+  getSupabaseAdmin: () => ({
+    from: () => ({
+      select: () => ({
+        eq: () => ({ maybeSingle: async () => ({ data: { plan: mocks.userPlan.value }, error: null }) }),
+      }),
+    }),
+  }),
+}));
 
 import { POST } from "./route";
 
-function post(host: string, successUrl: string, cancelUrl: string): NextRequest {
+function post(host: string, successUrl: string, cancelUrl: string, planId = "monthly"): NextRequest {
   return new NextRequest(`https://${host}/api/payments/create-checkout-session`, {
     method: "POST",
     headers: { "content-type": "application/json", host, "x-forwarded-for": "10.0.0.1" },
-    body: JSON.stringify({ planId: "monthly", successUrl, cancelUrl }),
+    body: JSON.stringify({ planId, successUrl, cancelUrl }),
   });
 }
 
@@ -29,6 +43,8 @@ describe("POST /api/payments/create-checkout-session", () => {
     vi.clearAllMocks();
     mocks.maintenance.mockResolvedValue({ maintenanceMode: false });
     mocks.quota.mockResolvedValue({ allowed: true, remaining: 19, retryAfter: 0 });
+    mocks.getSessionFromRequest.mockResolvedValue(null);
+    mocks.userPlan.value = null;
     process.env.NEXT_PUBLIC_APP_URL = "https://app.example";
   });
 
@@ -93,5 +109,40 @@ describe("POST /api/payments/create-checkout-session", () => {
 
     expect(res.status).toBe(200);
     expect(mocks.create).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("owned-plan guard", () => {
+  const signedIn = { user: { id: "user-1" } };
+
+  beforeEach(() => {
+    mocks.maintenance.mockResolvedValue({ maintenanceMode: false });
+    mocks.quota.mockResolvedValue({ allowed: true, remaining: 19, retryAfter: 0 });
+    mocks.getSessionFromRequest.mockResolvedValue(signedIn);
+    process.env.NEXT_PUBLIC_APP_URL = "https://app.example";
+  });
+
+  afterEach(() => vi.clearAllMocks());
+
+  it("rejects re-buying the owned plan with 409", async () => {
+    mocks.userPlan.value = "lifetime";
+    const res = await POST(post("app.example", "https://app.example/paid", "https://app.example/cancel", "lifetime"));
+    expect(res.status).toBe(409);
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects downgrades and unlocks upgrades", async () => {
+    mocks.userPlan.value = "yearly";
+    expect((await POST(post("app.example", "https://app.example/paid", "https://app.example/cancel", "monthly"))).status).toBe(409);
+    expect(mocks.create).not.toHaveBeenCalled();
+    mocks.userPlan.value = "monthly";
+    expect((await POST(post("app.example", "https://app.example/paid", "https://app.example/cancel", "yearly"))).status).toBe(200);
+    expect(mocks.create).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps guest checkout open", async () => {
+    mocks.getSessionFromRequest.mockResolvedValue(null);
+    mocks.userPlan.value = "lifetime";
+    expect((await POST(post("app.example", "https://app.example/paid", "https://app.example/cancel", "lifetime"))).status).toBe(200);
   });
 });
