@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { useSession, signIn } from "next-auth/react";
+import { authClient } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -44,7 +44,7 @@ export function signupFieldForServerCode(code: string | undefined): SignUpField 
 }
 
 export function SignUpClient() {
-  const { data: session } = useSession();
+  const { data: session } = authClient.useSession();
   const router = useRouter();
   const { language: lang } = useLanguage();
 
@@ -338,7 +338,7 @@ export function SignUpClient() {
         <motion.button
           className={styles.googleBtn}
           type="button"
-          onClick={() => signIn("google", { callbackUrl: "/" })}
+          onClick={() => authClient.signIn.social({ provider: "google", callbackURL: "/" })}
           variants={fadeSlideUp}
           custom={7}
           initial="hidden"

@@ -17,11 +17,10 @@ export const dynamic = "force-dynamic";
 
 import { NextRequest } from "next/server";
 import { getClientIpFromHeaders } from "@/lib/client-ip";
+import { getSessionFromRequest } from "@/lib/auth-session";
 import { z } from "zod";
 import { getStripe } from "@/lib/stripe";
 
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth-options";
 import { CHECKOUT_PLAN_IDS, getCheckoutPlan,  } from "@/lib/plans";
 import { successResponse, badRequestResponse, badGatewayResponse, serverErrorResponse,  } from "@/lib/api-response";
 
@@ -86,7 +85,7 @@ export async function POST(request: NextRequest) {
     }
 
     // ── Get user session (optional — for guest checkout) ────────────────
-    const session = await getServerSession(authOptions);
+    const session = await getSessionFromRequest(request);
     const userId = (session?.user as { id?: string } | undefined)?.id;
 
     const plan = getCheckoutPlan(planId);

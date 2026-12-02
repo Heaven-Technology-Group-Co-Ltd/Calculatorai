@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useDashboardContext } from "./DashboardProvider";
 import { useDashboardT } from "./i18n/useDashboardT";
-import { useSession } from "next-auth/react";
+import { authClient } from "@/lib/auth-client";
 import styles from "./styles/dashboard-shell.module.css";
 
 type TabId = "overview" | "analytics" | "finance" | "users" | "settings";
@@ -30,7 +30,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
   const { activeTab, setActiveTab, dateRange, setDateRange } = useDashboardContext();
   const { t } = useDashboardT();
   const router = useRouter();
-  const { data: session } = useSession();
+  const { data: session } = authClient.useSession();
   const adminName = session?.user?.name || "Admin";
   const adminInitial = adminName.charAt(0).toUpperCase();
 

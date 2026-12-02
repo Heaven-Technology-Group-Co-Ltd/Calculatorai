@@ -15,8 +15,7 @@ export const dynamic = "force-dynamic";
 import { NextRequest } from "next/server";
 import { getStripe } from "@/lib/stripe";
 import { getClientIpFromHeaders } from "@/lib/client-ip";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth-options";
+import { getSessionFromRequest } from "@/lib/auth-session";
 import {
   successResponse,
   badRequestResponse,
@@ -55,7 +54,7 @@ export async function GET(request: NextRequest) {
     }
 
     // Guest checkouts stay readable by id; a signed-in caller only sees their own.
-    const session = await getServerSession(authOptions);
+    const session = await getSessionFromRequest(request);
     const userId = (session?.user as { id?: string } | undefined)?.id;
     const ownerId = checkoutSession.metadata?.user_id;
     if (ownerId && ownerId !== "guest" && ownerId !== userId) {

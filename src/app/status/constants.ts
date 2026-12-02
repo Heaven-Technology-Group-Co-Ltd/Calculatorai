@@ -20,8 +20,8 @@ export const SERVICE_META: {
 }[] = [
   { id: "supabase", label: "Supabase", icon: Database, color: "#E8B896", hint: "Postgres + Auth" },
   { id: "stripe", label: "Stripe", icon: Shield, color: "#D4A045", hint: "Payments API" },
-  { id: "smtp", label: "SMTP", icon: Mail, color: "#7DD3FC", hint: "Email delivery" },
-  { id: "nextjs", label: "Next.js", icon: Globe, color: "#86EFAC", hint: "App server" },
+  { id: "smtp", label: "Resend API", icon: Mail, color: "#7DD3FC", hint: "API reachability" },
+  { id: "nextjs", label: "App server", icon: Globe, color: "#86EFAC", hint: "Runtime health" },
 ];
 
 export const RANGES: { id: Range; label: string }[] = [

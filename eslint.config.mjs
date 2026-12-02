@@ -12,7 +12,7 @@ const config = [
     },
   },
   {
-    ignores: [".next/**", "node_modules/**", "discord-bot/**"],
+    ignores: [".next/**", "dist/**", ".vinext/**", ".wrangler/**", ".cloudflare/**", "node_modules/**", "discord-bot/**"],
   },
 ];
 

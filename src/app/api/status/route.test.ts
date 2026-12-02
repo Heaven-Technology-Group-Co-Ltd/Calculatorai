@@ -4,14 +4,12 @@ const mocks = vi.hoisted(() => {
   const from = vi.fn();
   const retrieve = vi.fn();
   const getState = vi.fn();
-  const connect = vi.fn();
-  return { from, retrieve, getState, connect };
+  return { from, retrieve, getState };
 });
 
 vi.mock("@/lib/supabase-client", () => ({ getSupabaseAdmin: () => ({ from: mocks.from, rpc: vi.fn().mockResolvedValue({ error: null }) }) }));
 vi.mock("@/lib/stripe", () => ({ getStripe: () => ({ balance: { retrieve: mocks.retrieve } }) }));
 vi.mock("@/lib/admin/state", () => ({ getState: mocks.getState, readMaintenanceState: mocks.getState }));
-vi.mock("node:net", () => ({ default: { connect: mocks.connect } }));
 
 let historyRows: { service: string; status: string; latency_ms: number; created_at: string }[] = [];
 
@@ -40,8 +38,8 @@ async function loadRoute() {
 beforeEach(() => {
   vi.clearAllMocks();
   historyRows = [];
-  process.env.SMTP_HOST = "smtp.example";
-  process.env.SMTP_PORT = "587";
+  vi.stubEnv("EMAIL_API_KEY", "test-email-key");
+  vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 200 })));
   delete process.env.DISCORD_BOT_TOKEN;
   delete process.env.NEXT_PUBLIC_URL;
   mocks.from.mockImplementation(() => chain());
@@ -54,26 +52,17 @@ beforeEach(() => {
     lastCommandBy: null,
     lastCommandAt: null,
   });
-  const socket = {
-    once(event: string, cb: () => void) {
-      if (event === "connect") queueMicrotask(cb);
-      return socket;
-    },
-    end() {},
-    setTimeout() {},
-    destroy() {},
-  };
-  mocks.connect.mockReturnValue(socket);
 });
 
 afterEach(() => {
-  delete process.env.SMTP_HOST;
-  delete process.env.SMTP_PORT;
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
 });
 
 describe("GET /api/status", () => {
-  it("reports nextjs ok from in-process runtime health without any nested fetch", async () => {
-    const fetchSpy = vi.spyOn(globalThis, "fetch");
+  it("reports a running worker with zero uptime and checks only the email API", async () => {
+    vi.spyOn(process, "uptime").mockReturnValue(0);
     const { GET } = await loadRoute();
 
     const res = await GET(request());
@@ -81,8 +70,24 @@ describe("GET /api/status", () => {
 
     expect(res.status).toBe(200);
     expect(body.data.checks.nextjs.status).toBe("ok");
-    expect(fetchSpy).not.toHaveBeenCalled();
-    fetchSpy.mockRestore();
+    expect(body.data.checks.smtp).toMatchObject({ status: "ok", message: "API reachable; email delivery not verified" });
+    expect(globalThis.fetch).toHaveBeenCalledOnce();
+    expect(globalThis.fetch).toHaveBeenCalledWith("https://api.resend.com", expect.any(Object));
+  });
+
+  it("reports email unconfigured when its API key is absent", async () => {
+    vi.stubEnv("EMAIL_API_KEY", "");
+    const { GET } = await loadRoute();
+    const body = await (await GET(request())).json();
+    expect(body.data.checks.smtp).toMatchObject({ status: "error", message: "Email API not configured" });
+    expect(globalThis.fetch).not.toHaveBeenCalled();
+  });
+
+  it("reports an unreachable email API without exposing upstream details", async () => {
+    vi.mocked(fetch).mockRejectedValue(new Error("upstream failure"));
+    const { GET } = await loadRoute();
+    const body = await (await GET(request())).json();
+    expect(body.data.checks.smtp).toMatchObject({ status: "error", message: "Email API unreachable" });
   });
 
   it("checks only the 4 active services (no discord), never queries bot_heartbeats, and returns operational", async () => {

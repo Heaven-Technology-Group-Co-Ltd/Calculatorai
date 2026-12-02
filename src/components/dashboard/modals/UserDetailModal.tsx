@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useSession } from "next-auth/react";
+import { authClient } from "@/lib/auth-client";
 import useSWR from "swr";
 import { apiPost } from "@/lib/api-client";
 import { fetcher } from "@/lib/fetcher";
@@ -40,7 +40,7 @@ interface UserDetailModalProps {
 
 export function UserDetailModal({ user, onClose }: UserDetailModalProps) {
   const { t } = useDashboardT();
-  const { data: session } = useSession();
+  const { data: session } = authClient.useSession();
   const [impersonating, setImpersonating] = useState(false);
   const [impersonateError, setImpersonateError] = useState<string | null>(null);
   const { data, error, isLoading: loading, mutate } = useSWR<DetailedUser>(

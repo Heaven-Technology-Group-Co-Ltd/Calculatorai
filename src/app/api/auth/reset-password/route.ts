@@ -83,6 +83,19 @@ export async function POST(request: NextRequest) {
       return serverErrorResponse("Failed to reset password");
     }
 
+    // better-auth reads the credential account, and sign-in deletes the
+    // users.password_hash copy after migrating it; keep both in step.
+    const { error: accountError } = await supabase
+      .from("accounts")
+      .update({ password: passwordHash })
+      .eq("user_id", updatedUser.id)
+      .eq("provider", "credential");
+
+    if (accountError) {
+      console.error("[ResetPassword] Credential update failed:", accountError.message);
+      return serverErrorResponse("Failed to reset password");
+    }
+
     // ── Consume token (token-scoped: don't invalidate a pending resend) ──
     await supabase.from("verification_tokens").delete()
       .eq("identifier", email.toLowerCase())
