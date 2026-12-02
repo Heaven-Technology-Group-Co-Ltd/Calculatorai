@@ -11,5 +11,5 @@ export interface RuntimeHealth {
 
 export function getRuntimeHealth(): RuntimeHealth {
   const uptimeSeconds = process.uptime();
-  return { ok: uptimeSeconds > 0, uptimeSeconds };
+  return { ok: Number.isFinite(uptimeSeconds) && uptimeSeconds >= 0, uptimeSeconds };
 }

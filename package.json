@@ -21,11 +21,14 @@
     "guardrails": "vitest run src/lib/quality-gates.test.ts",
     "dev:vinext": "vite dev --port 3001",
     "build:vinext": "cross-env NODE_ENV=production vite build",
+    "deploy:staging": "pnpm build:vinext && wrangler deploy --config dist/server/wrangler.json",
+    "build:cloudflare-production": "cross-env CF_WORKER_CONFIG=wrangler.production.toml NODE_ENV=production vite build",
     "start:vinext": "vite preview",
     "deploy:vinext": "vinext-cloudflare deploy",
     "verify:vinext": "pnpm type-check:vinext && pnpm test && cross-env NODE_ENV=production pnpm build:vinext"
   },
   "dependencies": {
+    "@better-auth/infra": "0.4.34",
     "@heroicons/react": "^2.2.0",
     "@stripe/stripe-js": "^9.7.0",
     "@supabase/supabase-js": "^2.106.1",
@@ -69,7 +72,8 @@
     "vinext": "^1.4.7",
     "vite": "^8.4.0",
     "vite-css-modules": "^1.16.1",
-    "vitest": "^5.0.2"
+    "vitest": "^5.0.2",
+    "wrangler": "4.169.1"
   },
   "type": "module"
 }

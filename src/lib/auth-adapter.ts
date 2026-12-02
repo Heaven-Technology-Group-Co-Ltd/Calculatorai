@@ -36,6 +36,7 @@ const MODELS: Record<ModelName, ModelConfig> = {
       ipAddress: "ip_address",
       userAgent: "user_agent",
       impersonatedBy: "impersonated_by",
+      loginMethod: "login_method",
       createdAt: "created_at",
       updatedAt: "updated_at",
     },
@@ -193,6 +194,20 @@ function isMissingRow(error: { code?: string } | null): boolean {
   return error?.code === "PGRST116";
 }
 
+type JoinOptions = { user?: boolean; account?: boolean };
+
+async function attachRelations(adapter: DBAdapter, model: string, row: Row, join?: JoinOptions): Promise<Row> {
+  if (join?.user && (model === "account" || model === "session")) {
+    const user = await adapter.findOne<Row>({ model: "user", where: [{ field: "id", value: row.userId as string }] });
+    return { ...row, user };
+  }
+  if (join?.account && model === "user") {
+    const accounts = await adapter.findMany<Row>({ model: "account", where: [{ field: "userId", value: row.id as string }] });
+    return { ...row, account: accounts };
+  }
+  return row;
+}
+
 function createAdapter(): DBAdapter {
   const adapter: DBAdapter = {
     id: "supabase",
@@ -201,20 +216,20 @@ function createAdapter(): DBAdapter {
       throwOnError(error);
       return fromRow(model, created ?? {});
     }) as DBAdapter["create"],
-    findOne: (async ({ model, where }: { model: string; where: Where[] }) => {
+    findOne: (async ({ model, where, join }: { model: string; where: Where[]; join?: JoinOptions }) => {
       const { data: found, error } = await applyWhere(queryFor(model), model, where).single();
       if (isMissingRow(error)) return null;
       throwOnError(error);
-      return found ? fromRow(model, found) : null;
+      return found ? attachRelations(adapter, model, fromRow(model, found), join) : null;
     }) as DBAdapter["findOne"],
-    findMany: (async ({ model, where, limit, sortBy, offset }: { model: string; where?: Where[]; limit?: number; sortBy?: { field: string; direction: "asc" | "desc" }; offset?: number }) => {
+    findMany: (async ({ model, where, limit, sortBy, offset, join }: { model: string; where?: Where[]; limit?: number; sortBy?: { field: string; direction: "asc" | "desc" }; offset?: number; join?: JoinOptions }) => {
       let query = applyWhere(queryFor(model), model, where);
       if (sortBy) query = query.order(columnFor(modelConfig(model), sortBy.field), { ascending: sortBy.direction === "asc" });
       if (offset !== undefined && limit !== undefined) query = query.range(offset, offset + limit - 1);
       else if (limit !== undefined) query = query.limit(limit);
       const { data: found, error } = await query;
       throwOnError(error);
-      return (found ?? []).map((row) => fromRow(model, row));
+      return Promise.all((found ?? []).map((row) => attachRelations(adapter, model, fromRow(model, row), join)));
     }) as DBAdapter["findMany"],
     count: (async ({ model, where }: { model: string; where?: Where[] }) => {
       const query = tableFor(model).select("*", { count: "exact", head: true });

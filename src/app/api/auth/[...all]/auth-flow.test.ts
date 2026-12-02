@@ -104,6 +104,25 @@ async function readSession(auth: FlowAuth, cookie: string): Promise<SessionResul
 }
 
 describe("auth flow", () => {
+  it("rejects an OAuth callback whose state does not match its encrypted cookie", async () => {
+    const oauth = betterAuth({
+      baseURL: APP,
+      secret: "oauth-flow-test-secret-with-sufficient-length",
+      account: { storeStateStrategy: "cookie" },
+      socialProviders: { google: { clientId: "test-client", clientSecret: "test-secret" } },
+    });
+    const handler = toNextJsHandler(oauth);
+    const start = await handler.POST(request("/api/auth/sign-in/social", { provider: "google", callbackURL: "/" }));
+    expect(start.status).toBe(200);
+    const cookies = start.headers.getSetCookie();
+    const oauthCookie = cookies.find((entry) => entry.includes("oauth_state="));
+    expect(oauthCookie).toContain("HttpOnly");
+    const callback = await handler.GET(new Request(`${APP}/api/auth/callback/google?state=wrong&code=test`, {
+      headers: { cookie: (oauthCookie ?? "").split(";")[0] },
+    }));
+    expect(callback.status).toBe(302);
+    expect(callback.headers.get("location")).toContain("state_mismatch");
+  });
   it("signs in, reads the session from the cookie, then signs out", async () => {
     const auth = createFlowAuth();
     const handler = toNextJsHandler(auth);

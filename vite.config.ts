@@ -10,6 +10,7 @@ export default defineConfig({
     patchCssModules({ exportMode: "default" }),
     vinext({ react: { compiler: true } }),
     cloudflare({
+      configPath: process.env.CF_WORKER_CONFIG ?? "wrangler.staging.toml",
       viteEnvironment: {
         name: "rsc",
         childEnvironments: ["ssr"],

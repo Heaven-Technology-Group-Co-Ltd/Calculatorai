@@ -9,12 +9,16 @@ vi.mock("./auth-adapter", () => ({ supabaseAuthAdapter: () => ({ id: "stub" }) }
 import { auth } from "./auth";
 
 type AuthOptions = {
+  account: { storeStateStrategy: string };
   session: { expiresIn: number; updateAge: number; cookieCache: { enabled: boolean } };
   advanced: { cookies: { session_token: { name: string; attributes: Record<string, unknown> } } };
 };
 const options = (betterAuth as unknown as { mock: { calls: unknown[][] } }).mock.calls[0][0] as AuthOptions;
 
 describe("auth config", () => {
+  it("keeps OAuth state in a protected cookie without the legacy verification table", () => {
+    expect(options.account.storeStateStrategy).toBe("cookie");
+  });
   it("exposes the better-auth API surface callers rely on", () => {
     expect(auth).toBeTruthy();
     expect(typeof auth.api.getSession).toBe("function");

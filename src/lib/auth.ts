@@ -1,5 +1,6 @@
 import { betterAuth } from "better-auth";
 import { admin, customSession } from "better-auth/plugins";
+import { dash } from "@better-auth/infra";
 import bcrypt from "bcryptjs";
 import { supabaseAuthAdapter } from "./auth-adapter";
 import { credentialSignInGuard } from "./auth-credentials-guard";
@@ -11,7 +12,14 @@ const isProd = process.env.NODE_ENV === "production";
 const SESSION_TTL_SECONDS = 60 * 60;
 
 export const auth = betterAuth({
-  baseURL: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+  baseURL: process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
+  trustedOrigins: [
+    "https://calculatorai.click",
+    "https://www.calculatorai.click",
+    "http://tauri.localhost",
+    "https://tauri.localhost",
+    "tauri://localhost",
+  ],
   secret: process.env.BETTER_AUTH_SECRET ?? process.env.NEXTAUTH_SECRET,
   basePath: "/api/auth",
   database: supabaseAuthAdapter(),
@@ -37,7 +45,7 @@ export const auth = betterAuth({
     fields: sessionFields,
   },
   user: { modelName: "users" },
-  account: { modelName: "accounts" },
+  account: { modelName: "accounts", storeStateStrategy: "cookie" },
   verification: { modelName: "verification_tokens" },
   hooks: {
     before: async (context) => {
@@ -66,5 +74,8 @@ export const auth = betterAuth({
     // isAdmin derives from users.is_admin, the app-facing source of truth the
     // sync trigger mirrors into the plugin's role column.
     customSession(customSessionPayload),
+    // Ownership verification for the Better Auth dashboard. The plugin reads
+    // BETTER_AUTH_API_KEY from the environment.
+    dash(),
   ],
 });
