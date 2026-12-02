@@ -15,29 +15,13 @@ import { NextRequest } from "next/server";
 import { getClientIpFromHeaders } from "@/lib/client-ip";
 import { z } from "zod";
 import { randomBytes } from "crypto";
-import nodemailer from "nodemailer";
+import { sendEmail } from "@/lib/email";
 import { getSupabaseAdmin } from "@/lib/supabase-client";
 import { badRequestResponse, successResponse, serverErrorResponse } from "@/lib/api-response";
 
 const ForgotSchema = z.object({
   email: z.string().email("Invalid email format"),
 });
-
-let transporter: nodemailer.Transporter | null = null;
-
-function getTransporter(): nodemailer.Transporter {
-  if (transporter) return transporter;
-  transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT) || 587,
-    secure: false,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
-  return transporter;
-}
 
 export async function POST(request: NextRequest) {
   try {
@@ -90,8 +74,7 @@ export async function POST(request: NextRequest) {
     const resetUrl = `${baseUrl}/reset-password?token=${token}&email=${encodeURIComponent(email.toLowerCase())}`;
 
     try {
-      await getTransporter().sendMail({
-        from: process.env.SMTP_FROM ?? `"Premium Math Calculator" <noreply@${new URL(baseUrl).hostname}>`,
+      await sendEmail({
         to: email,
         subject: "Reset your password — Premium Math Calculator",
         html: `
