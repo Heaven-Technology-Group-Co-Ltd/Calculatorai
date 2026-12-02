@@ -54,7 +54,7 @@ function mapApiRow(row: Record<string, unknown>): HistoryItem {
   };
 }
 
-/** Extract user id from the next-auth session (NextAuth v4 JWT callback adds it) */
+/** Extract user id from the better-auth session (customSession adds it) */
 function getUserId(
   session: { user?: Record<string, unknown> | null } | null
 ): string | undefined {
