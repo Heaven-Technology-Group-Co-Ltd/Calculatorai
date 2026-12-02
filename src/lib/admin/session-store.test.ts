@@ -6,6 +6,9 @@ vi.mock("@/lib/supabase-client", () => ({
   getSupabaseAdmin: vi.fn(),
 }));
 
+const { revokeUserSessions } = vi.hoisted(() => ({ revokeUserSessions: vi.fn() }));
+vi.mock("@/lib/auth", () => ({ auth: { api: { revokeUserSessions } } }));
+
 describe("isSessionValid", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -75,6 +78,7 @@ describe("revokeAllUserSessions", () => {
     const upsert = vi.fn().mockResolvedValue({ error: null });
     const from = vi.fn().mockReturnValue({ upsert });
     vi.mocked(getSupabaseAdmin).mockReturnValue({ from } as unknown as ReturnType<typeof getSupabaseAdmin>);
+    revokeUserSessions.mockResolvedValue({ success: true });
 
     await revokeAllUserSessions("user-1");
 
@@ -85,5 +89,22 @@ describe("revokeAllUserSessions", () => {
     expect(payload).not.toHaveProperty("updated_at");
     expect(payload.user_id).toBe("user-1");
     expect(typeof payload.revoked_at).toBe("string");
+  });
+
+  it("deletes the live better-auth session rows", async () => {
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+    vi.mocked(getSupabaseAdmin).mockReturnValue({ from: () => ({ upsert }) } as unknown as ReturnType<typeof getSupabaseAdmin>);
+    revokeUserSessions.mockResolvedValue({ success: true });
+
+    await revokeAllUserSessions("user-1");
+
+    expect(revokeUserSessions).toHaveBeenCalledWith({ body: { userId: "user-1" } });
+  });
+
+  it("fails the ban path rather than leaving a live session when deletion throws", async () => {
+    revokeUserSessions.mockRejectedValue(new Error("db down"));
+
+    await expect(revokeAllUserSessions("user-1")).rejects.toThrow("db down");
+    expect(getSupabaseAdmin).not.toHaveBeenCalled();
   });
 });

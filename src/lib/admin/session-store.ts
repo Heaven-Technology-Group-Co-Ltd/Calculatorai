@@ -13,13 +13,17 @@
  */
 
 import { getSupabaseAdmin } from "../supabase-client";
+import { auth } from "../auth";
 import type { TablesInsert } from "../database.types";
 
 /**
  * Invalidate all sessions for a user.
- * Any JWT issued before this timestamp will be rejected.
+ * Deletes the live better-auth session rows so the very next request fails,
+ * then records the revocation instant for any legacy token checkers.
  */
 export async function revokeAllUserSessions(userId: string): Promise<void> {
+  await auth.api.revokeUserSessions({ body: { userId } });
+
   const payload: TablesInsert<"user_session_revocations"> = {
     user_id: userId,
     revoked_at: new Date().toISOString(),
@@ -30,7 +34,7 @@ export async function revokeAllUserSessions(userId: string): Promise<void> {
     .upsert(payload);
 
   if (error) {
-    console.error("[SessionRevocation] Failed to revoke sessions:", error);
+    console.error("[SessionRevocation] Failed to record revocation:", error);
     throw new Error("Failed to revoke sessions");
   }
 }
