@@ -42,6 +42,16 @@ describe("POST /api/auth/reset-password", () => {
     }));
   });
 
+  it("rejects passwords exceeding 72 UTF-8 bytes", async () => {
+    const request = (password: string) =>
+      new NextRequest("https://example.com/api/auth/reset-password", {
+        method: "POST",
+        body: JSON.stringify({ email: "user@example.com", token: "token", password }),
+      });
+    expect((await POST(request("ก".repeat(25)))).status).toBe(400);
+    expect((await POST(request("x".repeat(73)))).status).toBe(400);
+  });
+
   it("upserts the credential account so users without one can sign in", async () => {
     expect((await POST(resetRequest())).status).toBe(200);
     expect(mocks.upserts.find((entry) => entry.table === "accounts")).toEqual({
