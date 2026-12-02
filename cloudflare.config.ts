@@ -19,6 +19,12 @@ export default defineConfig({
       // Cloudflare injects the caller IP in this header; client-ip.ts honors it.
       TRUSTED_IP_HEADER: bindings.text("cf-connecting-ip"),
       NEXT_PUBLIC_APP_URL: bindings.text("https://calculatorai.click"),
+      // Non-secret vars only. Secrets are uploaded with `cf workers secrets`.
+      SUPABASE_URL: bindings.text(process.env.SUPABASE_URL ?? ""),
+      GOOGLE_CLIENT_ID: bindings.text(process.env.GOOGLE_CLIENT_ID ?? ""),
+      EMAIL_FROM: bindings.text(process.env.EMAIL_FROM ?? ""),
+      DISCORD_ADMIN_IDS: bindings.text(process.env.DISCORD_ADMIN_IDS ?? ""),
+      ADMIN_DISCORD_IDS: bindings.text(process.env.ADMIN_DISCORD_IDS ?? ""),
     },
   }),
 });
