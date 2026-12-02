@@ -34,6 +34,12 @@ describe("purchase current plan", () => {
     expect(markup).toContain("Proceed to Checkout (Lifetime Access • $199)");
   });
 
+  it("falls back to the first upgradable plan when the stored selection is locked", () => {
+    mocks.plan.value = "yearly";
+    const markup = renderToStaticMarkup(<PurchaseClient initialSelectedPlan="monthly" />);
+    expect(markup).toContain("Proceed to Checkout (Lifetime Access • $199)");
+  });
+
   it("disables checkout for lifetime owners", () => {
     mocks.plan.value = "lifetime";
     const markup = render();

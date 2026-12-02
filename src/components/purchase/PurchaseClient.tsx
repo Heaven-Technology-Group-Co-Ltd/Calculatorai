@@ -73,7 +73,7 @@ const plans = [
   },
 ];
 
-export function PurchaseClient() {
+export function PurchaseClient({ initialSelectedPlan = "yearly" }: { initialSelectedPlan?: string } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isCanceled = searchParams.get("canceled") === "true";
@@ -82,12 +82,19 @@ export function PurchaseClient() {
   const currentPlan = session?.user?.plan ?? "free";
   const isPurchasable = (planId: string) => canPurchasePlan(currentPlan, planId as CheckoutPlanId);
   const currentPlanLabel = plans.find((p) => p.id === currentPlan)?.name[lang as "en" | "th"] ?? null;
-  const [selectedPlan, setSelectedPlan] = useState<string>(() => plans.find((p) => isPurchasable(p.id))?.id ?? "");
+  const [selectedPlan, setSelectedPlan] = useState<string>(initialSelectedPlan);
+  // The session resolves after mount, so a stored selection can be locked by
+  // then; derive the effective one instead of syncing it back into state.
+  const effectiveSelectedPlan = isPurchasable(selectedPlan)
+    ? selectedPlan
+    : (plans.find((p) => p.highlighted && isPurchasable(p.id))?.id ??
+      plans.find((p) => isPurchasable(p.id))?.id ??
+      "");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handlePurchase = useCallback(async (planId: string) => {
-    if (!isPurchasable(planId)) return;
+    if (!canPurchasePlan(currentPlan, planId as CheckoutPlanId)) return;
     setSelectedPlan(planId);
     setLoading(true);
     setError(null);
@@ -110,7 +117,7 @@ export function PurchaseClient() {
       
       setLoading(false);
     }
-  }, []);
+  }, [currentPlan]);
 
   return (
     <div className={styles.container}>
@@ -147,7 +154,7 @@ export function PurchaseClient() {
           const isCurrent = pkg.id === currentPlan;
           const purchasable = isPurchasable(pkg.id);
           const locked = isCurrent || !purchasable;
-          const isActive = !locked && selectedPlan === pkg.id;
+          const isActive = !locked && effectiveSelectedPlan === pkg.id;
           const planName = pkg.name[lang as "en" | "th"] || pkg.name.en;
           const planDesc = pkg.description[lang as "en" | "th"] || pkg.description.en;
           const planPeriod = pkg.period[lang as "en" | "th"] || pkg.period.en;
@@ -269,7 +276,7 @@ export function PurchaseClient() {
 
       {/* ── Single Checkout CTA (F-21) ── */}
       {(() => {
-        const activePlan = plans.find((p) => p.id === selectedPlan);
+        const activePlan = plans.find((p) => p.id === effectiveSelectedPlan);
         const aName = activePlan ? activePlan.name[lang as "en" | "th"] || activePlan.name.en : "";
         const aPrice = activePlan ? activePlan.price[lang as "en" | "th"] || activePlan.price.en : "";
         const noUpgrade = !activePlan;
