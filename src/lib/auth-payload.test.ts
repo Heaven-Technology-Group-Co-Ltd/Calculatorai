@@ -1,30 +1,21 @@
 import { describe, expect, it, vi } from "vitest";
 
-const { betterAuth, customSession, single } = vi.hoisted(() => ({
-  betterAuth: vi.fn(() => ({ api: { getSession: vi.fn() } })),
-  customSession: vi.fn((fn: unknown) => ({ id: "custom-session", fn })),
-  single: vi.fn(),
-}));
+const { single } = vi.hoisted(() => ({ single: vi.fn() }));
 
-vi.mock("better-auth", () => ({ betterAuth }));
-vi.mock("better-auth/plugins", () => ({ admin: vi.fn(() => ({ id: "admin" })), customSession }));
-vi.mock("better-auth/api", () => ({ APIError: class APIError extends Error {} }));
-vi.mock("./auth-adapter", () => ({ supabaseAuthAdapter: () => ({ id: "stub" }) }));
-vi.mock("./auth-credentials-guard", () => ({ credentialSignInGuard: vi.fn(async () => true) }));
 vi.mock("./supabase-client", () => ({
   getSupabaseAdmin: () => ({
     from: () => ({ select: () => ({ eq: () => ({ single }) }) }),
   }),
 }));
 
-import "./auth";
+import { customSessionPayload } from "./auth-config";
 
 type CustomSessionFn = (input: {
   user: Record<string, unknown>;
   session: Record<string, unknown>;
 }) => Promise<{ user: Record<string, unknown> }>;
 
-const customSessionFn = customSession.mock.calls[0][0] as unknown as CustomSessionFn;
+const customSessionFn = customSessionPayload as unknown as CustomSessionFn;
 
 describe("customSession payload", () => {
   it("adds isAdmin, plan, and impersonatedBy from the app-facing columns", async () => {

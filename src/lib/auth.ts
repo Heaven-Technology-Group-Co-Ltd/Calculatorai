@@ -1,23 +1,14 @@
 import { betterAuth } from "better-auth";
 import { admin, customSession } from "better-auth/plugins";
 import bcrypt from "bcryptjs";
-import { APIError } from "better-auth/api";
 import { supabaseAuthAdapter } from "./auth-adapter";
 import { credentialSignInGuard } from "./auth-credentials-guard";
+import { customSessionPayload, sessionFields } from "./auth-config";
 import { getSessionCookieName } from "./session-cookie";
-import { getSupabaseAdmin } from "./supabase-client";
 
 const isProd = process.env.NODE_ENV === "production";
 
 const SESSION_TTL_SECONDS = 60 * 60;
-
-const sessionFields = {
-  userId: "user_id",
-  expiresAt: "expires_at",
-  ipAddress: "ip_address",
-  userAgent: "user_agent",
-  impersonatedBy: "impersonated_by",
-};
 
 export const auth = betterAuth({
   baseURL: process.env.NEXT_PUBLIC_APP_URL ?? "http://localhost:3000",
@@ -74,21 +65,6 @@ export const auth = betterAuth({
     admin({ defaultRole: "user", impersonationSessionDuration: 15 * 60 }),
     // isAdmin derives from users.is_admin, the app-facing source of truth the
     // sync trigger mirrors into the plugin's role column.
-    customSession(async ({ user, session }) => {
-      const { data: account } = await getSupabaseAdmin()
-        .from("users")
-        .select("is_admin, plan")
-        .eq("id", user.id)
-        .single();
-      return {
-        user: {
-          ...user,
-          isAdmin: account?.is_admin === true,
-          plan: account?.plan ?? undefined,
-          impersonatedBy: (session as { impersonatedBy?: string | null }).impersonatedBy ?? undefined,
-        },
-        session,
-      };
-    }),
+    customSession(customSessionPayload),
   ],
 });

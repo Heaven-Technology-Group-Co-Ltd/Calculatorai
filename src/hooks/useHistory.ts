@@ -107,7 +107,7 @@ export function useHistory() {
       setHistory(loadFromSessionStorage());
       setHydrated(true);
     }
-  }, [status, userId]);
+  }, [isPending, session, userId]);
 
   // ── Debounced sessionStorage write (anonymous fallback) ─────────────────
   useEffect(() => {
@@ -120,7 +120,7 @@ export function useHistory() {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [history, hydrated, status]);
+  }, [history, hydrated, isPending, session]);
 
   // ── Flush pending write when tab closes (debounce would drop it) ─────────
   useEffect(() => {
@@ -142,7 +142,7 @@ export function useHistory() {
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", onHidden);
     };
-  }, [history, hydrated, status]);
+  }, [history, hydrated, isPending, session]);
 
   // ── addToHistory ──────────────────────────────────────────────────────────
   const addToHistory = useCallback(
@@ -173,7 +173,7 @@ export function useHistory() {
           });
       }
     },
-    [status, userId]
+    [isPending, session, userId]
   );
 
   // ── deleteItem ────────────────────────────────────────────────────────────
@@ -196,7 +196,7 @@ export function useHistory() {
         });
       }
     },
-    [status]
+    [isPending, session]
   );
 
   // ── clearAll ──────────────────────────────────────────────────────────────
@@ -211,7 +211,7 @@ export function useHistory() {
           setHistory(previous);
         });
     }
-  }, [status, history]);
+  }, [isPending, session, history]);
 
   return { history, addToHistory, deleteItem, clearAll };
 }

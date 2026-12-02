@@ -3,8 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 const { betterAuth } = vi.hoisted(() => ({ betterAuth: vi.fn(() => ({ api: { getSession: vi.fn() } })) }));
 vi.mock("better-auth", () => ({ betterAuth }));
 vi.mock("better-auth/plugins", () => ({ admin: vi.fn(() => ({ id: "admin" })), customSession: vi.fn(() => ({ id: "custom-session" })) }));
+vi.mock("better-auth/api", () => ({ APIError: class APIError extends Error {} }));
 vi.mock("./auth-adapter", () => ({ supabaseAuthAdapter: () => ({ id: "stub" }) }));
-vi.mock("./supabase-client", () => ({ getSupabaseAdmin: () => ({ from: () => ({}) }) }));
 
 import { auth } from "./auth";
 

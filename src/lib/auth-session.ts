@@ -21,6 +21,9 @@ function toHeaders(source: HeadersInit): Headers {
 function toAppSession(session: RawSession): AppSession {
   if (!session?.user) return null;
   const user = session.user as typeof session.user & {
+    id: string;
+    name?: string | null;
+    email?: string;
     isAdmin?: boolean;
     plan?: string;
     impersonatedBy?: string;
@@ -30,7 +33,7 @@ function toAppSession(session: RawSession): AppSession {
     user: {
       id: user.id,
       name: user.name ?? null,
-      email: user.email,
+      email: user.email ?? "",
       impersonatedBy: user.impersonatedBy,
       isAdmin: user.isAdmin === true,
       plan: user.plan,
