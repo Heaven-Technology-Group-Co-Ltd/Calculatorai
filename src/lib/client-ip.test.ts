@@ -6,6 +6,18 @@ function h(headers: Record<string, string>): Headers {
 }
 
 describe("getClientIpFromHeaders", () => {
+  it("prefers cf-connecting-ip over spoofed forwarded headers", () => {
+    expect(
+      getClientIpFromHeaders(
+        h({
+          "cf-connecting-ip": "198.51.100.7",
+          "x-nf-client-connection-ip": "203.0.113.42",
+          "x-forwarded-for": "13.37.13.37, 10.0.0.2",
+        })
+      )
+    ).toBe("198.51.100.7");
+  });
+
   it("prefers x-nf-client-connection-ip over spoofed x-forwarded-for", () => {
     expect(
       getClientIpFromHeaders(

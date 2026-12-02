@@ -60,3 +60,7 @@ math-calculator-vault/.obsidian/
 raw/
 # bot build output
 discord-bot/dist/
+/dist/
+.vinext/
+.cloudflare/
+.wrangler/

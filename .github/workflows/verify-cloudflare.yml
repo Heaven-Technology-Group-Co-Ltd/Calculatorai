@@ -1,0 +1,38 @@
+name: Verify Cloudflare build
+
+on:
+  push:
+    branches: [chore/cloudflare-vinext]
+  pull_request:
+    branches: [chore/cloudflare-vinext]
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NODE_OPTIONS: "--max-old-space-size=2048"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.0.9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify Cloudflare bundle
+        run: pnpm verify:vinext
+
+      - name: Verify Next.js fallback still builds
+        run: |
+          pnpm build
+          pnpm type-check
