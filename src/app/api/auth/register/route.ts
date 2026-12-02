@@ -141,14 +141,30 @@ export async function POST(request: NextRequest) {
     const passwordHash = await bcrypt.hash(password, AUTH.BCRYPT_SALT_ROUNDS);
 
     // ── Create user ───────────────────────────────────────────────────
-    const { error: insertError } = await supabase.from("users").insert({
+    const { data: createdUser, error: insertError } = await supabase.from("users").insert({
       name,
       email: email.toLowerCase(),
       password_hash: passwordHash,
+    }).select("id").single();
+
+    if (insertError || !createdUser) {
+      console.error("[Register] DB insert error:", insertError?.message);
+      return serverErrorResponse("Registration failed. Please try again later.");
+    }
+
+    // better-auth verifies sign-in against the credential account, never
+    // users.password_hash — without this row the new account cannot log in.
+    const { error: accountError } = await supabase.from("accounts").insert({
+      type: "credential",
+      provider: "credential",
+      provider_account_id: createdUser.id,
+      user_id: createdUser.id,
+      password: passwordHash,
     });
 
-    if (insertError) {
-      console.error("[Register] DB insert error:", insertError.message);
+    if (accountError) {
+      console.error("[Register] Credential account insert failed:", accountError.message);
+      await supabase.from("users").delete().eq("id", createdUser.id);
       return serverErrorResponse("Registration failed. Please try again later.");
     }
 

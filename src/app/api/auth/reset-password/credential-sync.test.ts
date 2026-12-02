@@ -1,7 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
-const mocks = vi.hoisted(() => ({ table: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+  table: vi.fn(),
+  rows: [] as { table: string; operation: "update" | "upsert"; values: Record<string, unknown>; options?: unknown }[],
+}));
 
 vi.mock("@/lib/rate-limit-policies", () => ({
   enforceRateLimit: vi.fn(async () => ({ ok: true })),
@@ -11,18 +14,16 @@ vi.mock("@/lib/supabase-client", () => ({ getSupabaseAdmin: () => ({ from: mocks
 
 import { POST } from "./route";
 
-function resetRequest(email = "user@example.com") {
+function resetRequest() {
   return new NextRequest("https://example.com/api/auth/reset-password", {
     method: "POST",
-    body: JSON.stringify({ email, token: "token", password: "correct-horse-battery" }),
+    body: JSON.stringify({ email: "user@example.com", token: "token", password: "correct-horse-battery" }),
   });
 }
 
 describe("POST /api/auth/reset-password", () => {
-  const updates: { table: string; values: Record<string, unknown> }[] = [];
-
   beforeEach(() => {
-    updates.length = 0;
+    mocks.rows.length = 0;
     mocks.table.mockImplementation((table: string) => ({
       select: () => ({
         eq: () => ({
@@ -32,7 +33,7 @@ describe("POST /api/auth/reset-password", () => {
         }),
       }),
       update: (values: Record<string, unknown>) => {
-        updates.push({ table, values });
+        mocks.rows.push({ table, operation: "update", values });
         return {
           eq: () => ({
             eq: () => ({ error: null }),
@@ -40,18 +41,33 @@ describe("POST /api/auth/reset-password", () => {
           }),
         };
       },
-      delete: () => ({ eq: () => ({ eq: () => ({ eq: async () => ({ error: null }), then: undefined }), then: undefined }) }),
-      upsert: async () => ({ error: null }),
+      delete: () => ({ eq: () => ({ eq: () => ({ eq: async () => ({ error: null }) }) }) }),
+      upsert: async (values: unknown, options?: unknown) => {
+        mocks.rows.push({ table, operation: "upsert", values: values as Record<string, unknown>, options });
+        return { error: null };
+      },
     }));
   });
 
-  it("writes the new hash to both users.password_hash and the credential account", async () => {
-    const response = await POST(resetRequest());
+  it("writes the new hash to users.password_hash", async () => {
+    expect((await POST(resetRequest())).status).toBe(200);
+    expect(mocks.rows.find((entry) => entry.table === "users")?.values).toMatchObject({ password_hash: expect.any(String) });
+  });
 
-    expect(response.status).toBe(200);
-    const users = updates.find((entry) => entry.table === "users");
-    const accounts = updates.find((entry) => entry.table === "accounts");
-    expect(typeof users?.values.password_hash).toBe("string");
-    expect(accounts?.values.password).toBe(users?.values.password_hash);
+  it("upserts the credential account so users without one can sign in", async () => {
+    expect((await POST(resetRequest())).status).toBe(200);
+    const credential = mocks.rows.find((entry) => entry.table === "accounts");
+    expect(credential).toMatchObject({
+      operation: "upsert",
+      values: {
+        type: "credential",
+        provider: "credential",
+        provider_account_id: "user-1",
+        user_id: "user-1",
+        password: expect.any(String),
+      },
+      options: { onConflict: "provider,provider_account_id" },
+    });
+    expect(credential?.values.password).toBe(mocks.rows.find((entry) => entry.table === "users")?.values.password_hash);
   });
 });
