@@ -2,9 +2,8 @@ name: Verify Cloudflare build
 
 on:
   push:
-    branches: [chore/cloudflare-vinext]
+    branches: [chore/cloudflare-vinext, main]
   pull_request:
-    branches: [chore/cloudflare-vinext]
   workflow_dispatch:
 
 jobs:

@@ -70,6 +70,12 @@ describe("trusted proxy configuration", () => {
     expect(getClientIpFromHeaders(h({ "x-nf-client-connection-ip": "9.9.9.9", "x-forwarded-for": "1.2.3.4, 10.0.0.1" }))).toBe("10.0.0.1");
     delete process.env.TRUSTED_IP_HEADER;
   });
+  it("trusts the Netlify edge header on Netlify when no override is set", () => {
+    delete process.env.TRUSTED_IP_HEADER;
+    process.env.NETLIFY = "true";
+    expect(getClientIpFromHeaders(h({ "x-nf-client-connection-ip": "203.0.113.42", "x-forwarded-for": "13.37.13.37" }))).toBe("203.0.113.42");
+    delete process.env.NETLIFY;
+  });
   it("ignores all headers when trust is disabled", () => {
     process.env.TRUSTED_IP_HEADER = "none";
     expect(getClientIpFromHeaders(h({ "x-real-ip": "1.2.3.4" }))).toBe("unknown");

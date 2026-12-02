@@ -29,7 +29,8 @@ is `cf-connecting-ip` (Cloudflare injects it).
 
 - Trusted-header priority in fallback: `cf-connecting-ip` → `x-nf-client-connection-ip` → `x-forwarded-for` (rightmost hop) → `x-real-ip`
 - `TRUSTED_IP_HEADER` still overrides everything
-- Production without `TRUSTED_IP_HEADER` set now resolves `unknown` instead of throwing? no — it still returns `"unknown"` (unchanged semantics); the Worker sets `TRUSTED_IP_HEADER=cf-connecting-ip` as a var so this path is taken.
+- On Workers, `TRUSTED_IP_HEADER=cf-connecting-ip` comes from `cloudflare.config.ts` bindings, so the fallback chain never runs there.
+- Netlify sets `TRUSTED_IP_HEADER=x-nf-client-connection-ip` in `netlify.toml` `[build.environment]`; production Netlify needs that var set. Without it, production resolves `"unknown"` and every client shares one rate-limit bucket. Covered by a test in `src/lib/client-ip.test.ts`.
 
 ## Verification
 
@@ -56,8 +57,11 @@ is `cf-connecting-ip` (Cloudflare injects it).
 pnpm verify:vinext                        # typecheck:vinext + test + build:vinext
 # login only, no domain binding yet:
 cf auth login
-vinext-cloudflare deploy --preview        # validates Worker-specific behavior
-curl -X OPTIONS -H "Origin: http://tauri.localhost" https://<preview>.workers.dev/api/history  # CORS probe
+# `--preview` is an alias for `--env preview` (mode selection), NOT a Worker Preview.
+# `previews deploy` builds with isPreview=true and uploads a version that serves a
+# separate preview alias. Domain bindings in cloudflare.config.ts do not apply there.
+vinext-cloudflare previews deploy --preview-name staging
+curl -X OPTIONS -H "Origin: http://tauri.localhost" https://<preview-alias>.workers.dev/api/history  # CORS probe
 # after probes pass:
 pnpm deploy:vinext                        # uploads + promotes to 100%
 # then add Stripe webhook endpoint and cut over DNS last (see BR-4)
