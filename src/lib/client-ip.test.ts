@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getClientIpFromHeaders } from "./client-ip";
 
 function h(headers: Record<string, string>): Headers {
@@ -6,6 +6,15 @@ function h(headers: Record<string, string>): Headers {
 }
 
 describe("getClientIpFromHeaders", () => {
+  // These cases exercise the development header scan, so pin the mode and
+  // ignore any TRUSTED_IP_HEADER a developer's shell may export.
+  beforeEach(() => {
+    vi.stubEnv("NODE_ENV", "development");
+    // Must be unset, not empty: client-ip.ts treats "" as an explicit override.
+    vi.stubEnv("TRUSTED_IP_HEADER", undefined as unknown as string);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
   it("prefers cf-connecting-ip over spoofed forwarded headers", () => {
     expect(
       getClientIpFromHeaders(
@@ -60,20 +69,19 @@ describe("getClientIpFromHeaders", () => {
 });
 
 describe("trusted proxy configuration", () => {
+  // vi.stubEnv + the afterEach restore, so a developer's shell value never leaks in.
   afterEach(() => vi.unstubAllEnvs());
   it("uses only the configured Netlify header", () => {
-    process.env.TRUSTED_IP_HEADER = "x-nf-client-connection-ip";
+    vi.stubEnv("TRUSTED_IP_HEADER", "x-nf-client-connection-ip");
     expect(getClientIpFromHeaders(h({ "x-forwarded-for": "1.2.3.4" }))).toBe("unknown");
-    delete process.env.TRUSTED_IP_HEADER;
   });
   it("uses only the rightmost configured forwarded-for hop", () => {
-    process.env.TRUSTED_IP_HEADER = "x-forwarded-for";
+    vi.stubEnv("TRUSTED_IP_HEADER", "x-forwarded-for");
     expect(getClientIpFromHeaders(h({ "x-nf-client-connection-ip": "9.9.9.9", "x-forwarded-for": "1.2.3.4, 10.0.0.1" }))).toBe("10.0.0.1");
-    delete process.env.TRUSTED_IP_HEADER;
   });
   it("refuses to guess in production when no override is set", () => {
     vi.stubEnv("NODE_ENV", "production");
-    delete process.env.TRUSTED_IP_HEADER;
+    vi.stubEnv("TRUSTED_IP_HEADER", undefined as unknown as string);
     vi.stubEnv("NETLIFY", "true");
     expect(getClientIpFromHeaders(h({ "x-nf-client-connection-ip": "203.0.113.42", "x-forwarded-for": "13.37.13.37" }))).toBe("unknown");
   });
@@ -83,8 +91,7 @@ describe("trusted proxy configuration", () => {
     expect(getClientIpFromHeaders(h({ "x-nf-client-connection-ip": "203.0.113.42", "x-forwarded-for": "13.37.13.37" }))).toBe("203.0.113.42");
   });
   it("ignores all headers when trust is disabled", () => {
-    process.env.TRUSTED_IP_HEADER = "none";
+    vi.stubEnv("TRUSTED_IP_HEADER", "none");
     expect(getClientIpFromHeaders(h({ "x-real-ip": "1.2.3.4" }))).toBe("unknown");
-    delete process.env.TRUSTED_IP_HEADER;
   });
 });
