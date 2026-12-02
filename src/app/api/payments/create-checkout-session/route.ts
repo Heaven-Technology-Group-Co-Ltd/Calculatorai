@@ -18,11 +18,13 @@ export const dynamic = "force-dynamic";
 import { NextRequest } from "next/server";
 import { getClientIpFromHeaders } from "@/lib/client-ip";
 import { getSessionFromRequest } from "@/lib/auth-session";
+import { getSupabaseAdmin } from "@/lib/supabase-client";
 import { z } from "zod";
 import { getStripe } from "@/lib/stripe";
 
-import { CHECKOUT_PLAN_IDS, getCheckoutPlan,  } from "@/lib/plans";
+import { CHECKOUT_PLAN_IDS, canPurchasePlan, getCheckoutPlan,  } from "@/lib/plans";
 import { successResponse, badRequestResponse, badGatewayResponse, serverErrorResponse,  } from "@/lib/api-response";
+import { NextResponse } from "next/server";
 
 const CheckoutSchema = z.object({
   planId: z.enum(CHECKOUT_PLAN_IDS, {
@@ -87,6 +89,25 @@ export async function POST(request: NextRequest) {
     // ── Get user session (optional — for guest checkout) ────────────────
     const session = await getSessionFromRequest(request);
     const userId = (session?.user as { id?: string } | undefined)?.id;
+
+    // ── Guard against buying the plan they already own or a lower tier ──
+    if (userId) {
+      const { data: userRow, error: userError } = await getSupabaseAdmin()
+        .from("users")
+        .select("plan")
+        .eq("id", userId)
+        .maybeSingle();
+      if (userError) {
+        console.error("[Payments] Plan lookup failed:", userError.message);
+        return serverErrorResponse("Internal server error");
+      }
+      if (!canPurchasePlan(userRow?.plan as string | undefined, planId)) {
+        return NextResponse.json(
+          { success: false, error: "You already have this plan or a higher-tier plan." },
+          { status: 409 },
+        );
+      }
+    }
 
     const plan = getCheckoutPlan(planId);
 

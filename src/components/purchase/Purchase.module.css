@@ -531,3 +531,27 @@
   color: var(--primary);
   flex-shrink: 0;
 }
+
+/* ── Current Plan ── */
+.currentPlanBadge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--fs-2xs);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-full);
+  border: 1px solid var(--border-gold);
+  color: var(--primary);
+  margin-bottom: var(--space-md);
+}
+.currentPlanBanner {
+  margin: 0 0 var(--space-md);
+  text-align: center;
+  font-size: var(--fs-3);
+  color: var(--text-secondary);
+}
+.currentPlanBanner strong { color: var(--primary); }

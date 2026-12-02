@@ -78,6 +78,22 @@ export function isValidDbPlan(value: unknown): value is DbPlanId {
   return typeof value === "string" && (DB_PLAN_IDS as readonly string[]).includes(value);
 }
 
+const PLAN_RANK: Record<string, number> = {
+  free: 0,
+  monthly: 1,
+  basic: 1,
+  yearly: 2,
+  pro: 2,
+  enterprise: 2,
+  lifetime: 3,
+};
+
+/** Shared by the purchase UI and the checkout API so both enforce one rule. */
+export function canPurchasePlan(currentPlan: string | null | undefined, targetPlan: CheckoutPlanId): boolean {
+  const currentRank = PLAN_RANK[(currentPlan ?? "free").toLowerCase()] ?? 0;
+  return (PLAN_RANK[targetPlan] ?? 0) > currentRank;
+}
+
 export function getCheckoutPlan(planId: CheckoutPlanId): CheckoutPlan {
   return CHECKOUT_PLANS[planId];
 }
