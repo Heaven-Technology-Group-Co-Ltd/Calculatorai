@@ -1,7 +1,9 @@
 import { betterAuth } from "better-auth";
 import { admin, customSession } from "better-auth/plugins";
 import bcrypt from "bcryptjs";
+import { APIError } from "better-auth/api";
 import { supabaseAuthAdapter } from "./auth-adapter";
+import { credentialSignInGuard } from "./auth-credentials-guard";
 import { getSessionCookieName } from "./session-cookie";
 import { getSupabaseAdmin } from "./supabase-client";
 
@@ -46,6 +48,20 @@ export const auth = betterAuth({
   user: { modelName: "users" },
   account: { modelName: "accounts" },
   verification: { modelName: "verification_tokens" },
+  hooks: {
+    before: async (context) => {
+      const { path, body, headers } = context as unknown as {
+        path: string;
+        body: unknown;
+        headers: HeadersInit | undefined;
+      };
+      return credentialSignInGuard({
+        path,
+        body: body as { email?: unknown; password?: unknown } | undefined,
+        headers: new Headers(headers),
+      });
+    },
+  },
   advanced: {
     cookies: {
       session_token: {
