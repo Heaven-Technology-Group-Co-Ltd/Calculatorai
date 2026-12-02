@@ -64,3 +64,4 @@ discord-bot/dist/
 .vinext/
 .cloudflare/
 .wrangler/
+.grok/.gates-cache.json
