@@ -40,10 +40,20 @@
 
 - Browser checkout with a real test card: the session was created and verified via the
   Stripe API, but no card was entered, so the redirect-back flow is unexercised.
-- The old Netlify Stripe endpoint is still enabled.
-- No real email send / SPF-DKIM check.
-- `DISCORD_ADMIN_IDS` / `ADMIN_DISCORD_IDS` are unset on the Worker, so Discord admin
-  control fails closed.
+- No real email send. The Resend sending domain is `partially_failed`: the `send` CNAME
+  points at `send.forge.rmta.net`, which does not resolve, and the apex has no SPF or
+  DMARC TXT record.
+
+## Corrected on 2026-12-03
+
+Two statements in the first version of this report were wrong and were checked against the
+live account:
+
+- **No legacy Netlify Stripe endpoint exists.** Stripe test mode has exactly one endpoint,
+  `we_1Tdpq53WUmkn0k1jWg5HEmEA`, pointing at the Worker. Nothing needed disabling.
+- **The Discord admin allowlist is configured.** `DISCORD_ADMIN_IDS`, `ADMIN_DISCORD_IDS`,
+  and `ADMIN_API_SHARED_SECRET` are all present on Worker `calculatorai`; the earlier claim
+  came from reading a local `.env` instead of `wrangler secret list`.
 
 ## Stripe webhook (completed after the first report)
 

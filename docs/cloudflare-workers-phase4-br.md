@@ -27,7 +27,7 @@ Out of scope (unchanged from the source BR): `discord-bot` (D4), desktop CORS PR
 | P4-1 | Audit the env vars and split them into Worker `vars` (non-secrets) and Worker secrets | **DONE** | §1 table in `cloudflare-workers-phase4.md`; required vars 7, secrets 9 |
 | P4-2 | Deploy the Worker with the deploy gate enabled (`VINEXT_DEPLOY_CHECK=1`) | **DONE** | version `586e7046-3ac2-498f-aa2b-cfd6ccd4aa79` |
 | P4-3 | Bind the custom domain `calculatorai.click`; keep Netlify untouched as fallback | **DONE** | custom domain attached during the upload; Netlify site not modified |
-| P4-4 | Add a Worker Stripe webhook endpoint and verify a signed test event before disabling the Netlify endpoint | **DONE** | endpoint `we_1Tdpq53WUmkn0k1jWg5HEmEA` (`checkout.session.completed`, `payment_intent.succeeded`, `payment_intent.payment_failed`); `STRIPE_WEBHOOK_SECRET` present on the Worker; `payment_intent.succeeded` delivered with `pending_webhooks=0` |
+| P4-4 | Add a Worker Stripe webhook endpoint and verify a signed test event before disabling the Netlify endpoint | **DONE** | endpoint `we_1Tdpq53WUmkn0k1jWg5HEmEA` (`checkout.session.completed`, `payment_intent.succeeded`, `payment_intent.payment_failed`); it is the only test-mode endpoint, so nothing legacy remained to disable; `STRIPE_WEBHOOK_SECRET` present on the Worker; `payment_intent.succeeded` delivered with `pending_webhooks=0` |
 | P4-5 | Health endpoint, login, Stripe test checkout, webhook delivery, CORS probes on `https://calculatorai.click` | **DONE** | health 200, pages 200, CORS 4/4, test-mode checkout session created, webhook delivered; see §4 |
 | P4-6 | Rollback is a routing change only (detach the custom domain) | **DONE (documented)** | `cloudflare-workers-phase4.md` §5 rollback step |
 
@@ -80,13 +80,20 @@ same test event was delivered with no pending webhooks.
 
 ## 5. Open items
 
+Closed on 2026-12-03:
+
+| Item | Resolution |
+|---|---|
+| Old Netlify Stripe endpoint | No legacy endpoint exists. Stripe test mode has exactly one endpoint, `we_1Tdpq53WUmkn0k1jWg5HEmEA` → `https://calculatorai.click/api/payments/webhook`. |
+| Discord admin allowlist | `DISCORD_ADMIN_IDS`, `ADMIN_DISCORD_IDS`, `ADMIN_API_SHARED_SECRET` are all present on Worker `calculatorai` (verified with `wrangler secret list`). |
+
+Still open:
+
 | Item | Blocks |
 |---|---|
-| Disable the old Netlify Stripe endpoint (Worker endpoint verified, Netlify still active) | cleanup |
 | Browser checkout with a real test card (session creation verified via API; no card was entered) | P4-5 completeness |
-| Real Resend delivery + SPF/DKIM alignment | email deliverability risk (BR §4) |
-| Discord admin allowlist (`DISCORD_ADMIN_IDS` / `ADMIN_DISCORD_IDS` unset) | Discord admin control |
-| `smtp` status probe on Workers | Phase 5; replaced by the Resend reachability check, key kept for compatibility |
+| Resend sending domain: `send.calculatorai.click` CNAME is `partially_failed`, and there is no SPF or DMARC TXT on the apex | email deliverability risk (BR §4) |
+| `smtp` status probe on Workers | replaced by the Resend reachability check, key kept for compatibility |
 | Supabase automatic backups | ops |
 | `.env`-only secrets for `BETTER_AUTH_SECRET` (falls back to `NEXTAUTH_SECRET`) | hardening |
 
