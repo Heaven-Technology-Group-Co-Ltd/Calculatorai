@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
-import { useSession } from "next-auth/react";
+import { authClient } from "@/lib/auth-client";
 import { apiGet, apiPost, apiDelete } from "@/lib/api-client";
 import { decodeHistoryExpression } from "@/lib/history-payload";
 
@@ -81,8 +81,8 @@ function createOptimisticId(): string {
 }
 
 export function useHistory() {
-  const { data: session, status } = useSession();
-  const isAuthenticated = status === "authenticated";
+  const { data: session, isPending } = authClient.useSession();
+  const isAuthenticated = !isPending && Boolean(session);
   const userId = getUserId(session);
 
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -91,9 +91,9 @@ export function useHistory() {
 
   // ── Hydrate on mount / auth change ────────────────────────────────────────
   useEffect(() => {
-    if (status === "loading") return;
+    if (isPending) return;
 
-    if (status === "authenticated" && userId) {
+    if (!isPending && Boolean(session) && userId) {
       apiGet<Record<string, unknown>[]>("/api/history")
         .then((rows) => {
           if (Array.isArray(rows)) setHistory(rows.map(mapApiRow));
@@ -111,7 +111,7 @@ export function useHistory() {
 
   // ── Debounced sessionStorage write (anonymous fallback) ─────────────────
   useEffect(() => {
-    if (!hydrated || status === "authenticated") return;
+    if (!hydrated || !isPending && Boolean(session)) return;
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
@@ -124,7 +124,7 @@ export function useHistory() {
 
   // ── Flush pending write when tab closes (debounce would drop it) ─────────
   useEffect(() => {
-    if (!hydrated || status === "authenticated") return;
+    if (!hydrated || !isPending && Boolean(session)) return;
 
     const flush = () => {
       if (debounceRef.current) {
@@ -158,7 +158,7 @@ export function useHistory() {
       setHistory((prev) => [newItem, ...prev].slice(0, MAX_HISTORY));
 
       // Persist to server if authenticated
-      if (status === "authenticated" && userId) {
+      if (!isPending && Boolean(session) && userId) {
         apiPost<{ id?: string | number }>("/api/history", {
           calcId: item.calcId, calcTitle: item.calcTitle, inputs: item.inputs,
           result: item.result, unit: item.unit,
@@ -187,7 +187,7 @@ export function useHistory() {
         return prev.filter((h) => h.id !== id);
       });
 
-      if (status === "authenticated") {
+      if (!isPending && Boolean(session)) {
         apiDelete(`/api/history/${encodeURIComponent(id)}`).catch(() => {
           // Server delete failed — put the item back (list is newest-first)
           const item = removed.item;
@@ -204,7 +204,7 @@ export function useHistory() {
     const previous = history;
     setHistory([]);
 
-    if (status === "authenticated") {
+    if (!isPending && Boolean(session)) {
       apiDelete("/api/history")
         .catch((err) => {
           console.error("[useHistory] clearAll failed on server, rolling back:", err);

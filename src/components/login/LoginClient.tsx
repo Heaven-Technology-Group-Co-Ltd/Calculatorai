@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { signIn, useSession } from "next-auth/react";
+import { authClient } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
@@ -29,8 +29,8 @@ export function forgotPasswordError(failure: unknown, language: string): string 
 
 export function LoginClient() {
   const router = useRouter();
-  const { status: sessionStatus } = useSession();
-  useEffect(() => { if (sessionStatus === "authenticated") router.replace("/"); }, [router, sessionStatus]);
+  const { data: sessionData, isPending } = authClient.useSession();
+  useEffect(() => { if (!isPending && sessionData) router.replace("/"); }, [router, isPending, sessionData]);
   const { language: lang, t: tr } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -61,21 +61,21 @@ export function LoginClient() {
 
     setLoading(true);
     try {
-      const result = await signIn("credentials", {
+      const { error: signInError } = await authClient.signIn.email({
         email: email.trim(),
         password,
-        redirect: false,
+        callbackURL: "/",
       });
 
-      if (result?.error) {
-        if (result.error === "USER_BANNED") {
+      if (signInError) {
+        if (signInError.message === "USER_BANNED") {
           setError(
             lang === "th"
               ? "บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ"
               : "This account has been banned. Please contact support."
           );
           setShowResend(false);
-        } else if (result.error === "EMAIL_UNVERIFIED") {
+        } else if (signInError.message === "EMAIL_UNVERIFIED") {
           setError(
             lang === "th"
               ? "บัญชีนี้ยังไม่ได้ยืนยันอีเมล กรุณาตรวจสอบกล่องจดหมายของคุณ"
@@ -113,7 +113,7 @@ export function LoginClient() {
 
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
-    await signIn("google", { callbackUrl: "/" });
+    await authClient.signIn.social({ provider: "google", callbackURL: "/" });
   };
 
   const handleForgotSubmit = async (e: React.FormEvent) => {

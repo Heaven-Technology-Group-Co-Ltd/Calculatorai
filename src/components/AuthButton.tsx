@@ -1,14 +1,14 @@
 "use client";
 
 import React, { useState, useEffect, useRef } from "react";
-import { useSession, signIn, signOut } from "next-auth/react";
+import { authClient } from "@/lib/auth-client";
 import { useRouter, usePathname } from "next/navigation";
 import { User, LogOut, LogIn } from "lucide-react";
 import { LogoutModal } from "@/components/LogoutModal";
 import styles from "./AuthButton.module.css";
 
 export const AuthButton: React.FC = () => {
-  const { data: session, status } = useSession();
+  const { data: session, isPending } = authClient.useSession();
   const router = useRouter();
   const pathname = usePathname();
   const [navLoading, setNavLoading] = useState(false);
@@ -24,7 +24,7 @@ export const AuthButton: React.FC = () => {
     }
   }, [pathname]);
 
-  const isLoading = status === "loading" || navLoading;
+  const isLoading = isPending || navLoading;
 
   const handleSignOut = () => {
     setShowConfirm(true);
@@ -32,7 +32,7 @@ export const AuthButton: React.FC = () => {
 
   const confirmSignOut = () => {
     setShowConfirm(false);
-    signOut({ callbackUrl: "/login" });
+    void authClient.signOut().then(() => router.push("/login"));
   };
 
   if (isLoading) {
@@ -89,7 +89,7 @@ export const AuthButton: React.FC = () => {
     <div className={`sidebar-bottom-profile ${styles.signInWrap}`}>
       <button
         className={`sidebar-nav-item ${styles.signInBtn}`}
-        onClick={() => signIn(undefined, { callbackUrl: "/" })}
+        onClick={() => router.push("/login")}
       >
         <LogIn size={16} />
         <span>Sign In</span>
