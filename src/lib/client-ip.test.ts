@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { getClientIpFromHeaders } from "./client-ip";
 
 function h(headers: Record<string, string>): Headers {
@@ -60,6 +60,7 @@ describe("getClientIpFromHeaders", () => {
 });
 
 describe("trusted proxy configuration", () => {
+  afterEach(() => vi.unstubAllEnvs());
   it("uses only the configured Netlify header", () => {
     process.env.TRUSTED_IP_HEADER = "x-nf-client-connection-ip";
     expect(getClientIpFromHeaders(h({ "x-forwarded-for": "1.2.3.4" }))).toBe("unknown");
@@ -70,11 +71,16 @@ describe("trusted proxy configuration", () => {
     expect(getClientIpFromHeaders(h({ "x-nf-client-connection-ip": "9.9.9.9", "x-forwarded-for": "1.2.3.4, 10.0.0.1" }))).toBe("10.0.0.1");
     delete process.env.TRUSTED_IP_HEADER;
   });
-  it("trusts the Netlify edge header on Netlify when no override is set", () => {
+  it("refuses to guess in production when no override is set", () => {
+    vi.stubEnv("NODE_ENV", "production");
     delete process.env.TRUSTED_IP_HEADER;
-    process.env.NETLIFY = "true";
+    vi.stubEnv("NETLIFY", "true");
+    expect(getClientIpFromHeaders(h({ "x-nf-client-connection-ip": "203.0.113.42", "x-forwarded-for": "13.37.13.37" }))).toBe("unknown");
+  });
+  it("honors the Netlify override in production", () => {
+    vi.stubEnv("NODE_ENV", "production");
+    vi.stubEnv("TRUSTED_IP_HEADER", "x-nf-client-connection-ip");
     expect(getClientIpFromHeaders(h({ "x-nf-client-connection-ip": "203.0.113.42", "x-forwarded-for": "13.37.13.37" }))).toBe("203.0.113.42");
-    delete process.env.NETLIFY;
   });
   it("ignores all headers when trust is disabled", () => {
     process.env.TRUSTED_IP_HEADER = "none";

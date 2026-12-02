@@ -27,10 +27,12 @@
 in dev mode and at a single header in production mode. On Workers the trusted header
 is `cf-connecting-ip` (Cloudflare injects it).
 
-- Trusted-header priority in fallback: `cf-connecting-ip` → `x-nf-client-connection-ip` → `x-forwarded-for` (rightmost hop) → `x-real-ip`
-- `TRUSTED_IP_HEADER` still overrides everything
-- On Workers, `TRUSTED_IP_HEADER=cf-connecting-ip` comes from `cloudflare.config.ts` bindings, so the fallback chain never runs there.
-- Netlify sets `TRUSTED_IP_HEADER=x-nf-client-connection-ip` in `netlify.toml` `[build.environment]`; production Netlify needs that var set. Without it, production resolves `"unknown"` and every client shares one rate-limit bucket. Covered by a test in `src/lib/client-ip.test.ts`.
+- Trusted-header priority in fallback: `cf-connecting-ip` → `x-nf-client-connection-ip` → `x-forwarded-for` (rightmost hop) → `x-real-ip` — **development only**.
+- `TRUSTED_IP_HEADER` still overrides everything.
+- Production with no `TRUSTED_IP_HEADER` resolves `"unknown"` for every caller, so all clients share one rate-limit bucket. This is a deployment requirement, not a risk we accept silently:
+  - Workers: `cloudflare.config.ts` binds `TRUSTED_IP_HEADER=cf-connecting-ip`.
+  - Netlify: `netlify.toml` `[build.environment]` sets `TRUSTED_IP_HEADER=x-nf-client-connection-ip`.
+- `client-ip.ts` does not read `NETLIFY`; there is no guessed fallback. Tests in `src/lib/client-ip.test.ts` cover production-with-override and production-without. Verifying the deployed Netlify env is still open (see Phase 4).
 
 ## Verification
 
