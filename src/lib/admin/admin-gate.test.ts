@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi, beforeEach } from "vitest";
 import { NextRequest } from "next/server";
 import { checkAdminGate } from "./admin-gate";
-import { getToken, type JWT } from "next-auth/jwt";
+import { getSessionFromRequest, type AppSession } from "@/lib/auth-session";
 import { getSupabaseAdmin } from "@/lib/supabase-client";
 import { isSessionValid } from "@/lib/admin/session-store";
 import { checkRateLimitStrict } from "@/lib/rate-limiter";
 
-vi.mock("next-auth/jwt", () => ({
-  getToken: vi.fn(),
+vi.mock("@/lib/auth-session", () => ({
+  getSessionFromRequest: vi.fn(),
 }));
 
 vi.mock("@/lib/supabase-client", () => ({
@@ -33,7 +33,7 @@ describe("checkAdminGate", () => {
       remaining: 59,
       retryAfter: 0,
     });
-    vi.mocked(getToken).mockResolvedValue({ sub: "user-1", iat: 1000 } as JWT);
+    mockSession("user-1");
     vi.mocked(isSessionValid).mockResolvedValue(true);
     mockDbUser({ id: "user-1", name: "Admin", email: "admin@example.com", is_admin: true });
   });
@@ -41,6 +41,13 @@ describe("checkAdminGate", () => {
 
   function makeRequest(url = "https://example.com/api/test") {
     return new NextRequest(url);
+  }
+
+  function mockSession(userId: string | null, extra: { impersonatedBy?: string } = {}) {
+    const session: AppSession = userId
+      ? { user: { id: userId, name: "User", email: "u@example.com", isAdmin: false, isBanned: false, ...extra } }
+      : null;
+    vi.mocked(getSessionFromRequest).mockResolvedValue(session);
   }
 
   type MockDbUser = { id: string; name: string | null; email: string | null; is_admin: boolean };
@@ -57,7 +64,7 @@ describe("checkAdminGate", () => {
   }
 
   it("returns ok with user when authenticated and is_admin is true", async () => {
-    vi.mocked(getToken).mockResolvedValue({ sub: "user-1", iat: 1000 } as JWT);
+    mockSession("user-1");
     vi.mocked(isSessionValid).mockResolvedValue(true);
     mockDbUser({ id: "user-1", name: "Admin", email: "admin@example.com", is_admin: true });
 
@@ -71,7 +78,7 @@ describe("checkAdminGate", () => {
   });
 
   it("returns unauthenticated when token is missing", async () => {
-    vi.mocked(getToken).mockResolvedValue(null);
+    mockSession(null);
 
     const req = makeRequest();
     const resultNoKey = await checkAdminGate(req);
@@ -89,8 +96,8 @@ describe("checkAdminGate", () => {
     expect(resultWithKey).toEqual(resultNoKey);
   });
 
-  it("returns unauthenticated when iat is missing", async () => {
-    vi.mocked(getToken).mockResolvedValue({ sub: "user-1" } as JWT);
+  it("returns unauthenticated when no session is present", async () => {
+    mockSession(null);
 
     const req = makeRequest();
     const result = await checkAdminGate(req);
@@ -100,13 +107,13 @@ describe("checkAdminGate", () => {
       failure: {
         kind: "unauthenticated",
         status: 401,
-        message: "Invalid session token",
+        message: "Authentication required",
       },
     });
   });
 
   it("returns unauthenticated when session is revoked", async () => {
-    vi.mocked(getToken).mockResolvedValue({ sub: "user-1", iat: 1000 } as JWT);
+    mockSession("user-1");
     vi.mocked(isSessionValid).mockResolvedValue(false);
     mockDbUser({ id: "user-1", name: "Admin", email: "admin@example.com", is_admin: true });
 
@@ -124,7 +131,7 @@ describe("checkAdminGate", () => {
   });
 
   it("returns forbidden when user is not admin", async () => {
-    vi.mocked(getToken).mockResolvedValue({ sub: "user-1", iat: 1000 } as JWT);
+    mockSession("user-1");
     vi.mocked(isSessionValid).mockResolvedValue(true);
     mockDbUser({ id: "user-1", name: "Normie", email: "normie@example.com", is_admin: false });
 
@@ -179,7 +186,7 @@ describe("checkAdminGate", () => {
   });
 
   it("returns unavailable when revocation query throws", async () => {
-    vi.mocked(getToken).mockResolvedValue({ sub: "user-1", iat: 1000 } as JWT);
+    mockSession("user-1");
     vi.mocked(isSessionValid).mockRejectedValue(new Error("DB connection lost"));
     mockDbUser({ id: "user-1", name: "Admin", email: "admin@example.com", is_admin: true });
 
@@ -197,7 +204,7 @@ describe("checkAdminGate", () => {
   });
 
   it("returns unavailable when user lookup query returns DB error", async () => {
-    vi.mocked(getToken).mockResolvedValue({ sub: "user-1", iat: 1000 } as JWT);
+    mockSession("user-1");
     vi.mocked(isSessionValid).mockResolvedValue(true);
     mockDbUser(null, { message: "connection timeout", code: "ETIMEDOUT" });
 
@@ -215,7 +222,7 @@ describe("checkAdminGate", () => {
   });
 
   it("executes revocation and user lookup in parallel via Promise.all", async () => {
-    vi.mocked(getToken).mockResolvedValue({ sub: "user-1", iat: 1000 } as JWT);
+    mockSession("user-1");
 
     let sessionResolve: (v: boolean) => void = () => {};
     const sessionPromise = new Promise<boolean>((resolve) => {
@@ -242,7 +249,7 @@ describe("checkAdminGate", () => {
     await Promise.resolve();
 
     // Both calls dispatched concurrently before either resolves
-    expect(isSessionValid).toHaveBeenCalledWith("user-1", 1000);
+    expect(isSessionValid).toHaveBeenCalledWith("user-1", 0);
     expect(from).toHaveBeenCalledWith("users");
 
     sessionResolve(true);
@@ -259,7 +266,7 @@ describe("checkAdminGate", () => {
   });
 
   it("returns unauthenticated when the user record does not exist", async () => {
-    vi.mocked(getToken).mockResolvedValue({ sub: "user-1", iat: 1000 } as JWT);
+    mockSession("user-1");
     mockDbUser(null, { message: "JSON object requested, multiple (or no) rows returned", code: "PGRST116" });
 
     const result = await checkAdminGate(makeRequest());
@@ -270,26 +277,20 @@ describe("checkAdminGate", () => {
     });
   });
 
-  it("uses getSessionCookieName() consistently for token extraction", async () => {
-    vi.mocked(getToken).mockResolvedValue({
-      sub: "user-1",
-      iat: 1000,
-    } as JWT);
+  it("reads the session from the request and keeps the admin contract", async () => {
+    mockSession("user-1");
 
     const result = await checkAdminGate(makeRequest());
 
-    expect(vi.mocked(getToken)).toHaveBeenCalledTimes(1);
-    expect(vi.mocked(getToken)).toHaveBeenCalledWith(
-      expect.objectContaining({ cookieName: "next-auth.session-token" })
-    );
+    expect(vi.mocked(getSessionFromRequest)).toHaveBeenCalledTimes(1);
     expect(result).toEqual({
       ok: true,
       user: { id: "user-1", name: "Admin", email: "admin@example.com", is_admin: true },
     });
   });
 
-  it("rejects banned admin users immediately even with a valid JWT", async () => {
-    vi.mocked(getToken).mockResolvedValue({ sub: "user-1", iat: 1000 } as JWT);
+  it("rejects banned admin users immediately even with a live session", async () => {
+    mockSession("user-1");
     vi.mocked(isSessionValid).mockResolvedValue(true);
     mockDbUser({
       id: "user-1",
@@ -311,16 +312,13 @@ describe("checkAdminGate", () => {
     });
   });
 
-  it("rejects impersonated tokens from admin privileges", async () => {
-    vi.mocked(getToken).mockResolvedValue({
-      sub: "user-2",
-      iat: 1000,
-      impersonatedBy: "admin-1",
-    } as unknown as JWT);
+  it("rejects impersonated sessions before any role read", async () => {
+    mockSession("user-2", { impersonatedBy: "admin-1" });
 
     const result = await checkAdminGate(makeRequest());
 
     expect(isSessionValid).not.toHaveBeenCalled();
+    expect(getSupabaseAdmin).not.toHaveBeenCalled();
     expect(result).toEqual({
       ok: false,
       failure: {
@@ -331,15 +329,15 @@ describe("checkAdminGate", () => {
     });
   });
 
-  it("rejects a non-finite token iat claim", async () => {
-    vi.mocked(getToken).mockResolvedValue({ sub: "user-1", iat: Number.POSITIVE_INFINITY } as JWT);
+  it("rejects a tampered cookie when better-auth returns no session", async () => {
+    mockSession(null);
 
     const result = await checkAdminGate(makeRequest());
 
     expect(isSessionValid).not.toHaveBeenCalled();
     expect(result).toEqual({
       ok: false,
-      failure: { kind: "unauthenticated", status: 401, message: "Invalid session token" },
+      failure: { kind: "unauthenticated", status: 401, message: "Authentication required" },
     });
   });
 });
