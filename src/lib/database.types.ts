@@ -527,6 +527,10 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      reset_password_and_revoke_sessions: {
+        Args: { p_email: string; p_token: string; p_password_hash: string };
+        Returns: boolean;
+      };
       consume_rate_limit: {
         Args: { p_identifier: string; p_limit: number; p_window_ms: number };
         Returns: { allowed: boolean; current_count: number; reset_at: string }[];

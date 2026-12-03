@@ -24,6 +24,7 @@ vi.mock("@/lib/rate-limiter", () => ({
 
 describe("checkAdminGate", () => {
   const originalEnv = process.env;
+  const sessionCreatedAt = new Date("2026-12-03T12:00:00.123Z");
 
   beforeEach(() => {
     vi.clearAllMocks();
@@ -45,7 +46,7 @@ describe("checkAdminGate", () => {
 
   function mockSession(userId: string | null, extra: { impersonatedBy?: string } = {}) {
     const session: AppSession = userId
-      ? { user: { id: userId, name: "User", email: "u@example.com", isAdmin: false, isBanned: false, ...extra } }
+      ? { createdAt: sessionCreatedAt, user: { id: userId, name: "User", email: "u@example.com", isAdmin: false, isBanned: false, ...extra } }
       : null;
     vi.mocked(getSessionFromRequest).mockResolvedValue(session);
   }
@@ -249,7 +250,7 @@ describe("checkAdminGate", () => {
     await Promise.resolve();
 
     // Both calls dispatched concurrently before either resolves
-    expect(isSessionValid).toHaveBeenCalledWith("user-1", 0);
+    expect(isSessionValid).toHaveBeenCalledWith("user-1", sessionCreatedAt);
     expect(from).toHaveBeenCalledWith("users");
 
     sessionResolve(true);
