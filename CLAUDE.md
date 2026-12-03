@@ -59,12 +59,12 @@ React 19.2, Turbopack default, async params, proxy.ts middleware naming.
    changed. The vault is the long-term brain — keep it current.
 
 ## Logging Protocol (see also RULE.md → Quality Gates)
-- Log meaningful progress to `Log.txt` **mid-task**, not just at the end.
+- Log meaningful progress to `Log.md` **mid-task**, not just at the end.
   If a session gets interrupted, the log should make it obvious what was
   done and what's next.
 - Log format:
   ```
-  [YYYY-MM-DD HH:MM] <what changed> — <why> — <files touched>
+  [YYYY-MM-DD HH:MM] <what changed> — <why> — <files touched> <who>
   ```
 - Keep entries short. This is a working log, not a changelog for users.
 
@@ -85,7 +85,7 @@ When backing up or archiving this project, always exclude:
 - **Location:** `./math-calculator-vault/`
 - **Dashboard:** open `Vault-Dashboard.base` for full overview (8 views)
 - **Brain Map:** `Project-Brain-Map.md` — MOC เชื่อมทุกอย่าง
-- **System Bridges:** `05-Bridges/System-Bridges.md` — เชื่อม Log.txt, CLAUDE.md, AGENTS.md, RULE.md, Claude Memory
+- **System Bridges:** `05-Bridges/System-Bridges.md` — เชื่อม Log.md, CLAUDE.md, AGENTS.md, RULE.md, Claude Memory
 - **After sessions** with real architectural decisions made, propose a new note in `01-Decisions/` using `04-Templates/Decision-Template.md`.
 - **Every session end:** update `03-Sessions/` with summary. Check if architecture needs update in `02-Architecture/`.
 - **Do not** load the entire vault. Do not follow the graph/backlinks
@@ -101,10 +101,10 @@ user names a specific note.
 |---|---|
 | Any task (baseline) | `Project-Brain-Map.md` (top-level index only — don't follow every link out) |
 | Feature / architecture work | `02-Architecture/frontend-design-direction.md` |
-| Resuming an interrupted session | latest file in `03-Sessions/` by date, + `Log.txt` tail |
+| Resuming an interrupted session | latest file in `03-Sessions/` by date, + `Log.md` tail |
 | Decision affects existing convention | most recent relevant note in `01-Decisions/` (match by filename keyword, not full folder scan) |
 | Writing a new decision/session note | matching template in `04-Templates/` (`Decision-Template.md` or `Session-Summary-Template.md`) |
-| Cross-file consistency check (Log.txt/CLAUDE.md/AGENTS.md/RULE.md in sync?) | `05-Bridges/System-Bridges.md` |
+| Cross-file consistency check (Log.md/CLAUDE.md/AGENTS.md/RULE.md in sync?) | `05-Bridges/System-Bridges.md` |
 
 If a task doesn't clearly map to a row above, ask the user which note is
 relevant rather than searching the whole vault.
@@ -112,5 +112,5 @@ relevant rather than searching the whole vault.
 ## Related Files
 - `AGENTS.md` — cross-tool agent instructions (Claude Code, Opencode, etc.)
 - `RULE.md` — coding standards & quality gates
-- `Log.txt` — running session log
+- `Log.md` — running session log
 - `math-calculator-vault/` — Obsidian second brain (long-term memory)
