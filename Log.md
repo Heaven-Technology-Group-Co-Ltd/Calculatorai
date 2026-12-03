@@ -1070,9 +1070,52 @@ HANDOFF AUDIT #3 — รายการ | ผ่าน/ไม่ผ่าน | �
 
 [2026-12-02 01:20] Phase 1 BR-1 review fixes: added 10s AbortSignal.timeout to Resend fetch, trim/empty-string guards on EMAIL_API_KEY + EMAIL_FROM/SMTP_FROM fallback, EmailSendError now carries capped Resend response body, tests for timeout/whitespace key/empty sender/error body, fixed CODEBASE-SUMMARY email row — src/lib/email.ts, src/lib/email.test.ts, CODEBASE-SUMMARY.md, Log.txt
 
+## Reconciled main history (Asia/Bangkok)
+
+Backfilled from first-parent Git history through 530ca4c. Timestamps are commit or merge times, not newly run tests. PR #5 and #6 merge outcomes were already recorded above. Historical implementation notes are retained.
+
+[2026-11-25 15:30] MAIN: recorded the initial web health-check report (86b1322) - preserve the pre-fix baseline - Report/web-health-check-2026-11-25.md
+
+[2026-11-25 16:26] MAIN: merged PR #2 (WEB-HC-FIX1) (e3689ba) - bring health/status fixes, JSON API fallback, and deployment configuration into main - src/app/api, next.config.ts, netlify.toml
+
+[2026-11-26 01:01] MAIN: merged PR #3 (WEB-SONAR-FIX2) (0d552e6) - land the Sonar and CI hardening; preserve sign-off evidence - src/app/api, .github/workflows/ci.yml, reports/web-phase-sonar-fix2-signoff-report.md
+
+[2026-11-26 18:26] MAIN: merged PR #4 (WEB-OBS-FIX3B) (c3de9ff) - land analytics, page-view telemetry, and admin/history fixes - src/app/api, discord-bot/src/lib/admin-api.ts, reports/web-phase-obs-fix3b-pr-body.md
+
+[2026-11-28 01:15] MAIN: merged PR #7 (WEB-ARCH-5B) (5c7562a) - land web/bot request signing, API contracts, and dashboard/status improvements - discord-bot/src/contracts, discord-bot/test, src/app/api/status
+
+[2026-11-28 20:49] MAIN: merged PR #8 (WEB-TRUTH-5C) (b408004) - replace sample finance figures with recorded gross payments and improve status, webhook, and NPV behavior - src/app/api/finance, src/app/api/settings, src/app/status, src/components
+
+[2026-11-28 22:36] MAIN: merged PR #9 (WEB-UI-6A) (ba8ea83) - land Ursa tokens, accessible auth fields, dashboard dialogs, and responsive shells - src/app/globals.css, src/components, src/components/dashboard
+
+[2026-12-01 22:55] MAIN: merged PR #10 (WEB-UI-6B) (598ed7d) - standardize design tokens and prevent duplicate transition easing in CSS modules - src/app, src/components, src/lib/design-system-gate.test.ts
+
+[2026-12-02 23:00] MAIN: merged PR #13 (CF Phase 1) (c320aa6) - replace SMTP with Resend HTTP transport for signup and recovery on Workers - src/lib/email.ts, src/app/api/auth, package.json, pnpm-lock.yaml
+
+[2026-12-03 00:50] MAIN: merged PR #14 and cut production over to the Vinext Worker at calculatorai.click (0bfff12) - move to Cloudflare with Better Auth and Worker-compatible Stripe verification; cutover checks are historical - cloudflare.config.ts, wrangler.production.toml, src/lib/auth.ts, supabase/migrations, src/app/api/payments/webhook/route.ts
+
+[2026-12-03 01:27] MAIN: merged PR #15 and corrected the Phase 4 open-items list (48b9296) - record the verified Discord configuration and absence of a legacy Netlify Stripe webhook; email deliverability remained open at cutover - docs/cloudflare-workers-phase4-br.md, reports/cloudflare-phase4-cutover-2026-12-02.md
+
+[2026-12-03 01:29] MAIN: added the Cloudflare migration closure summary (b3f3493) - preserve phase outcomes, release checks, dependencies, follow-ups, and rollback notes - reports/cloudflare-migration-closure-2026-12-03.md
+
+[2026-12-03 02:00] MAIN: merged PR #16 and synchronized Better Auth credential accounts (64370e6) - restore password sign-in for new registrations and let reset repair a missing account row; keep session revocation as a separate change - src/app/api/auth/register, src/app/api/auth/reset-password, src/lib/seed-admin.ts
+
+[2026-12-03 02:43] MAIN: merged PR #17 and blocked duplicate or lower-tier checkout for signed-in users (6198534) - show the current plan and keep the UI and API on the same upgrade rule - src/lib/plans.ts, src/components/purchase, src/app/api/payments/create-checkout-session
+
+[2026-12-03 05:25] MAIN: merged PR #18 with gated Cloudflare auto-deploy and Mana Assistance credit (49e5c7f) - allow verified main pushes to deploy when the production switch is enabled; keep PR builds verify-only - .github/workflows/verify-cloudflare.yml, docs/cloudflare-auto-deploy.md, CONTRIBUTORS.md
+
+[2026-12-03 14:41] MAIN: merged PR #11 with the Tauri 2 Desktop guest calculator and Windows icon (c87c30c) - ship offline calculation without presenting web sign-in, purchasing, or cloud history as available - desktop/, .github/workflows/ci.yml
+
+[2026-12-03 14:42] MAIN: merged PR #19 and removed obsolete Tauri CORS from the proxy (530ca4c) - keep the desktop guest build offline and use #19 rather than merging #12; retain the existing security headers and admin origin checks - src/proxy.ts, src/proxy.test.ts
+
+[2026-12-04 01:52] ย้ายบันทึกหลักจาก Log.txt เป็น Log.md และเติมประวัติ main ที่ตกหล่น — ให้ GitHub, Windows และ Cloud ใช้บันทึก Markdown ไฟล์เดียว — Log.md, AGENTS.md, CLAUDE.md, RULE.md, เอกสารอ้างอิงใน vault <Mana Assistance>
+
 [2026-12-03] B01 in progress: atomically update both credential stores, consume the reset token and revoke live Better Auth sessions; privileged checks now use real session creation timestamps — migration 013, reset-password route, admin/session guards
+
 [2026-12-03] B01 verification on Cloud: 75 unit test files / 341 tests, TypeScript and scoped lint passed. Embedded PostgreSQL verified migration 013 role permissions, live-session removal, one-use tokens and rollback. Apply 013 before web deployment; staging authentication smoke test remains open.
 
 [2026-12-04 01:22] ใช้ Number.NaN แทน NaN ใน PR #22; เทสต์ที่เกี่ยวข้องและ lint ผ่าน — แก้ SonarCloud S7773 โดยไม่เปลี่ยนพฤติกรรมตรวจเซสชัน — src/lib/admin/session-store.ts, Log.txt <Mana Assistance>
 
 [2026-12-04 01:42] เปลี่ยน Log.txt เป็น Log.md ใน PR #22 และคงบันทึกเดิม — ให้อ่านเป็น Markdown และใช้รูปแบบ Log เดียวกัน — Log.md, AGENTS.md, CLAUDE.md, RULE.md, เอกสารอ้างอิงใน vault <Mana Assistance>
+
+[2026-12-04 02:02] รวมบันทึก main ล่าสุดเข้ากับ PR #22; เก็บบันทึกเฉพาะ PR และยังไม่เปลี่ยนพฤติกรรมระบบหรือ production — รักษาประวัติทั้งสองฝั่งและแก้ conflict ของ Markdown — Log.md <Mana Assistance>
