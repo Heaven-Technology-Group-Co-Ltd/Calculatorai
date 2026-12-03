@@ -367,6 +367,8 @@ async function handleChargeRefunded(event: StripeWebhookEvent): Promise<void> {
       .eq("user_id", payment.user_id)
       .in("status", ["succeeded", "completed", "paid"])
       .neq("id", payment.id)
+      // Managed invoices grant time-limited access independently of the legacy base plan.
+      .or("metadata->>source.is.null,metadata->>source.neq.stripe_subscription_invoice")
       .limit(1);
 
     if (otherPayErr) {

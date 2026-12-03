@@ -409,7 +409,10 @@ describe("POST /api/payments/webhook", () => {
               eq: () => ({
                 in: () => ({
                   neq: () => ({
-                    limit: vi.fn().mockResolvedValue({ data: [{ id: "pay_new" }], error: null }),
+                    or: (filter: string) => {
+                      expect(filter).toBe("metadata->>source.is.null,metadata->>source.neq.stripe_subscription_invoice");
+                      return { limit: vi.fn().mockResolvedValue({ data: [{ id: "pay_new" }], error: null }) };
+                    },
                   }),
                 }),
               }),
@@ -430,7 +433,13 @@ describe("POST /api/payments/webhook", () => {
     expect(subsUpdate).not.toHaveBeenCalled();
   });
 
-  it("downgrades users.plan to free and cancels subscription on full refund of sole payment", async () => {
+  it.each([
+    { caseName: "sole payment", successfulReceipts: [] },
+    {
+      caseName: "legacy payment with only historical managed receipts remaining",
+      successfulReceipts: [{ id: "in_expired", metadata: { source: "stripe_subscription_invoice" } }],
+    },
+  ])("revokes legacy benefits on full refund of $caseName", async ({ successfulReceipts }) => {
     mocks.constructEventAsync.mockResolvedValue({
       id: "evt_full_refund",
       type: "charge.refunded",
@@ -472,9 +481,21 @@ describe("POST /api/payments/webhook", () => {
             return {
               eq: () => ({
                 in: () => ({
-                  neq: () => ({
-                    limit: vi.fn().mockResolvedValue({ data: [], error: null }),
-                  }),
+                  neq: () => {
+                    const matchingReceipts = (filters: string) => successfulReceipts.filter((receipt) =>
+                      filters.split(",").some((filter) =>
+                        filter === "metadata->>source.is.null" ? receipt.metadata.source == null
+                          : filter === "metadata->>source.neq.stripe_subscription_invoice" &&
+                            receipt.metadata.source != null && receipt.metadata.source !== "stripe_subscription_invoice",
+                      ),
+                    );
+                    return {
+                      limit: vi.fn().mockResolvedValue({ data: successfulReceipts, error: null }),
+                      or: (filters: string) => ({
+                        limit: vi.fn().mockResolvedValue({ data: matchingReceipts(filters), error: null }),
+                      }),
+                    };
+                  },
                 }),
               }),
             };

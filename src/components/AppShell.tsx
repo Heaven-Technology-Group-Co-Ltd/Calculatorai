@@ -8,7 +8,7 @@ import { uiTranslations } from "@/lib/translations";
 import type { Lang } from "@/types/locale";
 import { useLanguage } from "@/lib/LanguageContext";
 import { formulas, getFormulaById } from "@/lib/formulas/registry";
-import { FormulaGrid } from "@/components/formulas/FormulaGrid";
+import { FormulaGrid, type FormulaRestorations } from "@/components/formulas/FormulaGrid";
 import { HomeHero } from "@/components/HomeHero";
 import { HistorySidebar } from "@/components/features/history/HistorySidebar";
 import { InfoModal } from "@/components/features/info/InfoModal";
@@ -56,7 +56,7 @@ export function AppShell() {
   const [showHistory, setShowHistory] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
-  const [restoration, setRestoration] = useState<Record<string, Record<string, string> | null>>({});
+  const [restoration, setRestoration] = useState<FormulaRestorations>({});
   const [isMobile, setIsMobile] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -100,20 +100,6 @@ export function AppShell() {
   const closeConfirm = useCallback(() => setShowConfirm(false), []);
   const openConfirm = useCallback(() => setShowConfirm(true), []);
 
-  // Rebuild restoration map from history on first load
-  const restorationInitRef = useRef(false);
-
-  useEffect(() => {
-    if (history.length > 0 && !restorationInitRef.current) {
-      restorationInitRef.current = true;
-      const rest: Record<string, Record<string, string> | null> = {};
-      for (const item of history) {
-        rest[item.calcId] = item.inputs;
-      }
-      setRestoration(rest);
-    }
-  }, [history]);
-
   // Lock body scroll when mobile sidebar, history drawer, or info modal is open
   useEffect(() => {
     const shouldLock = (isMobile && showSidebar) || showHistory || showModal || showConfirm;
@@ -127,17 +113,15 @@ export function AppShell() {
     };
   }, [isMobile, showSidebar, showHistory, showModal, showConfirm]);
 
-  // Update restoration when a new item is added
-  const handleAddToHistory = useCallback(
-    (item: { calcId: string; calcTitle: string; inputs: Record<string, string>; result: string; unit: string }) => {
-      addToHistory(item);
-      setRestoration((prev) => ({ ...prev, [item.calcId]: item.inputs }));
-    },
-    [addToHistory]
-  );
-
+  // Every explicit selection, even the same history row, starts a fresh card draft.
   const restoreItem = useCallback((item: { calcId: string; inputs: Record<string, string> }) => {
-    setRestoration(prev => ({ ...prev, [item.calcId]: item.inputs }));
+    setRestoration(prev => ({
+      ...prev,
+      [item.calcId]: {
+        revision: (prev[item.calcId]?.revision ?? 0) + 1,
+        inputs: item.inputs,
+      },
+    }));
     setLegacyFormulaId(item.calcId === "fi_npv" ? item.calcId : null);
     setSearch("");
     setActiveLevel("all");
@@ -148,8 +132,10 @@ export function AppShell() {
 
   const handleClearAll = useCallback(() => {
     clearAll();
-    // Dropped entries must not resurrect as restoration data on remount
-    setRestoration({});
+    // Discard saved restore inputs without remounting cards with active edits.
+    setRestoration(prev => Object.fromEntries(
+      Object.entries(prev).map(([id, { revision }]) => [id, { revision, inputs: null }]),
+    ));
     closeConfirm();
   }, [clearAll, closeConfirm]);
 
@@ -316,7 +302,7 @@ export function AppShell() {
             <FormulaGrid
               formulas={filtered}
               lang={lang}
-              onResult={handleAddToHistory}
+              onResult={addToHistory}
               restorationData={restoration}
               emptyMessage={lang === "th" ? "ไม่พบสูตรที่ตรงกับการค้นหา" : "No formulas found matching your filter"}
             />

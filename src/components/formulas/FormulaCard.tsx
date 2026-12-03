@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback, useMemo, useEffect } from "react";
+import React, { useState, useCallback, useMemo } from "react";
 import {
   ChevronDown,
   Calculator,
@@ -94,7 +94,7 @@ interface FormulaCardProps {
   lang: Lang;
   showFormula?: boolean;
   onResult?: (result: FormulaResult) => void;
-  restorationData?: Record<string, string> | null;
+  initialInputs?: Record<string, string> | null;
 }
 
 function FormulaCardInner({
@@ -102,11 +102,11 @@ function FormulaCardInner({
   lang,
   showFormula = true,
   onResult,
-  restorationData,
+  initialInputs,
 }: FormulaCardProps) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(() => initialInputs != null);
   const [inputs, setInputs] = useState<Record<string, string>>(() => {
-    if (restorationData) return restorationData;
+    if (initialInputs) return initialInputs;
     const init: Record<string, string> = {};
     formula.vars.forEach((v) => {
       if (v.def !== undefined) init[v.id] = String(v.def);
@@ -118,18 +118,6 @@ function FormulaCardInner({
     null,
   );
   const [error, setError] = useState<string | null>(null);
-
-  // Mounted cards never re-read the lazy useState init, so a restore-from-history
-  // arrives as a changed restorationData prop and must be synced in explicitly.
-  useEffect(() => {
-    if (!restorationData) return;
-    // JSON.stringify compare is fine here: inputs are tiny key/value maps, and it
-    // skips clobbering in-flight typing when handleAddToHistory writes the same
-    // card's inputs back as an identical object.
-    if (JSON.stringify(inputs) === JSON.stringify(restorationData)) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- prop-sync into mounted card's local state, same pattern as useHistory hydrate
-    setInputs(restorationData);
-  }, [restorationData, inputs]);
 
   const IconComponent = subjectIcon[formula.subject] ?? Calculator;
   const iconBg = getIconBg(formula.subject);
