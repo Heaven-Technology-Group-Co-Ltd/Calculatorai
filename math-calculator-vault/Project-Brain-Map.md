@@ -149,8 +149,8 @@ last-updated: 2026-10-22
 
 | Bridge | Links To | Purpose |
 |---|---|---|
-| [[05-Bridges/System-Bridges\|System Bridges]] 🆕 | Log.txt, CLAUDE.md, AGENTS.md, RULE.md, Claude Memory | External system reference hub |
-| `../Log.txt` | — | Working session log |
+| [[05-Bridges/System-Bridges\|System Bridges]] 🆕 | Log.md, CLAUDE.md, AGENTS.md, RULE.md, Claude Memory | External system reference hub |
+| `../Log.md` | — | Working session log |
 | `../CLAUDE.md` | — | AI agent behavior rules |
 | `../AGENTS.md` | — | Cross-tool agent instructions |
 | `../RULE.md` | — | Coding standards & quality gates |

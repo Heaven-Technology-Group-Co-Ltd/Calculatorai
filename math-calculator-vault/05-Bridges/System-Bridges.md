@@ -6,27 +6,27 @@ last-updated: 2026-07-23
 
 # 🌉 System Bridges
 
-> สะพานเชื่อมระหว่าง Obsidian vault กับระบบภายนอก (CLAUDE.md, AGENTS.md, RULE.md, Log.txt, Claude Memory)
+> สะพานเชื่อมระหว่าง Obsidian vault กับระบบภายนอก (CLAUDE.md, AGENTS.md, RULE.md, Log.md, Claude Memory)
 > **Keep updated!** ไฟล์ทุกตัวในที่นี้อาจเปลี่ยน — อัปเดตลิงก์เมื่อมีการปรับโครงสร้าง
 
 ---
 
-## 📋 Log.txt — Working Memory
+## 📋 Log.md — Working Memory
 
 | Property | Value |
 |---|---|
-| **Location** | `../Log.txt` (repo root) |
+| **Location** | `../../Log.md` (repo root) |
 | **Purpose** | Session progress log — บันทึกกลาง session |
-| **Format** | `[YYYY-MM-DD HH:MM] <what> — <why> — <files>` |
-| **Relation to vault** | Log.txt = ขณะทำงาน | vault notes = หลังทำงานเสร็จ |
+| **Format** | `[YYYY-MM-DD HH:MM] <what changed> — <why> — <files touched> <who>` |
+| **Relation to vault** | Log.md = ขณะทำงาน | vault notes = หลังทำงานเสร็จ |
 
 **Workflow:**
 ```
-ระหว่างทำงาน → Log.txt (สั้น, ไว)
+ระหว่างทำงาน → Log.md (สั้น, ไว)
 หลังเสร็จงาน → 03-Sessions/ (สรุป), 01-Decisions/ (ถ้ามี decision)
 ```
 
-➡️ [Open Log.txt](../Log.txt)
+➡️ [Open Log.md](../../Log.md)
 
 ---
 
@@ -67,7 +67,7 @@ last-updated: 2026-07-23
 |---|---|
 | **Location** | `../RULE.md` |
 | **Purpose** | Quality gates, code org, styling rules |
-| **Key gates** | Build passes, responsive check, calc logic isolation, Log.txt updated |
+| **Key gates** | Build passes, responsive check, calc logic isolation, Log.md updated |
 
 ➡️ [Open RULE.md](../RULE.md)
 
@@ -114,7 +114,7 @@ last-updated: 2026-07-23
 
 ```
 ทำอะไรเสร็จ → อัปเดต:
-  1. Log.txt (ระหว่าง session)
+  1. Log.md (ระหว่าง session)
   2. 03-Sessions/YYYY-MM-DD--summary.md (หลัง session)
   3. 01-Decisions/ (ถ้ามี decision ใหม่)
   4. 02-Architecture/ (ถ้าโครงสร้างเปลี่ยน)

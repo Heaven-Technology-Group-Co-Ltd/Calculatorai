@@ -1,5 +1,5 @@
-# Log.txt — Session Log (Premium Math Calculator)
-# Format: [YYYY-MM-DD HH:MM] <what changed> — <why> — <files touched>
+# Log.md — Session Log (Premium Math Calculator)
+# Format: [YYYY-MM-DD HH:MM] <what changed> — <why> — <files touched> <who>
 # Keep entries short. Log mid-task, not just at session end.
 
 [2026-11-26 15:35] WEB-BIZ-FIX3A-FIX2 surgical defect closure complete — closed D-1 (removed updated_at from user_session_revocations upsert + shim), D-2/Obs 5-7 (entitlement-first Stripe webhook, TablesInsert/TablesUpdate typing, 42P01 ledger isolation, guest email fallback + unlinked 200), D-4 (partial vs full refund + active plan protection), D-3 (isSessionValid on impersonate DELETE), D-5 (CSRF symmetry for POST/PUT/PATCH/DELETE + UserDetailModal/AppShell impersonation UI), Obs 5-4 (lazy getControlUrl), Obs 5-6 (single SERVICES authority); all 6 gates green — session-store.ts, session-store.test.ts, webhook/route.ts, webhook/route.test.ts, impersonate/route.ts, impersonate/route.test.ts, proxy.ts, UserDetailModal.tsx, dashboard-modals.module.css, AppShell.tsx, AppShell.module.css, admin-api.ts, status/constants.ts, api/status/route.ts, api/status/history/route.ts
@@ -1074,3 +1074,5 @@ HANDOFF AUDIT #3 — รายการ | ผ่าน/ไม่ผ่าน | �
 [2026-12-03] B01 verification on Cloud: 75 unit test files / 341 tests, TypeScript and scoped lint passed. Embedded PostgreSQL verified migration 013 role permissions, live-session removal, one-use tokens and rollback. Apply 013 before web deployment; staging authentication smoke test remains open.
 
 [2026-12-04 01:22] ใช้ Number.NaN แทน NaN ใน PR #22; เทสต์ที่เกี่ยวข้องและ lint ผ่าน — แก้ SonarCloud S7773 โดยไม่เปลี่ยนพฤติกรรมตรวจเซสชัน — src/lib/admin/session-store.ts, Log.txt <Mana Assistance>
+
+[2026-12-04 01:42] เปลี่ยน Log.txt เป็น Log.md ใน PR #22 และคงบันทึกเดิม — ให้อ่านเป็น Markdown และใช้รูปแบบ Log เดียวกัน — Log.md, AGENTS.md, CLAUDE.md, RULE.md, เอกสารอ้างอิงใน vault <Mana Assistance>
