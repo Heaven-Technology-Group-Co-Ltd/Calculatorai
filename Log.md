@@ -1109,3 +1109,11 @@ Backfilled from first-parent Git history through 530ca4c. Timestamps are commit 
 [2026-12-03 14:42] MAIN: merged PR #19 and removed obsolete Tauri CORS from the proxy (530ca4c) - keep the desktop guest build offline and use #19 rather than merging #12; retain the existing security headers and admin origin checks - src/proxy.ts, src/proxy.test.ts
 
 [2026-12-04 01:52] ย้ายบันทึกหลักจาก Log.txt เป็น Log.md และเติมประวัติ main ที่ตกหล่น — ให้ GitHub, Windows และ Cloud ใช้บันทึก Markdown ไฟล์เดียว — Log.md, AGENTS.md, CLAUDE.md, RULE.md, เอกสารอ้างอิงใน vault <Mana Assistance>
+
+[2026-12-03 22:55] F01 in progress: explicit history restore remounts only its target, and history writes no longer overwrite drafts. Regression tests now pass; builds and cross-platform verification pending. — src/components, desktop/src/components
+
+[2026-12-03 22:57] F01 verified: Web 341/341; both new component regressions fail on baseline and pass on Web/Desktop. Both frontend production builds completed, no live browser or packaged WebView run. — src/components, desktop/src/components
+
+[2026-12-04 01:42] เปลี่ยน Log.txt เป็น Log.md ใน PR #20 และคงบันทึกเดิม — ให้อ่านเป็น Markdown และใช้รูปแบบ Log เดียวกัน — Log.md, AGENTS.md, CLAUDE.md, RULE.md, เอกสารอ้างอิงใน vault <Mana Assistance>
+
+[2026-12-04 02:02] รวมบันทึก main ล่าสุดเข้ากับ PR #20; ทดสอบแอป Windows รุ่นจริง: คำนวณ 9 และ 25 แก้ค่าไม่ถูกเขียนทับและคืนค่าจากประวัติได้ตรงรายการ — รักษาประวัติทั้งสองฝั่งและแก้ conflict ของ Markdown — Log.md <Mana Assistance>
