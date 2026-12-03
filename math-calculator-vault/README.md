@@ -21,14 +21,14 @@
 | **Templates** | `04-Templates/` | copy ไปใช้ ไม่แก้ของเดิม |
 | **Claude Memory** | `.claude/memory/` | Context สำหรับ AI agents (auto-managed) |
 | **Coding Rules** | `CLAUDE.md` + `RULE.md` | กฏการเขียนโค้ด和质量 gates |
-| **Log** | `Log.txt` | Working memory — progress ระหว่าง session |
+| **Log** | `Log.md` | Working memory — progress ระหว่าง session |
 
 ---
 
 ## 🔄 Workflow
 
 ```
-📥 คิดอะไรได้ → 00-Inbox/ (หรือ Log.txt)
+📥 คิดอะไรได้ → 00-Inbox/ (หรือ Log.md)
 💡 ตัดสินใจอะไร → 01-Decisions/
 🏗️ เปลี่ยนโครงสร้าง → 02-Architecture/
 📝 จบ session → 03-Sessions/

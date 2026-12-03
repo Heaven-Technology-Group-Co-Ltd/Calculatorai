@@ -31,7 +31,7 @@ should:
 ## Session Startup Checklist (every agent, every session)
 1. Read `CLAUDE.md` for current phase/scope.
 2. Read `RULE.md` for coding standards.
-3. Check `Log.txt` for the last few entries — know what happened last
+3. Check `Log.md` for the last few entries — know what happened last
    session before making changes.
 4. If working across a monorepo boundary (once backend/bot phases start),
    confirm which package you're actually meant to be working in.
@@ -39,7 +39,7 @@ should:
 ## Multi-Agent Handoff
 If one agent (e.g. Opencode) starts a task and another (e.g. Claude Code)
 continues it:
-- The incoming agent must read `Log.txt` before writing any code.
+- The incoming agent must read `Log.md` before writing any code.
 - Do not silently redo or undo work from the prior session — if something
   looks wrong, ask or log the concern instead of unilaterally reverting.
 
