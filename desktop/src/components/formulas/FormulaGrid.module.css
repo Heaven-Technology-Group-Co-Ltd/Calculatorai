@@ -1,0 +1,40 @@
+/* components/formulas/FormulaGrid.module.css */
+
+.grid {
+  position: relative;
+  display: grid;
+  gap: var(--space-16);
+  padding: var(--space-8) 0 var(--space-32);
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+}
+
+@media (min-width: 1600px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+    gap: var(--space-20);
+  }
+}
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: var(--space-16);
+    padding: var(--space-8) 0 var(--space-32);
+  }
+}
+
+@media (max-width: 900px) {
+  .grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-12);
+    padding: var(--space-8) 0 var(--space-84);
+  }
+}
+
+@media (max-width: 640px) {
+  .grid {
+    grid-template-columns: 1fr;
+    gap: var(--space-12);
+    padding: var(--space-8) 0 var(--space-92);
+  }
+}

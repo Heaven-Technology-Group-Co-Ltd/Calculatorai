@@ -25,7 +25,8 @@
     "build:cloudflare-production": "cross-env CF_WORKER_CONFIG=wrangler.production.toml NODE_ENV=production vite build",
     "start:vinext": "vite preview",
     "deploy:vinext": "vinext-cloudflare deploy",
-    "verify:vinext": "pnpm type-check:vinext && pnpm test && cross-env NODE_ENV=production pnpm build:vinext"
+    "verify:vinext": "pnpm type-check:vinext && pnpm test && cross-env NODE_ENV=production pnpm build:vinext",
+    "dev:desktop": "pnpm --filter premium-calculator-desktop tauri dev"
   },
   "dependencies": {
     "@better-auth/infra": "0.4.34",

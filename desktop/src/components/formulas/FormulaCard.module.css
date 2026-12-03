@@ -1,0 +1,262 @@
+/* components/formulas/FormulaCard.module.css */
+
+/* ── Card Container ── */
+.expandedFormula { overflow: hidden; }
+.card {
+  background: var(--card-bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 0;
+  transition: border-color var(--transition-base), box-shadow var(--transition-base);
+  overflow: hidden;
+}
+
+.card:hover {
+  border-color: var(--border-gold);
+  box-shadow: 0 2px 16px var(--ursa-overlay-alpha-15);
+}
+
+.card:active {
+  transform: scale(0.99);
+}
+
+.card:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.cardInteractive {
+  cursor: pointer;
+  transition: background var(--transition-base), border-color var(--transition-base);
+}
+
+.cardInteractive:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-primary);
+}
+
+.cardExpanded {
+  border-color: var(--primary-border);
+  background: var(--ursa-text-alpha-03);
+}
+
+/* ── Card Header Row ── */
+.header {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-12);
+  padding: var(--space-16);
+  width: 100%;
+  border: none;
+  background: none;
+  cursor: pointer;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+}
+
+.headerMain {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  width: 100%;
+}
+
+.tileInfo {
+  flex: 1;
+  min-width: 0;
+}
+
+.headerMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-8);
+  width: 100%;
+  margin-top: 2px;
+}
+
+/* ── Flat Icon Background ── */
+.cardIcon {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--fs-2);
+  flex-shrink: 0;
+}
+
+
+
+/* ── Formula Preview Text Badge ── */
+.cardFormula {
+  font-size: var(--fs-1);
+  color: var(--primary);
+  font-family: "JetBrains Mono", monospace;
+  font-weight: 500;
+  background: var(--primary-subtle);
+  border: 1px solid var(--border-gold);
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 60%;
+}
+
+/* ── Tags Row ── */
+.cardTags {
+  display: flex;
+  gap: var(--space-8);
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.cardTag {
+  font-size: var(--fs-2xs);
+  padding: 2px var(--space-12);
+  border-radius: 999px;
+  background: var(--ursa-text-alpha-03);
+  border: 1px solid var(--border);
+  color: var(--text-secondary);
+}
+
+/* ── Chevron ── */
+.chevron {
+  color: var(--text-secondary);
+  flex-shrink: 0;
+  transition: transform var(--transition-base);
+}
+
+.chevronOpen {
+  transform: rotate(180deg);
+}
+
+/* ── Content Area ── */
+.content {
+  padding: 0 var(--space-16) var(--space-4);
+}
+
+
+
+/* ── Input Labels ── */
+.inputLabel {
+  display: block;
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  font-weight: 600;
+  margin-bottom: var(--space-4);
+  letter-spacing: 0.03em;
+}
+
+.inputUnit {
+  color: var(--text-secondary);
+  font-weight: 400;
+}
+
+/* ── Action Buttons ── */
+.actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--space-12);
+  margin-top: var(--space-12);
+}
+
+.btnSecondary {
+  background: var(--surface-subtle);
+}
+
+/* ── Error Message ── */
+.errorBox {
+  margin-top: var(--space-12);
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-sm);
+  background: var(--error-bg);
+  border: 1px solid var(--error-border);
+  color: var(--error);
+  font-size: var(--fs-2);
+}
+
+/* ── Multi Result Grid ── */
+.multiResult {
+  margin-top: var(--space-12);
+  display: grid;
+  gap: var(--space-8);
+}
+
+.multiResultItem {
+  margin-top: 0;
+}
+
+/* ── Single Result ── */
+.singleResult {
+  margin-top: var(--space-12);
+}
+
+/* ── Divider ── */
+.divider {
+  height: 1px;
+  background: var(--border);
+  margin: 0 var(--space-16);
+}
+
+/* ── Animation ── */
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* ── Reduced Motion ── */
+@media (prefers-reduced-motion: reduce) {
+  .card {
+    animation: none;
+    opacity: 1;
+  }
+}
+
+/* ── Responsive ── */
+@media (max-width: 640px) {
+  .header {
+    padding: var(--space-16) var(--space-12);
+    gap: var(--space-8);
+  }
+  .cardFormula {
+    font-size: var(--fs-xs);
+    padding: var(--space-4) var(--space-8);
+    max-width: 65%;
+  }
+  .content {
+    padding: var(--space-4) var(--space-12) var(--space-12);
+  }
+  .divider {
+    margin: 0 var(--space-12);
+  }
+  .actions {
+    grid-template-columns: 1fr 1fr;
+    gap: var(--space-8);
+    margin-top: var(--space-12);
+  }
+  .actions button {
+    min-height: 44px;
+    font-size: var(--fs-2);
+  }
+}
+
+@media (max-width: 640px) {
+  .headerMeta {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-8);
+  }
+  .cardFormula {
+    max-width: 100%;
+  }
+}

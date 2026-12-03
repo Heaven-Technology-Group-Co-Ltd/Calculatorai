@@ -1,0 +1,134 @@
+/* ── InfoModal module styles ── */
+
+.headerText {
+  margin-left: var(--space-12);
+}
+.tipIcon { color: var(--warning); flex-shrink: 0; }
+
+.tipLabel {
+  margin-left: var(--space-8);
+}
+
+/* Device Segmented Control */
+.deviceTabs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  padding: var(--space-4);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-full);
+  margin-bottom: var(--space-lg);
+}
+
+.deviceTab {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-full);
+  border: none;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: var(--fs-2);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.deviceTab:hover {
+  color: var(--text);
+  background: var(--surface-hover);
+}
+
+.deviceTabActive {
+  background: var(--surface-card);
+  color: var(--primary);
+  font-weight: 600;
+  box-shadow: 0 2px 8px var(--ursa-overlay-alpha-20);
+  border: 1px solid var(--border-gold);
+}
+
+/* Device Badges */
+.badgeRow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  margin-left: var(--space-8);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  padding: 2px var(--space-8);
+  border-radius: var(--radius-full);
+  line-height: 1.3;
+}
+
+.badgeAll {
+  background: var(--ursa-warning-alpha-12);
+  color: var(--warning);
+  border: 1px solid var(--ursa-warning-alpha-25);
+}
+
+.badgePC {
+  background: var(--ursa-info-alpha-12);
+  color: var(--info);
+  border: 1px solid var(--ursa-info-alpha-25);
+}
+
+.badgeMobile {
+  background: var(--ursa-error-alpha-12);
+  color: var(--secondary);
+  border: 1px solid var(--ursa-error-alpha-25);
+}
+
+/* Kbd Shortcut Badge */
+.kbdBadge {
+  display: inline-block;
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  background: var(--surface);
+  color: var(--primary);
+  border: 1px solid var(--border-gold);
+  border-radius: 4px;
+  padding: 1px var(--space-8);
+  margin-left: var(--space-8);
+}
+
+/* Step Header & Title */
+.stepTitleContainer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-bottom: var(--space-4);
+}
+
+.stepTitleText {
+  font-size: var(--fs-3);
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Responsive adjustments */
+@media (max-width: 640px) {
+  .deviceTabs {
+    flex-direction: row;
+    gap: var(--space-4);
+  }
+
+  .deviceTab {
+    font-size: var(--fs-1);
+    padding: var(--space-8) var(--space-8);
+  }
+}

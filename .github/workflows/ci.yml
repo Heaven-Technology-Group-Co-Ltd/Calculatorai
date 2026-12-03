@@ -42,6 +42,9 @@ jobs:
       - name: Build web
         run: pnpm build
 
+      - name: Build desktop frontend
+        run: pnpm --filter premium-calculator-desktop build
+
       - name: Type-check discord-bot
         run: pnpm --dir discord-bot exec tsc --noEmit
 
