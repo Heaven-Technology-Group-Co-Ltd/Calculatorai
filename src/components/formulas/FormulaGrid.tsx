@@ -6,12 +6,14 @@ import { FormulaCard } from "./FormulaCard";
 import { EmptyState } from "@/components/EmptyState";
 import styles from "./FormulaGrid.module.css";
 
+export type FormulaRestorations = Record<string, { revision: number; inputs: Record<string, string> | null }>;
+
 interface FormulaGridProps {
   formulas: FormulaDef[];
   lang: Lang;
   showFormula?: boolean;
   onResult?: (result: FormulaResult) => void;
-  restorationData?: Record<string, Record<string, string> | null>;
+  restorationData?: FormulaRestorations;
   emptyMessage?: string;
 }
 
@@ -30,7 +32,7 @@ export function FormulaGrid({
   return (
     <div className={styles.grid}>
       <AnimatePresence mode="popLayout">
-        {formulas.map((f, i) => (
+        {formulas.map((f) => (
           <motion.div
             key={f.id}
             layout
@@ -44,11 +46,12 @@ export function FormulaGrid({
             }}
           >
             <FormulaCard
+              key={restorationData?.[f.id]?.revision ?? 0}
               formula={f}
               lang={lang}
               showFormula={showFormula}
               onResult={onResult}
-              restorationData={restorationData?.[f.id] ?? null}
+              initialInputs={restorationData?.[f.id]?.inputs ?? null}
             />
           </motion.div>
         ))}
