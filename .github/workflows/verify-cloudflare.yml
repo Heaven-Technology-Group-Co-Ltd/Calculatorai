@@ -1,0 +1,104 @@
+name: Verify Cloudflare build
+
+on:
+  push:
+    branches: [chore/cloudflare-vinext, main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NODE_OPTIONS: "--max-old-space-size=2048"
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.0.9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Verify Cloudflare bundle
+        run: pnpm verify:vinext
+
+      - name: Verify Next.js fallback still builds
+        run: |
+          pnpm build
+          pnpm type-check
+
+  deploy-production:
+    name: Deploy Cloudflare production
+    needs: verify
+    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.CLOUDFLARE_AUTO_DEPLOY == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    concurrency:
+      group: calculatorai-cloudflare-production
+      cancel-in-progress: false
+    environment:
+      name: production
+      url: https://calculatorai.click
+    defaults:
+      run:
+        shell: bash
+    env:
+      NODE_OPTIONS: "--max-old-space-size=2048"
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: ".nvmrc"
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Build and validate the production Worker
+        run: |
+          pnpm build:cloudflare-production
+          node --input-type=module <<'JS'
+          import assert from "node:assert/strict";
+          import { readFileSync } from "node:fs";
+          const config = JSON.parse(readFileSync("dist/server/wrangler.json", "utf8"));
+          assert.equal(config.name, "calculatorai");
+          assert.equal(config.workers_dev, false);
+          assert.ok(config.routes?.some(route =>
+            route.pattern === "calculatorai.click" && route.custom_domain === true
+          ), "Generated configuration is missing the production custom domain");
+          JS
+          pnpm wrangler deploy --dry-run --config dist/server/wrangler.json
+
+      - name: Deploy the current main revision
+        env:
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          latest_main="$(git ls-remote --exit-code origin refs/heads/main | cut -f1)"
+          if [[ "$GITHUB_SHA" != "$latest_main" ]]; then
+            echo "::notice::Skipping production deploy because main has moved on."
+            exit 0
+          fi
+          if [[ -z "$CLOUDFLARE_ACCOUNT_ID" || -z "$CLOUDFLARE_API_TOKEN" ]]; then
+            echo "::error::Set CLOUDFLARE_ACCOUNT_ID and CLOUDFLARE_API_TOKEN in the production environment."
+            exit 1
+          fi
+          pnpm wrangler deploy --config dist/server/wrangler.json

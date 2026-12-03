@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useCallback, useEffect, useRef } from "react";
-import { useSession } from "next-auth/react";
+import { authClient } from "@/lib/auth-client";
 import { Menu, Eye, EyeOff, Clock, Info, Calculator, Activity } from "lucide-react";
 import { departments } from "@/lib/math-data";
 import { uiTranslations } from "@/lib/translations";
@@ -23,7 +23,7 @@ import styles from "./AppShell.module.css";
 
 export function AppShell() {
   const { language: lang, setLanguage: setLang } = useLanguage();
-  const { data: session } = useSession();
+  const { data: session } = authClient.useSession();
   const sessionUser = session?.user as
     | { id?: string; email?: string | null; name?: string | null; impersonatedBy?: string }
     | undefined;

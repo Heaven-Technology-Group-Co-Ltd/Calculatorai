@@ -3,9 +3,9 @@ import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => {
   const retrieve = vi.fn();
-  const getServerSession = vi.fn();
+  const getSession = vi.fn();
   const checkRateLimitStrict = vi.fn();
-  return { retrieve, getServerSession, checkRateLimitStrict };
+  return { retrieve, getSession, checkRateLimitStrict };
 });
 
 vi.mock("@/lib/stripe", () => ({
@@ -15,8 +15,7 @@ vi.mock("@/lib/rate-limiter", () => ({
   checkRateLimitStrict: mocks.checkRateLimitStrict,
   checkRateLimit: vi.fn().mockResolvedValue({ allowed: true, remaining: 1, retryAfter: 0 }),
 }));
-vi.mock("next-auth", () => ({ getServerSession: mocks.getServerSession }));
-vi.mock("@/lib/auth-options", () => ({ authOptions: {} }));
+vi.mock("@/lib/auth-session", () => ({ getSessionFromRequest: mocks.getSession }));
 
 import { GET } from "./route";
 
@@ -44,7 +43,7 @@ describe("GET /api/payments/status", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.retrieve.mockResolvedValue(session());
-    mocks.getServerSession.mockResolvedValue(null);
+    mocks.getSession.mockResolvedValue(null);
     mocks.checkRateLimitStrict.mockResolvedValue({ allowed: true, remaining: 29, retryAfter: 0 });
   });
 
@@ -62,7 +61,7 @@ describe("GET /api/payments/status", () => {
   });
 
   it("refuses a session that belongs to another signed-in user", async () => {
-    mocks.getServerSession.mockResolvedValue({ user: { id: "user-1" } });
+    mocks.getSession.mockResolvedValue({ user: { id: "user-1" } });
     mocks.retrieve.mockResolvedValue(session({ metadata: { user_id: "user-2" } }));
 
     const res = await GET(get());
@@ -73,7 +72,7 @@ describe("GET /api/payments/status", () => {
   });
 
   it("allows the signed-in owner", async () => {
-    mocks.getServerSession.mockResolvedValue({ user: { id: "user-1" } });
+    mocks.getSession.mockResolvedValue({ user: { id: "user-1" } });
     mocks.retrieve.mockResolvedValue(session({ metadata: { user_id: "user-1" } }));
 
     const res = await GET(get());

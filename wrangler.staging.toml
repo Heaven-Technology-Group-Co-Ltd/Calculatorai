@@ -1,0 +1,16 @@
+name = "calculatorai-staging"
+main = "vinext/server/fetch-handler"
+compatibility_date = "2026-12-02"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[assets]
+binding = "ASSETS"
+html_handling = "none"
+not_found_handling = "none"
+run_worker_first = ["/*", "!/_next/static/*", "!/*/_next/static/*"]
+
+[vars]
+EMAIL_FROM = "Premium Math Calculator <noreply@calculatorai.click>"
+TRUSTED_IP_HEADER = "cf-connecting-ip"
+NEXT_PUBLIC_APP_URL = "https://calculatorai-staging.fzaza555gg.workers.dev"

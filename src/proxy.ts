@@ -4,6 +4,23 @@ import { checkAdminGate } from "@/lib/admin/admin-gate";
 import { mapDashboardGateResult } from "@/lib/admin/dashboard-gate-mapping";
 
 /**
+ * Origins the Tauri desktop shell loads its frontend from. The webview is not
+ * same-origin with the deployed app, so its `/api/*` calls need an explicit
+ * allowlist entry; nothing else is granted cross-origin access.
+ * Windows serves the app from http://tauri.localhost, macOS and Linux from
+ * tauri://localhost.
+ */
+const DESKTOP_ORIGINS = new Set([
+  "http://tauri.localhost",
+  "https://tauri.localhost",
+  "tauri://localhost",
+]);
+
+function desktopCorsOrigin(origin: string | null): string | null {
+  return origin !== null && DESKTOP_ORIGINS.has(origin) ? origin : null;
+}
+
+/**
  * Security middleware — runs on every request before routes are matched.
  *
  * Applies:
@@ -85,6 +102,22 @@ export default async function proxy(request: NextRequest) {
         { success: false, error: "CSRF validation failed" },
         { status: 403 }
       );
+    }
+  }
+
+  // ── 3. Cross-origin calls from the Tauri desktop shell ──────────────
+  const corsOrigin = desktopCorsOrigin(request.headers.get("origin"));
+  if (corsOrigin) {
+    response.headers.set("Access-Control-Allow-Origin", corsOrigin);
+    response.headers.set("Access-Control-Allow-Credentials", "true");
+    response.headers.set("Access-Control-Allow-Methods", "GET,POST,PUT,PATCH,DELETE,OPTIONS");
+    response.headers.set("Access-Control-Allow-Headers", "content-type");
+
+    const vary = response.headers.get("Vary");
+    response.headers.set("Vary", vary ? `${vary}, Origin` : "Origin");
+
+    if (request.method === "OPTIONS") {
+      return new NextResponse(null, { status: 204, headers: response.headers });
     }
   }
 

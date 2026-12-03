@@ -83,6 +83,27 @@ export async function POST(request: NextRequest) {
       return serverErrorResponse("Failed to reset password");
     }
 
+    // better-auth reads the credential account, never users.password_hash.
+    // Upsert so users registered after the 011 backfill (no credential row)
+    // heal on reset.
+    const { error: accountError } = await supabase
+      .from("accounts")
+      .upsert(
+        {
+          type: "credential",
+          provider: "credential",
+          provider_account_id: updatedUser.id,
+          user_id: updatedUser.id,
+          password: passwordHash,
+        },
+        { onConflict: "provider,provider_account_id" },
+      );
+
+    if (accountError) {
+      console.error("[ResetPassword] Credential update failed:", accountError.message);
+      return serverErrorResponse("Failed to reset password");
+    }
+
     // ── Consume token (token-scoped: don't invalidate a pending resend) ──
     await supabase.from("verification_tokens").delete()
       .eq("identifier", email.toLowerCase())

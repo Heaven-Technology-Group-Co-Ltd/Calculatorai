@@ -1,10 +1,9 @@
-import { getToken } from "next-auth/jwt";
 import { NextRequest } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-client";
 import { RATE_LIMIT } from "@/lib/api-constants";
 import { checkRateLimitStrict } from "@/lib/rate-limiter";
 import { isSessionValid } from "@/lib/admin/session-store";
-import { getSessionCookieName } from "@/lib/session-cookie";
+import { getSessionFromRequest } from "@/lib/auth-session";
 import type { AdminUser } from "@/lib/admin/auth-middleware";
 
 export type AdminGateFailure = (
@@ -62,40 +61,33 @@ export async function checkAdminGate(
     }
   }
 
-  let decoded;
+  let session;
   try {
-    decoded = await getToken({
-      req: request,
-      secret: process.env.NEXTAUTH_SECRET,
-      cookieName: getSessionCookieName(),
-    });
+    session = await getSessionFromRequest(request);
   } catch {
     return failure(FAILURES.unauthenticated("Authentication required"));
   }
 
-  if (!decoded?.sub) {
+  if (!session?.user) {
     return failure(FAILURES.unauthenticated("Authentication required"));
   }
 
-  if (decoded.impersonatedBy) {
+  if (session.user.impersonatedBy) {
     return failure(FAILURES.forbidden("Admin privileges disabled during impersonation"));
   }
 
-  const tokenIat = decoded.iat;
-  if (typeof tokenIat !== "number" || !Number.isFinite(tokenIat) || tokenIat <= 0) {
-    return failure(FAILURES.unauthenticated("Invalid session token"));
-  }
+  const userId = session.user.id;
 
   let sessionValid: boolean;
   let user: (AdminUser & { is_banned?: boolean }) | null;
   try {
     const supabase = getSupabaseAdmin();
     const [isValid, userResult] = await Promise.all([
-      isSessionValid(decoded.sub, tokenIat),
+      isSessionValid(userId, 0),
       supabase
         .from("users")
         .select("id, name, email, is_admin, is_banned")
-        .eq("id", decoded.sub)
+        .eq("id", userId)
         .single(),
     ]);
 

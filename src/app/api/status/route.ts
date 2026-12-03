@@ -5,7 +5,6 @@
  * and returns current status plus uptime stats for 24h / 7d / 30d.
  */
 import { NextResponse } from "next/server";
-import net from "net";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { getSupabaseAdmin } from "@/lib/supabase-client";
 import { readMaintenanceState } from "@/lib/admin/state";
@@ -43,9 +42,8 @@ function withTimeout<T>(promise: Promise<T> | PromiseLike<T>, ms: number, messag
   ]);
 }
 
-// SMTP verify cache (TCP connect test, not full handshake)
-let smtpVerifiedAt = 0;
-const SMTP_VERIFY_TTL = 60_000; // 60s cache
+let emailProbeCache: { check: ServiceCheck; at: number } | null = null;
+const EMAIL_PROBE_TTL = 60_000;
 let stripeCache: { result: ServiceCheck; at: number } | null = null;
 const STRIPE_TTL = 60_000;
 
@@ -79,34 +77,20 @@ async function checkStripe(): Promise<ServiceCheck> {
   return result;
 }
 
-async function checkSmtp(): Promise<ServiceCheck> {
+async function checkEmail(): Promise<ServiceCheck> {
+  if (emailProbeCache && Date.now() - emailProbeCache.at < EMAIL_PROBE_TTL) return emailProbeCache.check;
   const start = Date.now();
+  let check: ServiceCheck;
   try {
-    // Early return keeps "SMTP not configured" as a control string the route
-    // itself wrote; the catch below replaces socket/timeout errors with static text.
-    if (!process.env.SMTP_HOST) {
-      return { status: "error", latencyMs: Date.now() - start, message: "SMTP not configured" };
-    }
-    const now = Date.now();
-    if (now - smtpVerifiedAt < SMTP_VERIFY_TTL) {
-      return { status: "ok", latencyMs: now - start };
-    }
-    // TCP connect test — เบากว่า full SMTP handshake มาก
-    await withTimeout(
-      new Promise<void>((resolve, reject) => {
-        const sock = net.connect(Number(process.env.SMTP_PORT) || 587, process.env.SMTP_HOST!);
-        sock.once("connect", () => { sock.end(); resolve(); });
-        sock.once("error", reject);
-        sock.setTimeout(3_000, () => { sock.destroy(); reject(new Error("SMTP TCP timeout")); });
-      }),
-      3_000,
-      "SMTP TCP timeout",
-    );
-    smtpVerifiedAt = now;
-    return { status: "ok", latencyMs: Date.now() - start };
+    if (!process.env.EMAIL_API_KEY?.trim()) return { status: "error", latencyMs: 0, message: "Email API not configured" };
+    const response = await fetch("https://api.resend.com", { signal: AbortSignal.timeout(3_000) });
+    if (!response.ok) throw new Error(`Email API returned ${response.status}`);
+    check = { status: "ok", latencyMs: Date.now() - start, message: "API reachable; email delivery not verified" };
   } catch (err) {
-    return fail(start, err, "SMTP connection failed");
+    check = fail(start, err, "Email API unreachable");
   }
+  emailProbeCache = { check, at: Date.now() };
+  return check;
 }
 
 // In-process runtime probe. A serverless function must not call its own HTTP
@@ -198,7 +182,7 @@ async function collectChecks(db: SupabaseClient<any>): Promise<Record<Service, S
   const [supabaseCheck, stripeCheck, smtpCheck] = await Promise.all([
     checkSupabase(db),
     checkStripe(),
-    checkSmtp(),
+    checkEmail(),
   ]);
   return {
     supabase: supabaseCheck,

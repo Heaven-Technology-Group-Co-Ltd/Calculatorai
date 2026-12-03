@@ -6,7 +6,7 @@ import { NextResponse as MaintenanceResponse } from "next/server";
  * POST /api/auth/register
  *
  * Creates a new user account, hashes the password with bcrypt,
- * and sends a verification email via SMTP.
+ * and sends a verification email via the Resend HTTP API.
  *
  * Security:
  *  - Rate limited (10 attempts per 15 min per IP)
@@ -18,7 +18,7 @@ import { NextResponse as MaintenanceResponse } from "next/server";
 import { NextRequest, NextResponse } from "next/server";
 import { getClientIpFromHeaders } from "@/lib/client-ip";
 import bcrypt from "bcryptjs";
-import nodemailer from "nodemailer";
+import { sendEmail } from "@/lib/email";
 import { randomBytes } from "crypto";
 import { z } from "zod";
 import { getSupabaseAdmin } from "@/lib/supabase-client";
@@ -34,23 +34,6 @@ const RegisterSchema = z.object({
     .min(PASSWORD_POLICY.minChars, `Password must be at least ${PASSWORD_POLICY.minChars} characters`)
     .refine(isWithinPasswordByteLimit, `Password must not exceed ${PASSWORD_POLICY.maxBytes} UTF-8 bytes`),
 });
-
-// ── SMTP transport (lazy singleton) ─────────────────────────────────────────
-let transporter: nodemailer.Transporter | null = null;
-
-function getTransporter(): nodemailer.Transporter {
-  if (transporter) return transporter;
-  transporter = nodemailer.createTransport({
-    host: process.env.SMTP_HOST,
-    port: Number(process.env.SMTP_PORT) || 587,
-    secure: false,
-    auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
-    },
-  });
-  return transporter;
-}
 
 export async function POST(request: NextRequest) {
   if ((await readMaintenanceState()).maintenanceMode) {
@@ -107,8 +90,7 @@ export async function POST(request: NextRequest) {
         .replace(/>/g, "&gt;")
         .replace(/"/g, "&quot;");
 
-      await getTransporter().sendMail({
-        from: process.env.SMTP_FROM ?? `"Premium Math Calculator" <noreply@${new URL(baseUrl).hostname}>`,
+      await sendEmail({
         to: userEmail,
         subject: "Verify your email — Premium Math Calculator",
         html: `
@@ -159,14 +141,30 @@ export async function POST(request: NextRequest) {
     const passwordHash = await bcrypt.hash(password, AUTH.BCRYPT_SALT_ROUNDS);
 
     // ── Create user ───────────────────────────────────────────────────
-    const { error: insertError } = await supabase.from("users").insert({
+    const { data: createdUser, error: insertError } = await supabase.from("users").insert({
       name,
       email: email.toLowerCase(),
       password_hash: passwordHash,
+    }).select("id").single();
+
+    if (insertError || !createdUser) {
+      console.error("[Register] DB insert error:", insertError?.message);
+      return serverErrorResponse("Registration failed. Please try again later.");
+    }
+
+    // better-auth verifies sign-in against the credential account, never
+    // users.password_hash — without this row the new account cannot log in.
+    const { error: accountError } = await supabase.from("accounts").insert({
+      type: "credential",
+      provider: "credential",
+      provider_account_id: createdUser.id,
+      user_id: createdUser.id,
+      password: passwordHash,
     });
 
-    if (insertError) {
-      console.error("[Register] DB insert error:", insertError.message);
+    if (accountError) {
+      console.error("[Register] Credential account insert failed:", accountError.message);
+      await supabase.from("users").delete().eq("id", createdUser.id);
       return serverErrorResponse("Registration failed. Please try again later.");
     }
 

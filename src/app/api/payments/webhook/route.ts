@@ -431,11 +431,13 @@ export async function POST(request: NextRequest) {
   let event: StripeWebhookEvent;
 
   try {
-    event = getStripe().webhooks.constructEvent(
+    // Workers has no node:crypto sync HMAC; Stripe falls back to SubtleCrypto,
+    // which requires the async verifier.
+    event = (await getStripe().webhooks.constructEventAsync(
       rawBody,
       signature,
       process.env.STRIPE_WEBHOOK_SECRET!
-    ) as StripeWebhookEvent;
+    )) as StripeWebhookEvent;
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error("[Webhook] Signature verification failed:", message);

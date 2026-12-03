@@ -2,14 +2,14 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 
 const mocks = vi.hoisted(() => ({
-  constructEvent: vi.fn(),
+  constructEventAsync: vi.fn(),
   retrievePaymentIntent: vi.fn(),
   from: vi.fn(),
 }));
 
 vi.mock("@/lib/stripe", () => ({
   getStripe: () => ({
-    webhooks: { constructEvent: mocks.constructEvent },
+    webhooks: { constructEventAsync: mocks.constructEventAsync },
     paymentIntents: { retrieve: mocks.retrievePaymentIntent },
   }),
 }));
@@ -36,7 +36,7 @@ describe("POST /api/payments/webhook", () => {
   });
 
   it("grants entitlement on checkout.session.completed (payments.user_id, users.plan, subscriptions)", async () => {
-    mocks.constructEvent.mockReturnValue({
+    mocks.constructEventAsync.mockResolvedValue({
       id: "evt_1",
       type: "checkout.session.completed",
       data: {
@@ -113,7 +113,7 @@ describe("POST /api/payments/webhook", () => {
   });
 
   it("returns 200 duplicate on 23505 unique violation without mutating payments or users", async () => {
-    mocks.constructEvent.mockReturnValue({
+    mocks.constructEventAsync.mockResolvedValue({
       id: "evt_dup",
       type: "checkout.session.completed",
       data: { object: { id: "cs_dup" } },
@@ -145,7 +145,7 @@ describe("POST /api/payments/webhook", () => {
   });
 
   it("deletes stripe_events claim row and returns 500 when downstream DB write fails", async () => {
-    mocks.constructEvent.mockReturnValue({
+    mocks.constructEventAsync.mockResolvedValue({
       id: "evt_fail",
       type: "checkout.session.completed",
       data: {
@@ -208,7 +208,7 @@ describe("POST /api/payments/webhook", () => {
   });
 
   it("grants entitlement (users.plan + subscriptions) even if payments throws 42P01", async () => {
-    mocks.constructEvent.mockReturnValue({
+    mocks.constructEventAsync.mockResolvedValue({
       id: "evt_42p01",
       type: "checkout.session.completed",
       data: {
@@ -272,7 +272,7 @@ describe("POST /api/payments/webhook", () => {
   });
 
   it("returns 200 unlinked without releasing stripe_events claim for unresolvable guest checkout", async () => {
-    mocks.constructEvent.mockReturnValue({
+    mocks.constructEventAsync.mockResolvedValue({
       id: "evt_guest",
       type: "checkout.session.completed",
       data: {
@@ -315,7 +315,7 @@ describe("POST /api/payments/webhook", () => {
   });
 
   it("does not downgrade users.plan or cancel subscriptions on partial refund", async () => {
-    mocks.constructEvent.mockReturnValue({
+    mocks.constructEventAsync.mockResolvedValue({
       id: "evt_partial_refund",
       type: "charge.refunded",
       data: {
@@ -364,7 +364,7 @@ describe("POST /api/payments/webhook", () => {
   });
 
   it("preserves active plan when an older charge is fully refunded but a newer unrefunded payment exists", async () => {
-    mocks.constructEvent.mockReturnValue({
+    mocks.constructEventAsync.mockResolvedValue({
       id: "evt_old_refund",
       type: "charge.refunded",
       data: {
@@ -425,7 +425,7 @@ describe("POST /api/payments/webhook", () => {
   });
 
   it("downgrades users.plan to free and cancels subscription on full refund of sole payment", async () => {
-    mocks.constructEvent.mockReturnValue({
+    mocks.constructEventAsync.mockResolvedValue({
       id: "evt_full_refund",
       type: "charge.refunded",
       data: {

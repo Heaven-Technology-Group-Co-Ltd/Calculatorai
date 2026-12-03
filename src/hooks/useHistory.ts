@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useCallback, useEffect, useRef } from "react";
-import { useSession } from "next-auth/react";
+import { authClient } from "@/lib/auth-client";
 import { apiGet, apiPost, apiDelete } from "@/lib/api-client";
 import { decodeHistoryExpression } from "@/lib/history-payload";
 
@@ -54,7 +54,7 @@ function mapApiRow(row: Record<string, unknown>): HistoryItem {
   };
 }
 
-/** Extract user id from the next-auth session (NextAuth v4 JWT callback adds it) */
+/** Extract user id from the better-auth session (customSession adds it) */
 function getUserId(
   session: { user?: Record<string, unknown> | null } | null
 ): string | undefined {
@@ -81,8 +81,8 @@ function createOptimisticId(): string {
 }
 
 export function useHistory() {
-  const { data: session, status } = useSession();
-  const isAuthenticated = status === "authenticated";
+  const { data: session, isPending } = authClient.useSession();
+  const isAuthenticated = !isPending && Boolean(session);
   const userId = getUserId(session);
 
   const [history, setHistory] = useState<HistoryItem[]>([]);
@@ -91,9 +91,9 @@ export function useHistory() {
 
   // ── Hydrate on mount / auth change ────────────────────────────────────────
   useEffect(() => {
-    if (status === "loading") return;
+    if (isPending) return;
 
-    if (status === "authenticated" && userId) {
+    if (!isPending && Boolean(session) && userId) {
       apiGet<Record<string, unknown>[]>("/api/history")
         .then((rows) => {
           if (Array.isArray(rows)) setHistory(rows.map(mapApiRow));
@@ -107,11 +107,11 @@ export function useHistory() {
       setHistory(loadFromSessionStorage());
       setHydrated(true);
     }
-  }, [status, userId]);
+  }, [isPending, session, userId]);
 
   // ── Debounced sessionStorage write (anonymous fallback) ─────────────────
   useEffect(() => {
-    if (!hydrated || status === "authenticated") return;
+    if (!hydrated || !isPending && Boolean(session)) return;
 
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(() => {
@@ -120,11 +120,11 @@ export function useHistory() {
     return () => {
       if (debounceRef.current) clearTimeout(debounceRef.current);
     };
-  }, [history, hydrated, status]);
+  }, [history, hydrated, isPending, session]);
 
   // ── Flush pending write when tab closes (debounce would drop it) ─────────
   useEffect(() => {
-    if (!hydrated || status === "authenticated") return;
+    if (!hydrated || !isPending && Boolean(session)) return;
 
     const flush = () => {
       if (debounceRef.current) {
@@ -142,7 +142,7 @@ export function useHistory() {
       window.removeEventListener("pagehide", flush);
       document.removeEventListener("visibilitychange", onHidden);
     };
-  }, [history, hydrated, status]);
+  }, [history, hydrated, isPending, session]);
 
   // ── addToHistory ──────────────────────────────────────────────────────────
   const addToHistory = useCallback(
@@ -158,7 +158,7 @@ export function useHistory() {
       setHistory((prev) => [newItem, ...prev].slice(0, MAX_HISTORY));
 
       // Persist to server if authenticated
-      if (status === "authenticated" && userId) {
+      if (!isPending && Boolean(session) && userId) {
         apiPost<{ id?: string | number }>("/api/history", {
           calcId: item.calcId, calcTitle: item.calcTitle, inputs: item.inputs,
           result: item.result, unit: item.unit,
@@ -173,7 +173,7 @@ export function useHistory() {
           });
       }
     },
-    [status, userId]
+    [isPending, session, userId]
   );
 
   // ── deleteItem ────────────────────────────────────────────────────────────
@@ -187,7 +187,7 @@ export function useHistory() {
         return prev.filter((h) => h.id !== id);
       });
 
-      if (status === "authenticated") {
+      if (!isPending && Boolean(session)) {
         apiDelete(`/api/history/${encodeURIComponent(id)}`).catch(() => {
           // Server delete failed — put the item back (list is newest-first)
           const item = removed.item;
@@ -196,7 +196,7 @@ export function useHistory() {
         });
       }
     },
-    [status]
+    [isPending, session]
   );
 
   // ── clearAll ──────────────────────────────────────────────────────────────
@@ -204,14 +204,14 @@ export function useHistory() {
     const previous = history;
     setHistory([]);
 
-    if (status === "authenticated") {
+    if (!isPending && Boolean(session)) {
       apiDelete("/api/history")
         .catch((err) => {
           console.error("[useHistory] clearAll failed on server, rolling back:", err);
           setHistory(previous);
         });
     }
-  }, [status, history]);
+  }, [isPending, session, history]);
 
   return { history, addToHistory, deleteItem, clearAll };
 }

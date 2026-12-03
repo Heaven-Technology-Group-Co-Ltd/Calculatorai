@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import { useSession } from "next-auth/react";
+import { authClient } from "@/lib/auth-client";
 import { LoadingScreen } from "@/components/features/loading/LoadingScreen";
 import { useLanguage } from "@/lib/LanguageContext";
 
@@ -12,7 +12,7 @@ export function SplashGate({ children }: { children: React.ReactNode }) {
   const [showSplash, setShowSplash] = useState(true);
   const { language: lang } = useLanguage();
   const router = useRouter();
-  const { status } = useSession();
+  const { data: session, isPending } = authClient.useSession();
 
   useEffect(() => {
     // Skip splash on repeat visits (same tab session).
@@ -28,10 +28,10 @@ export function SplashGate({ children }: { children: React.ReactNode }) {
     sessionStorage.setItem(STORAGE_KEY, "1");
     setShowSplash(false);
 
-    if (status !== "authenticated") {
+    if (!isPending && !session) {
       router.push("/login");
     }
-  }, [router, status]);
+  }, [router, isPending, session]);
 
   if (!showSplash) return <>{children}</>;
 

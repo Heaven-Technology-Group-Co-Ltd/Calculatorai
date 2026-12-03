@@ -17,11 +17,22 @@ export async function seedAdmin(): Promise<void> {
   if (lookupError) throw lookupError;
   if (existing) return;
   const passwordHash = await bcrypt.hash(adminPassword, 14);
-  const { error } = await supabase.from("users").insert({
+  const { data: created, error } = await supabase.from("users").insert({
     name: "Admin", email: adminEmail, password_hash: passwordHash,
     email_verified: new Date().toISOString(),
-  });
+  }).select("id").single();
   if (error) throw error;
+  const { error: accountError } = await supabase.from("accounts").upsert(
+    {
+      type: "credential",
+      provider: "credential",
+      provider_account_id: created.id,
+      user_id: created.id,
+      password: passwordHash,
+    },
+    { onConflict: "provider,provider_account_id" },
+  );
+  if (accountError) throw accountError;
 }
 
 if (/^seed-admin\.(?:ts|js|mjs|cjs)$/.test(basename(process.argv[1] ?? ""))) {

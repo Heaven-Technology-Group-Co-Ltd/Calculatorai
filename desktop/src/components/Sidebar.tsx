@@ -3,11 +3,10 @@
 import Link from "next/link";
 
 import React, { useState, useRef, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { ProfileModal } from "@/components/ProfileModal";
 import { LogoutModal } from "@/components/LogoutModal";
 import { motion, AnimatePresence } from "framer-motion";
-import { useSession, signIn, signOut } from "next-auth/react";
+import { useSession, signOut } from "next-auth/react";
 import type { Lang } from "@/types/locale";
 import { uiTranslations } from "@/lib/translations";
 import {
@@ -26,7 +25,6 @@ import {
   BookOpen,
   Clock,
   Info,
-  ShoppingCart,
   Calculator,
   LayoutDashboard,
   User,
@@ -65,7 +63,6 @@ function SidebarInner({
   collapsed = false,
 
 }: SidebarInnerProps) {
-  const router = useRouter();
   const { data: session, status } = useSession();
   const [levelsOpen, setLevelsOpen] = useState(true);
   const [deptsOpen, setDeptsOpen] = useState(true);
@@ -252,19 +249,6 @@ function SidebarInner({
             <span className="navLabel"> {lang === "th" ? "วิธีใช้งาน" : "How to Use"}</span>
           </button>
 
-          {/* Purchase */}
-          <button
-            className="sidebar-footer-item"
-            onClick={() => router.push("/purchase")}
-            title={
-              collapsed
-                ? uiTranslations.purchase?.[lang] || "Purchase"
-                : undefined
-            }
-          >
-            <ShoppingCart size={14} />
-            <span className="navLabel"> {uiTranslations.purchase?.[lang] || "Purchase"}</span>
-          </button>
 
                     {/* Admin Dashboard (F-14) */}
           {(session?.user as { isAdmin?: boolean } | undefined)?.isAdmin === true && (
@@ -329,21 +313,17 @@ function SidebarInner({
               </button>
             </div>
           ) : (
-            <button
-              type="button"
-              className="sidebar-bottom-profile"
-              onClick={() => signIn()}
-            >
+            <div className="sidebar-bottom-profile sidebar-guest-profile">
               <span className="profile-avatar"><User size={16} /></span>
               <span className="profile-info">
                 <span className="profile-name">
                   {lang === "th" ? "ผู้ใช้ทั่วไป" : "Guest"}
                 </span>
                 <span className="profile-email">
-                  {lang === "th" ? "เข้าสู่ระบบ" : "Sign in"}
+                  {lang === "th" ? "โหมดออฟไลน์" : "Offline mode"}
                 </span>
               </span>
-            </button>
+            </div>
           )}
         </div>
       </motion.aside>

@@ -458,7 +458,7 @@ Webhook → verify signature → idempotency check → update user plan
 | Charts | Recharts | ^2.15.3 |
 | Math | mathjs | ^15.1.1 |
 | Bot | discord.js | — |
-| Email | nodemailer | ^8.0.7 |
+| Email | Resend HTTP API (`src/lib/email.ts`) | — |
 | Hashing | bcryptjs | ^3.0.3 |
 | Testing | Vitest | ^5.0.2 |
 | Linting | ESLint | ^9 |

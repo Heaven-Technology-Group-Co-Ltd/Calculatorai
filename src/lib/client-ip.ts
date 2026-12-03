@@ -18,17 +18,27 @@ function sanitizeIpCandidate(raw: string | null): string | null {
   return candidate;
 }
 
-// Prefer Netlify's authoritative single-IP connection header first; otherwise
-// take the rightmost XFF hop (appended by the nearest edge proxy), then x-real-ip.
+const TRUSTED_HEADERS = [
+  "cf-connecting-ip",
+  "x-nf-client-connection-ip",
+  "x-forwarded-for",
+  "x-real-ip",
+];
+
+// Prefer the edge-injected connection header (Cloudflare `cf-connecting-ip`,
+// Netlify `x-nf-client-connection-ip`); otherwise take the rightmost XFF hop
+// (appended by the nearest edge proxy), then x-real-ip.
 export function getClientIpFromHeaders(headers: Headers): string {
   const configured = process.env.TRUSTED_IP_HEADER;
-  const trusted = configured ?? (process.env.NETLIFY === "true" ? "x-nf-client-connection-ip" : process.env.NODE_ENV === "production" ? "none" : "development");
+  const trusted = configured ?? (process.env.NODE_ENV === "production" ? "none" : "development");
   if (trusted === "none") return "unknown";
-  if (["x-nf-client-connection-ip", "x-forwarded-for", "x-real-ip"].includes(trusted)) {
+  if (TRUSTED_HEADERS.includes(trusted)) {
     return sanitizeIpCandidate(headers.get(trusted)) ?? "unknown";
   }
   if (trusted !== "development") return "unknown";
-  return sanitizeIpCandidate(headers.get("x-nf-client-connection-ip"))
-    ?? sanitizeIpCandidate(headers.get("x-forwarded-for"))
-    ?? sanitizeIpCandidate(headers.get("x-real-ip")) ?? "unknown";
+  for (const header of TRUSTED_HEADERS) {
+    const ip = sanitizeIpCandidate(headers.get(header));
+    if (ip) return ip;
+  }
+  return "unknown";
 }

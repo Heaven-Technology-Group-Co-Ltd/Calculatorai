@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { ProfileModal } from "@/components/ProfileModal";
 import { LogoutModal } from "@/components/LogoutModal";
 import { motion, AnimatePresence } from "framer-motion";
-import { useSession, signIn, signOut } from "next-auth/react";
+import { authClient } from "@/lib/auth-client";
 import type { Lang } from "@/types/locale";
 import { uiTranslations } from "@/lib/translations";
 import {
@@ -66,7 +66,7 @@ function SidebarInner({
 
 }: SidebarInnerProps) {
   const router = useRouter();
-  const { data: session, status } = useSession();
+  const { data: session, isPending } = authClient.useSession();
   const [levelsOpen, setLevelsOpen] = useState(true);
   const [deptsOpen, setDeptsOpen] = useState(true);
   const [showProfileModal, setShowProfileModal] = useState(false);
@@ -285,7 +285,7 @@ function SidebarInner({
           )}
 
           {/* Profile Section */}
-          {status === "loading" ? (
+          {isPending ? (
             <div className={`sidebar-bottom-profile ${styles.profileLoading}`}>
               <div className="profile-avatar"><User size={16} /></div>
               <div className="profile-info">
@@ -332,7 +332,7 @@ function SidebarInner({
             <button
               type="button"
               className="sidebar-bottom-profile"
-              onClick={() => signIn()}
+              onClick={() => router.push("/login")}
             >
               <span className="profile-avatar"><User size={16} /></span>
               <span className="profile-info">
@@ -368,7 +368,7 @@ function SidebarInner({
         onClose={() => setShowLogoutConfirm(false)}
         onConfirm={() => {
           setShowLogoutConfirm(false);
-          signOut();
+          void authClient.signOut();
         }}
         lang={lang}
       />

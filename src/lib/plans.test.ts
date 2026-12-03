@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   CHECKOUT_PLANS,
+  canPurchasePlan,
   computeSubscriptionPeriod,
   getAdminPlanPriceCents,
   getCheckoutPlan,
@@ -81,5 +82,33 @@ describe("plans catalog", () => {
     expect(isValidDbPlan("monthly")).toBe(true);
     expect(isValidDbPlan("enterprise")).toBe(true);
     expect(isValidDbPlan("invalid_tier")).toBe(false);
+  });
+});
+
+describe("canPurchasePlan", () => {
+  it("lets free and unknown plans buy any tier", () => {
+    for (const current of [null, undefined, "free", "weird"]) {
+      expect(canPurchasePlan(current, "monthly")).toBe(true);
+      expect(canPurchasePlan(current, "yearly")).toBe(true);
+      expect(canPurchasePlan(current, "lifetime")).toBe(true);
+    }
+  });
+
+  it("blocks same-tier and downgrade purchases", () => {
+    expect(canPurchasePlan("monthly", "monthly")).toBe(false);
+    expect(canPurchasePlan("monthly", "yearly")).toBe(true);
+    expect(canPurchasePlan("monthly", "lifetime")).toBe(true);
+    expect(canPurchasePlan("yearly", "monthly")).toBe(false);
+    expect(canPurchasePlan("yearly", "yearly")).toBe(false);
+    expect(canPurchasePlan("yearly", "lifetime")).toBe(true);
+    expect(canPurchasePlan("lifetime", "lifetime")).toBe(false);
+    expect(canPurchasePlan("lifetime", "yearly")).toBe(false);
+  });
+
+  it("treats admin tiers by rank", () => {
+    expect(canPurchasePlan("basic", "monthly")).toBe(false);
+    expect(canPurchasePlan("pro", "monthly")).toBe(false);
+    expect(canPurchasePlan("pro", "lifetime")).toBe(true);
+    expect(canPurchasePlan("enterprise", "lifetime")).toBe(true);
   });
 });

@@ -14,8 +14,7 @@ import { NextResponse as MaintenanceResponse } from "next/server";
 
 import { NextRequest } from "next/server";
 import { z } from "zod";
-import { getServerSession } from "next-auth";
-import { authOptions } from "@/lib/auth-options";
+import { getSessionFromRequest } from "@/lib/auth-session";
 import { getSupabaseAdmin } from "@/lib/supabase-client";
 import { successResponse, createdResponse, unauthorizedResponse, badRequestResponse, serverErrorResponse,  } from "@/lib/api-response";
 import { encodeHistoryPayload } from "@/lib/history-payload";
@@ -41,9 +40,9 @@ const CreateHistorySchema = z.object({
 // ── GET ─────────────────────────────────────────────────────────────────────
 // Returns history for the authenticated user, newest first, max 100.
 
-export async function GET() {
+export async function GET(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getSessionFromRequest(request);
     const userId = getUserId(session);
     if (!userId) {
       return unauthorizedResponse();
@@ -77,7 +76,7 @@ export async function POST(request: NextRequest) {
     return MaintenanceResponse.json({ success: false, error: "System is currently under maintenance" }, { status: 503 });
   }
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getSessionFromRequest(request);
     const userId = getUserId(session);
     if (!userId) {
       return unauthorizedResponse();
@@ -121,9 +120,9 @@ export async function POST(request: NextRequest) {
 // ── DELETE ───────────────────────────────────────────────────────────────────
 // Clears ALL history for the authenticated user.
 
-export async function DELETE() {
+export async function DELETE(request: NextRequest) {
   try {
-    const session = await getServerSession(authOptions);
+    const session = await getSessionFromRequest(request);
     const userId = getUserId(session);
     if (!userId) {
       return unauthorizedResponse();

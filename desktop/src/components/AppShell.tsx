@@ -2,7 +2,7 @@
 
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import { useSession } from "next-auth/react";
-import { Menu, Eye, EyeOff, Clock, Info, Calculator, Activity } from "lucide-react";
+import { Menu, Eye, EyeOff, Clock, Info, Calculator } from "lucide-react";
 import { departments } from "@/lib/math-data";
 import { uiTranslations } from "@/lib/translations";
 import type { Lang } from "@/types/locale";
@@ -336,10 +336,6 @@ export function AppShell() {
                 <Info size={14} />
                 <span>{lang === "th" ? "เกี่ยวกับ" : "About"}</span>
               </button>
-              <a href="/status" className={`tb-btn ${styles.statusLink}`}>
-                <Activity size={14} />
-                <span>{lang === "th" ? "สถานะระบบ" : "Status"}</span>
-              </a>
               <div className="footer-credit">
                 <span className={styles.footerCreditSpan}>Developed By</span>
                 <strong>Heaven Developer Team</strong>

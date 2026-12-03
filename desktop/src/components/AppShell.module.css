@@ -6,7 +6,6 @@
 .brandRow { display: flex; align-items: center; gap: var(--space-8); }
 .desktopActions { display: flex; align-items: center; gap: var(--space-12); }
 .mobileLevelFilter { margin-bottom: var(--space-8); }
-.statusLink { text-decoration: none; }
 .mobileHistoryIcon { position: relative; display: flex; align-items: center; justify-content: center; }
 
 .impersonationBanner {

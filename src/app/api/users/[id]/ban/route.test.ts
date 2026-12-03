@@ -72,6 +72,16 @@ describe("POST /api/users/[id]/ban", () => {
     expect((await POST(request(), { params: Promise.resolve({ id: "user-9" }) })).status).toBe(403);
     expect(mocks.audit).not.toHaveBeenCalled();
   });
+  it("fails the ban instead of returning 200 while a session survives", async () => {
+    mocks.revokeAllUserSessions.mockRejectedValue(new Error("session store down"));
+    const request = new NextRequest("https://app.example/api/users/user-9/ban", { method: "POST", body: JSON.stringify({ reason: "abuse" }) });
+
+    const res = await POST(request, { params: Promise.resolve({ id: "user-9" }) });
+
+    expect(res.status).toBeGreaterThanOrEqual(500);
+    expect(mocks.revokeAllUserSessions).toHaveBeenCalledWith("user-9");
+  });
+
   it("does not mutate when audit creation fails", async () => {
     mocks.audit.mockRejectedValue(new Error("audit failed"));
     const request = new NextRequest("https://app.example/api/users/user-9/ban", { method: "POST", body: JSON.stringify({ reason: "abuse" }) });
