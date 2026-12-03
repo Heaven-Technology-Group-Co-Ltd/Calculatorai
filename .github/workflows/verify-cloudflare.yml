@@ -18,6 +18,8 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: pnpm/action-setup@v4
         with:
@@ -32,7 +34,11 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: Verify Cloudflare bundle
-        run: pnpm verify:vinext
+        run: |
+          pnpm verify:vinext
+          commit="$(git rev-parse HEAD)"
+          label="+build.$(git rev-list --first-parent --count HEAD).${commit:0:7}"
+          grep -rqF --include='*.js' -- "$label" dist/client
 
       - name: Verify Next.js fallback still builds
         run: |
@@ -60,6 +66,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          fetch-depth: 0
           persist-credentials: false
 
       - uses: pnpm/action-setup@v4
@@ -75,6 +82,9 @@ jobs:
       - name: Build and validate the production Worker
         run: |
           pnpm build:cloudflare-production
+          commit="$(git rev-parse HEAD)"
+          label="+build.$(git rev-list --first-parent --count HEAD).${commit:0:7}"
+          grep -rqF --include='*.js' -- "$label" dist/client
           node --input-type=module <<'JS'
           import assert from "node:assert/strict";
           import { readFileSync } from "node:fs";

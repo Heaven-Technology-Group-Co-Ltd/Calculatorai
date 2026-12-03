@@ -35,3 +35,17 @@ pause auto-deploy before pushing another release.
 
 References: [Cloudflare Workers on GitHub Actions](https://developers.cloudflare.com/workers/ci-cd/external-cicd/github-actions/)
 and [GitHub deployment environments](https://docs.github.com/en/actions/concepts/workflows-and-actions/deployment-environments).
+
+## Footer version
+
+Vinext builds show a label such as `Release v0.1.0+build.26.a1b2c3d`. The
+base release is read from `package.json`. The build number is the number of
+first-parent commits through the source revision, followed by its short Git
+SHA. A new main revision gets a new label. Retries and rollbacks display the
+label of the revision actually built; they do not create a new release.
+
+The Cloudflare workflow fetches full history and verifies the expected label
+in the compiled client assets before deployment. Manual Vinext builds from a
+shallow checkout show the SHA without a build number; builds without Git
+metadata and Next.js fallback builds show the base release. This does not
+modify `package.json`, create Git tags, or change Desktop versioning.
