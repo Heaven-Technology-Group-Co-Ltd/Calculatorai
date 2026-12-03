@@ -9,3 +9,5 @@ This file records project credits. It is separate from GitHub's commit-based con
 AI assistance for Calculatorai's Cloudflare auto-deploy workflow, build verification, and setup documentation.
 
 - Reviewed and fixed readiness issues in the Calculatorai Tauri desktop pull request.
+
+- Designed and verified the Calculatorai desktop app icon.
