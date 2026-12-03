@@ -38,7 +38,7 @@ export async function isSessionValid(
 ): Promise<boolean> {
   const issuedAtMs = createdAt instanceof Date
     ? createdAt.getTime()
-    : typeof createdAt === "string" ? Date.parse(createdAt) : NaN;
+    : typeof createdAt === "string" ? Date.parse(createdAt) : Number.NaN;
   if (!Number.isFinite(issuedAtMs)) return false;
 
   const { data, error } = await getSupabaseAdmin()

@@ -1072,3 +1072,5 @@ HANDOFF AUDIT #3 — รายการ | ผ่าน/ไม่ผ่าน | �
 
 [2026-12-03] B01 in progress: atomically update both credential stores, consume the reset token and revoke live Better Auth sessions; privileged checks now use real session creation timestamps — migration 013, reset-password route, admin/session guards
 [2026-12-03] B01 verification on Cloud: 75 unit test files / 341 tests, TypeScript and scoped lint passed. Embedded PostgreSQL verified migration 013 role permissions, live-session removal, one-use tokens and rollback. Apply 013 before web deployment; staging authentication smoke test remains open.
+
+[2026-12-04 01:22] ใช้ Number.NaN แทน NaN ใน PR #22; เทสต์ที่เกี่ยวข้องและ lint ผ่าน — แก้ SonarCloud S7773 โดยไม่เปลี่ยนพฤติกรรมตรวจเซสชัน — src/lib/admin/session-store.ts, Log.txt <Mana Assistance>
