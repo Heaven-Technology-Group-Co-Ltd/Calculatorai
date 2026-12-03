@@ -1,17 +1,7 @@
 /**
- * Session Revocation Store
- *
- * Provides the ability to invalidate JWT sessions before they expire.
- * Since JWTs can't be "deleted", we store a revocation timestamp per user.
- * On each admin API call, we check if the JWT was issued before the
- * revocation time — if so, the session is considered invalid.
- *
- * This enables:
- *  - Immediate logout of specific admin users
- *  - Force re-login after password change
- *  - Emergency session kill switch
+ * Retains revocation cutoffs alongside live Better Auth session deletion.
+ * Privileged requests compare the cutoff to the actual session creation time.
  */
-
 import { getSupabaseAdmin } from "../supabase-client";
 import { auth } from "../auth";
 import type { TablesInsert } from "../database.types";
@@ -40,13 +30,17 @@ export async function revokeAllUserSessions(userId: string): Promise<void> {
 }
 
 /**
- * Check if a user's JWT session has been revoked.
- * Returns true if the session is still valid, false if revoked.
+ * Check the creation time of a live session against the revocation cutoff.
  */
 export async function isSessionValid(
   userId: string,
-  tokenIat: number // JWT iat (issued-at) claim in seconds
+  createdAt: unknown
 ): Promise<boolean> {
+  const issuedAtMs = createdAt instanceof Date
+    ? createdAt.getTime()
+    : typeof createdAt === "string" ? Date.parse(createdAt) : NaN;
+  if (!Number.isFinite(issuedAtMs)) return false;
+
   const { data, error } = await getSupabaseAdmin()
     .from("user_session_revocations")
     .select("revoked_at")
@@ -62,9 +56,7 @@ export async function isSessionValid(
   if (!data) return true; // No revocation record = valid
 
   const revokedAtMs = new Date(data.revoked_at).getTime();
-  const issuedAtMs = tokenIat * 1000; // Convert seconds to ms
-
-  return issuedAtMs >= revokedAtMs; // Token issued after revocation = valid
+  return issuedAtMs >= revokedAtMs;
 }
 
 /**

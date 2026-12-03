@@ -129,7 +129,7 @@ export async function DELETE(request: NextRequest) {
   const userId = restored.user.id;
   let sessionValid: boolean;
   try {
-    sessionValid = await isSessionValid(userId, 0);
+    sessionValid = await isSessionValid(userId, restored.session.createdAt);
   } catch {
     return NextResponse.json(
       { success: false, error: "Service temporarily unavailable. Please try again shortly." },

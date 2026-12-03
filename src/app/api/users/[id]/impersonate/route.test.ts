@@ -28,13 +28,14 @@ vi.mock("@/lib/session-cookie", () => ({
 
 import { DELETE } from "./route";
 
+const ADMIN_SESSION_CREATED_AT = new Date("2026-12-03T12:00:00.123Z");
 const SESSION_COOKIE = "next-auth.session-token";
 
 describe("DELETE /api/users/[id]/impersonate", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     mocks.getSession.mockResolvedValue({
-      session: { impersonatedBy: null },
+      session: { impersonatedBy: null, createdAt: ADMIN_SESSION_CREATED_AT },
       user: { id: "admin-1" },
     });
     mocks.stopImpersonating.mockResolvedValue({
@@ -69,7 +70,7 @@ describe("DELETE /api/users/[id]/impersonate", () => {
 
     expect(res.status).toBe(401);
     expect((await res.json()).success).toBe(false);
-    expect(mocks.isSessionValid).toHaveBeenCalledWith("admin-1", 0);
+    expect(mocks.isSessionValid).toHaveBeenCalledWith("admin-1", ADMIN_SESSION_CREATED_AT);
     expect(mocks.from).not.toHaveBeenCalled();
     expect(mocks.stopImpersonating).not.toHaveBeenCalled();
   });

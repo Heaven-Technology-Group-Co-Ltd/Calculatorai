@@ -83,7 +83,7 @@ export async function checkAdminGate(
   try {
     const supabase = getSupabaseAdmin();
     const [isValid, userResult] = await Promise.all([
-      isSessionValid(userId, 0),
+      isSessionValid(userId, session.createdAt),
       supabase
         .from("users")
         .select("id, name, email, is_admin, is_banned")
