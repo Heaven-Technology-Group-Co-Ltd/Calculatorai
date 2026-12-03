@@ -24,7 +24,7 @@ describe("isSessionValid", () => {
     const from = vi.fn().mockReturnValue({ select });
     vi.mocked(getSupabaseAdmin).mockReturnValue({ from } as unknown as ReturnType<typeof getSupabaseAdmin>);
 
-    await expect(isSessionValid("user-1", 1000)).resolves.toBe(true);
+    await expect(isSessionValid("user-1", new Date(1_000_000))).resolves.toBe(true);
   });
 
   it("returns false when token was issued before revocation", async () => {
@@ -37,8 +37,7 @@ describe("isSessionValid", () => {
     const from = vi.fn().mockReturnValue({ select });
     vi.mocked(getSupabaseAdmin).mockReturnValue({ from } as unknown as ReturnType<typeof getSupabaseAdmin>);
 
-    // token iat=1000s (1_000_000ms) < revoked 2_000_000ms
-    await expect(isSessionValid("user-1", 1000)).resolves.toBe(false);
+    await expect(isSessionValid("user-1", new Date(1_000_000))).resolves.toBe(false);
   });
 
   it("returns true when token was issued at or after revocation", async () => {
@@ -51,8 +50,7 @@ describe("isSessionValid", () => {
     const from = vi.fn().mockReturnValue({ select });
     vi.mocked(getSupabaseAdmin).mockReturnValue({ from } as unknown as ReturnType<typeof getSupabaseAdmin>);
 
-    // token iat=3000s (3_000_000ms) >= revoked 2_000_000ms
-    await expect(isSessionValid("user-1", 3000)).resolves.toBe(true);
+    await expect(isSessionValid("user-1", new Date(2_000_001).toISOString())).resolves.toBe(true);
   });
 
   it("throws on non-PGRST116 query errors", async () => {
@@ -65,7 +63,7 @@ describe("isSessionValid", () => {
     const from = vi.fn().mockReturnValue({ select });
     vi.mocked(getSupabaseAdmin).mockReturnValue({ from } as unknown as ReturnType<typeof getSupabaseAdmin>);
 
-    await expect(isSessionValid("user-1", 1000)).rejects.toThrow();
+    await expect(isSessionValid("user-1", new Date(1_000_000))).rejects.toThrow();
   });
 });
 

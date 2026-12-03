@@ -1,6 +1,7 @@
 import { auth } from "./auth";
 
 export type AppSession = {
+  createdAt: Date;
   user: {
     id: string;
     name: string | null;
@@ -20,6 +21,11 @@ function toHeaders(source: HeadersInit): Headers {
 
 function toAppSession(session: RawSession): AppSession {
   if (!session?.user) return null;
+  const rawCreatedAt = session.session?.createdAt;
+  const createdAt = rawCreatedAt instanceof Date
+    ? rawCreatedAt
+    : typeof rawCreatedAt === "string" ? new Date(rawCreatedAt) : null;
+  if (!createdAt || !Number.isFinite(createdAt.getTime())) return null;
   const user = session.user as typeof session.user & {
     id: string;
     name?: string | null;
@@ -30,6 +36,7 @@ function toAppSession(session: RawSession): AppSession {
     banned?: boolean | null;
   };
   return {
+    createdAt,
     user: {
       id: user.id,
       name: user.name ?? null,

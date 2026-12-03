@@ -542,6 +542,10 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      reset_password_and_revoke_sessions: {
+        Args: { p_email: string; p_token: string; p_password_hash: string };
+        Returns: boolean;
+      };
       record_stripe_paid_period: {
         Args: { p_invoice_id: string; p_customer_id: string; p_plan: string; p_starts_at: string; p_paid_until: string; p_amount_cents: number };
         Returns: undefined;

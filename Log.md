@@ -1118,6 +1118,18 @@ Backfilled from first-parent Git history through 530ca4c. Timestamps are commit 
 
 [2026-12-04 02:02] รวมบันทึก main ล่าสุดเข้ากับ PR #20; ทดสอบแอป Windows รุ่นจริง: คำนวณ 9 และ 25 แก้ค่าไม่ถูกเขียนทับและคืนค่าจากประวัติได้ตรงรายการ — รักษาประวัติทั้งสองฝั่งและแก้ conflict ของ Markdown — Log.md <Mana Assistance>
 
+[2026-12-03] B01 in progress: atomically update both credential stores, consume the reset token and revoke live Better Auth sessions; privileged checks now use real session creation timestamps — migration 013, reset-password route, admin/session guards
+
+[2026-12-03] B01 verification on Cloud: 75 unit test files / 341 tests, TypeScript and scoped lint passed. Embedded PostgreSQL verified migration 013 role permissions, live-session removal, one-use tokens and rollback. Apply 013 before web deployment; staging authentication smoke test remains open.
+
+[2026-12-04 01:22] ใช้ Number.NaN แทน NaN ใน PR #22; เทสต์ที่เกี่ยวข้องและ lint ผ่าน — แก้ SonarCloud S7773 โดยไม่เปลี่ยนพฤติกรรมตรวจเซสชัน — src/lib/admin/session-store.ts, Log.txt <Mana Assistance>
+
+[2026-12-04 01:42] เปลี่ยน Log.txt เป็น Log.md ใน PR #22 และคงบันทึกเดิม — ให้อ่านเป็น Markdown และใช้รูปแบบ Log เดียวกัน — Log.md, AGENTS.md, CLAUDE.md, RULE.md, เอกสารอ้างอิงใน vault <Mana Assistance>
+
+[2026-12-04 02:02] รวมบันทึก main ล่าสุดเข้ากับ PR #22; เก็บบันทึกเฉพาะ PR และยังไม่เปลี่ยนพฤติกรรมระบบหรือ production — รักษาประวัติทั้งสองฝั่งและแก้ conflict ของ Markdown — Log.md <Mana Assistance>
+
+[2026-12-04 02:35] รวม main หลัง PR #20 เข้ากับ PR #22 และเก็บบันทึกทั้งสองฝั่ง — แก้ conflict ก่อนตรวจความพร้อม release โดยไม่ลบงานเดิม — Log.md <Mana Assistance>
+
 [2026-12-03] B02 draft: add Stripe recurring billing and paid-period entitlement on a separate branch; no live Stripe or deploy.
 
 [2026-12-03] B02 verified: 349 tests, Next production build and PostgreSQL in-process billing regression passed. Stripe test-mode checkout/portal and production activation pending.
@@ -1129,3 +1141,5 @@ Backfilled from first-parent Git history through 530ca4c. Timestamps are commit 
 [2026-12-04 02:35] รวม main หลัง PR #20 เข้ากับ PR #21 และเก็บบันทึกทั้งสองฝั่ง — แก้ conflict ก่อนตรวจความพร้อม release โดยไม่ลบงานเดิม — Log.md <Mana Assistance>
 
 [2026-12-04 02:36] แยกใบแจ้งหนี้ recurring ออกจากหลักฐานการคงสิทธิ์แบบเดิมเมื่อคืนเงินเต็มจำนวน — ไม่ให้ใบแจ้งหนี้ที่หมดช่วงคุ้มครองแล้วคงสิทธิ์เดิมไว้ และเพิ่ม regression test — src/app/api/payments/webhook/route.ts, src/app/api/payments/webhook/route.test.ts, Log.md <Mana Assistance>
+
+[2026-12-04 02:38] เตรียมรวม PR #21 กับ #22 โดยเก็บ types ของ migration 013/014 และบันทึกครบ — ป้องกันการทับชนิด RPC และรักษาประวัติเมื่อ merge ทีละ PR — src/lib/database.types.ts, Log.md <Mana Assistance>
