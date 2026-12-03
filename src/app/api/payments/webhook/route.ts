@@ -18,6 +18,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getStripe, type StripeWebhookEvent } from "@/lib/stripe";
 import { getSupabaseAdmin } from "@/lib/supabase-client";
 import type { TablesInsert, TablesUpdate } from "@/lib/database.types";
+import { MANAGED_BILLING, recordPaidInvoice, recordRefundedBillingInvoice, recurringEnabled } from "@/lib/recurring-billing";
 import { computeSubscriptionPeriod, resolveCheckoutPlan } from "@/lib/plans";
 
 // ---------------------------------------------------------------------------
@@ -64,6 +65,7 @@ async function handleCheckoutSessionCompleted(
 ): Promise<"fulfilled" | "unlinked" | "skipped"> {
   const session = event.data.object as {
     id: string;
+    mode?: string;
     payment_intent: string | null;
     amount_total: number | null;
     currency: string | null;
@@ -72,6 +74,8 @@ async function handleCheckoutSessionCompleted(
     client_reference_id?: string | null;
     metadata?: Record<string, string> | null;
   };
+
+  if (session.mode === "subscription") return "skipped"; // Recurring access is granted only by a paid invoice.
 
   const supabase = getSupabaseAdmin();
 
@@ -404,6 +408,7 @@ async function handleSubscriptionDeleted(
     metadata?: Record<string, string> | null;
   };
 
+  if (subscription.metadata?.billing === MANAGED_BILLING) return; // The paid period naturally expires.
   const userId = subscription.metadata?.user_id;
   if (!userId || userId === "guest") return;
 
@@ -445,6 +450,28 @@ export async function POST(request: NextRequest) {
       { success: false, error: "Invalid signature" },
       { status: 400 }
     );
+  }
+
+  // The recurring invoice ledger is intrinsically idempotent; don't claim
+  // these events first or a crash could strand a paid entitlement permanently.
+  try {
+    if (event.type === "invoice.paid") {
+      const invoice = event.data.object;
+      if (recurringEnabled() || invoice.parent?.subscription_details?.metadata?.billing === MANAGED_BILLING) {
+        await recordPaidInvoice(invoice.id);
+      }
+      return NextResponse.json({ success: true, received: true });
+    }
+    if (event.type === "charge.refunded" && recurringEnabled()) {
+      const charge = event.data.object;
+      const paymentIntent = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
+      if (paymentIntent && (charge.refunded || (charge.amount > 0 && charge.amount_refunded >= charge.amount))) {
+        await recordRefundedBillingInvoice(paymentIntent);
+      }
+    }
+  } catch (err) {
+    console.error("[Webhook] Recurring billing update failed:", err instanceof Error ? err.message : String(err));
+    return NextResponse.json({ success: false, error: "Billing update failed" }, { status: 500 });
   }
 
   // ── 3. Claim-first idempotency ──────────────────────────────────────

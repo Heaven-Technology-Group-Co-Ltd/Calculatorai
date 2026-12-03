@@ -73,12 +73,13 @@ const plans = [
   },
 ];
 
-export function PurchaseClient({ initialSelectedPlan = "yearly" }: { initialSelectedPlan?: string } = {}) {
+export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBilling = false }: { initialSelectedPlan?: string; recurringBilling?: boolean } = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isCanceled = searchParams.get("canceled") === "true";
   const { language: lang } = useLanguage();
   const { data: session } = authClient.useSession();
+  const [portalLoading, setPortalLoading] = useState(false);
   const currentPlan = session?.user?.plan ?? "free";
   const isPurchasable = (planId: string) => canPurchasePlan(currentPlan, planId as CheckoutPlanId);
   const currentPlanLabel = plans.find((p) => p.id === currentPlan)?.name[lang as "en" | "th"] ?? null;
@@ -95,6 +96,10 @@ export function PurchaseClient({ initialSelectedPlan = "yearly" }: { initialSele
 
   const handlePurchase = useCallback(async (planId: string) => {
     if (!canPurchasePlan(currentPlan, planId as CheckoutPlanId)) return;
+    if (recurringBilling && !session?.user) {
+      router.push("/login");
+      return;
+    }
     setSelectedPlan(planId);
     setLoading(true);
     setError(null);
@@ -117,7 +122,19 @@ export function PurchaseClient({ initialSelectedPlan = "yearly" }: { initialSele
       
       setLoading(false);
     }
-  }, [currentPlan]);
+  }, [currentPlan, recurringBilling, router, session?.user]);
+
+  const manageBilling = async () => {
+    setError(null);
+    setPortalLoading(true);
+    try {
+      const portal = await apiPost<{ url: string }>("/api/payments/create-checkout-session", { action: "manage-billing" });
+      window.location.assign(portal.url);
+    } catch {
+      setPortalLoading(false);
+      setError(lang === "th" ? "เปิดหน้าจัดการแพ็กเกจไม่ได้ ลองอีกครั้งนะคะ" : "Could not open billing. Please try again.");
+    }
+  };
 
   return (
     <div className={styles.container}>
@@ -146,6 +163,19 @@ export function PurchaseClient({ initialSelectedPlan = "yearly" }: { initialSele
         <h1>{lang === "th" ? "อัปเกรดเป็นพรีเมียม" : "Upgrade to Premium"}</h1>
         <p>{lang === "th" ? "ปลดล็อกขีดจำกัดเครื่องคิดเลขคณิตศาสตร์พรีเมียม" : "Unlock the full power of Premium Math Calculator"}</p>
       </div>
+
+      {recurringBilling && (
+        <div className={styles.header}>
+          <p>{lang === "th"
+            ? "แพ็กเกจรายเดือนและรายปีต่ออายุอัตโนมัติ ยกเลิกการต่ออายุได้ และใช้สิทธิ์ต่อถึงสิ้นรอบที่จ่ายแล้ว"
+            : "Monthly and yearly plans renew automatically. Cancel renewal anytime and keep access until the end of the paid period."}</p>
+          {session?.user?.billingManaged && (
+            <button type="button" className={styles.backBtn} onClick={manageBilling} disabled={portalLoading}>
+              {lang === "th" ? "จัดการแพ็กเกจ / ยกเลิกต่ออายุ" : "Manage billing / cancel renewal"}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* ── Plans Grid ── */}
       <div className={styles.planGrid}>

@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   constructEventAsync: vi.fn(),
   retrievePaymentIntent: vi.fn(),
   from: vi.fn(),
+  paidInvoice: vi.fn(),
 }));
 
 vi.mock("@/lib/stripe", () => ({
@@ -16,6 +17,11 @@ vi.mock("@/lib/stripe", () => ({
 
 vi.mock("@/lib/supabase-client", () => ({
   getSupabaseAdmin: () => ({ from: mocks.from }),
+}));
+
+vi.mock("@/lib/recurring-billing", async (original) => ({
+  ...await original<typeof import("@/lib/recurring-billing")>(),
+  recordPaidInvoice: mocks.paidInvoice,
 }));
 
 import { POST } from "./route";
@@ -496,5 +502,20 @@ describe("POST /api/payments/webhook", () => {
     expect(usersUpdate).toHaveBeenCalledWith({ plan: "free" });
     expect(usersUpdateEq).toHaveBeenCalledWith("id", "user-123");
     expect(subsUpdate).toHaveBeenCalledWith(expect.objectContaining({ status: "cancelled" }));
+  });
+});
+
+describe("signed recurring fulfillment", () => {
+  it("retries a failed invoice write instead of stranding a claim", async () => {
+    vi.clearAllMocks();
+    mocks.constructEventAsync.mockResolvedValue({
+      id: "evt_paid", type: "invoice.paid",
+      data: { object: { id: "in_retry", parent: { subscription_details: { metadata: { billing: "calculatorai-v1" } } } } },
+    });
+    mocks.paidInvoice.mockRejectedValueOnce(new Error("Transient write failure")).mockResolvedValueOnce(undefined);
+    expect((await POST(makeWebhookRequest())).status).toBe(500);
+    expect((await POST(makeWebhookRequest())).status).toBe(200);
+    expect(mocks.paidInvoice).toHaveBeenNthCalledWith(2, "in_retry");
+    expect(mocks.from).not.toHaveBeenCalled();
   });
 });

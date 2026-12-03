@@ -1,3 +1,4 @@
+import { effectivePlan, readBilling, recurringEnabled } from "./recurring-billing";
 import { getSupabaseAdmin } from "./supabase-client";
 
 /** better-auth model field → Postgres column, shared by the auth config and tests. */
@@ -25,11 +26,17 @@ export async function customSessionPayload({ user, session }: SessionInput) {
     .select("is_admin, plan")
     .eq("id", user.id)
     .single();
+  const managedEnabled = recurringEnabled();
+  const billing = managedEnabled ? await readBilling(user.id).catch(() => {
+    console.error("[Auth] Billing lookup failed");
+    return undefined;
+  }) : undefined;
   return {
     user: {
       ...user,
       isAdmin: account?.is_admin === true,
-      plan: account?.plan ?? undefined,
+      plan: managedEnabled ? effectivePlan(account?.plan, billing?.active_plan) : account?.plan ?? undefined,
+      billingManaged: Boolean(billing),
       impersonatedBy: (session as { impersonatedBy?: string | null }).impersonatedBy ?? undefined,
     },
     session,

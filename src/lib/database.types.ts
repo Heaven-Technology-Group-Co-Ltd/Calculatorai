@@ -241,6 +241,21 @@ export interface Database {
           processed_at?: string;
         };
       };
+      stripe_billing_customers: {
+        Row: { user_id: string; customer_id: string; checkout_plan: string | null; checkout_until: number | null };
+        Insert: { user_id: string; customer_id: string; checkout_plan?: string | null; checkout_until?: number | null };
+        Update: { user_id?: string; customer_id?: string; checkout_plan?: string | null; checkout_until?: number | null };
+      };
+      stripe_paid_periods: {
+        Row: { invoice_id: string; customer_id: string; plan: string; starts_at: string; paid_until: string };
+        Insert: { invoice_id: string; customer_id: string; plan: string; starts_at: string; paid_until: string };
+        Update: never;
+      };
+      stripe_refunded_invoices: {
+        Row: { invoice_id: string };
+        Insert: { invoice_id: string };
+        Update: never;
+      };
       subscriptions: {
         Row: {
           id: string;
@@ -527,6 +542,22 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      record_stripe_paid_period: {
+        Args: { p_invoice_id: string; p_customer_id: string; p_plan: string; p_starts_at: string; p_paid_until: string; p_amount_cents: number };
+        Returns: undefined;
+      };
+      record_stripe_invoice_refund: {
+        Args: { p_invoice_id: string };
+        Returns: undefined;
+      };
+      reserve_stripe_checkout: {
+        Args: { p_user_id: string; p_plan: string };
+        Returns: { checkout_plan: string; checkout_until: number }[];
+      };
+      read_stripe_billing: {
+        Args: { p_user_id: string };
+        Returns: { customer_id: string; active_plan: string | null }[];
+      };
       consume_rate_limit: {
         Args: { p_identifier: string; p_limit: number; p_window_ms: number };
         Returns: { allowed: boolean; current_count: number; reset_at: string }[];
