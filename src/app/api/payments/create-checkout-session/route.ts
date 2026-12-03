@@ -4,7 +4,7 @@ import { NextResponse as MaintenanceResponse } from "next/server";
 /**
  * POST /api/payments/create-checkout-session
  *
- * Creates a Stripe Checkout Session for one-time payments.
+ * Creates a Stripe Checkout Session or opens the account billing portal.
  *
  * SECURITY:
  *  - Input validated via Zod (strict mode — strips unknown keys)
@@ -20,10 +20,11 @@ import { getClientIpFromHeaders } from "@/lib/client-ip";
 import { getSessionFromRequest } from "@/lib/auth-session";
 import { getSupabaseAdmin } from "@/lib/supabase-client";
 import { z } from "zod";
+import { createManagedCheckout, createManagedPortal, effectivePlan, readBilling, recurringEnabled } from "@/lib/recurring-billing";
 import { getStripe } from "@/lib/stripe";
 
 import { CHECKOUT_PLAN_IDS, canPurchasePlan, getCheckoutPlan,  } from "@/lib/plans";
-import { successResponse, badRequestResponse, badGatewayResponse, serverErrorResponse,  } from "@/lib/api-response";
+import { successResponse, badRequestResponse, badGatewayResponse, serverErrorResponse, unauthorizedResponse, forbiddenResponse, notFoundResponse,  } from "@/lib/api-response";
 import { NextResponse } from "next/server";
 
 const CheckoutSchema = z.object({
@@ -56,11 +57,7 @@ function onConfiguredOrigin(candidate: string, origin: string): boolean {
 }
 
 export async function POST(request: NextRequest) {
-  if ((await readMaintenanceState()).maintenanceMode) {
-    return MaintenanceResponse.json({ success: false, error: "System is currently under maintenance" }, { status: 503 });
-  }
   try {
-    const stripe = getStripe();
     // ── Rate limiting ──────────────────────────────────────────────────
     const ip = getClientIpFromHeaders(request.headers);
     const quota = await enforceRateLimit(RATE_LIMIT_POLICIES.CHECKOUT_USER, ip, { throttleStatus: 400 });
@@ -68,6 +65,20 @@ export async function POST(request: NextRequest) {
 
     // ── Parse & validate body ──────────────────────────────────────────
     const body = await request.json();
+    if (body?.action === "manage-billing") {
+      if (!recurringEnabled()) return notFoundResponse("Billing portal not enabled");
+      const origin = appOrigin();
+      if (!origin || request.headers.get("origin") !== origin) return forbiddenResponse("Invalid request origin");
+      const session = await getSessionFromRequest(request);
+      if (!session?.user.id) return unauthorizedResponse();
+      if (session.user.isBanned || session.user.impersonatedBy) return forbiddenResponse();
+      const portal = await createManagedPortal(session.user.id, origin);
+      if (!portal) return notFoundResponse("No billing account");
+      return successResponse({ url: portal.url });
+    }
+    if ((await readMaintenanceState()).maintenanceMode) {
+      return MaintenanceResponse.json({ success: false, error: "System is currently under maintenance" }, { status: 503 });
+    }
     const parsed = CheckoutSchema.safeParse(body);
     if (!parsed.success) {
       const issues = parsed.error.issues.map((i) => i.message).join("; ");
@@ -90,6 +101,10 @@ export async function POST(request: NextRequest) {
     const session = await getSessionFromRequest(request);
     const userId = (session?.user as { id?: string } | undefined)?.id;
 
+    const managed = recurringEnabled();
+    if (managed && !userId) return unauthorizedResponse("Sign in to purchase a plan.");
+    if (managed && (session?.user.isBanned || session?.user.impersonatedBy)) return forbiddenResponse();
+
     // ── Guard against buying the plan they already own or a lower tier ──
     if (userId) {
       const { data: userRow, error: userError } = await getSupabaseAdmin()
@@ -101,7 +116,8 @@ export async function POST(request: NextRequest) {
         console.error("[Payments] Plan lookup failed:", userError.message);
         return serverErrorResponse("Internal server error");
       }
-      if (!canPurchasePlan(userRow?.plan as string | undefined, planId)) {
+      const paid = managed ? await readBilling(userId) : undefined;
+      if (!canPurchasePlan(effectivePlan(userRow?.plan, paid?.active_plan), planId)) {
         return NextResponse.json(
           { success: false, error: "You already have this plan or a higher-tier plan." },
           { status: 409 },
@@ -111,8 +127,14 @@ export async function POST(request: NextRequest) {
 
     const plan = getCheckoutPlan(planId);
 
+    if (managed && userId) {
+      const result = await createManagedCheckout(userId, planId, origin);
+      if ("conflict" in result) return NextResponse.json({ success: false, error: result.conflict }, { status: 409 });
+      return successResponse({ sessionId: result.session.id, url: result.session.url });
+    }
+
     // ── Create Stripe Checkout Session ─────────────────────────────────
-    const checkoutSession = await stripe.checkout.sessions.create({
+    const checkoutSession = await getStripe().checkout.sessions.create({
       mode: "payment",
       ...(userId ? { client_reference_id: userId } : {}),
       line_items: [

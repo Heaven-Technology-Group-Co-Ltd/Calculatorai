@@ -25,7 +25,7 @@ import {
 } from "@/lib/api-response";
 
 /** Stripe session ID format: cs_xxx or cs_test_xxx */
-const SESSION_ID_RE = /^cs_(test_)?[a-zA-Z0-9]+$/;
+const SESSION_ID_RE = /^cs_((test|live)_)?[a-zA-Z0-9]+$/;
 
 export async function GET(request: NextRequest) {
   try {

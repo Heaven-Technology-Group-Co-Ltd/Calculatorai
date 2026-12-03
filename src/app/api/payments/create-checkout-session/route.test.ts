@@ -146,3 +146,35 @@ describe("owned-plan guard", () => {
     expect((await POST(post("app.example", "https://app.example/paid", "https://app.example/cancel", "lifetime"))).status).toBe(200);
   });
 });
+
+describe("managed billing route", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.stubEnv("STRIPE_RECURRING_ENABLED", "true");
+    vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://app.example");
+    mocks.maintenance.mockResolvedValue({ maintenanceMode: false });
+    mocks.quota.mockResolvedValue({ allowed: true, remaining: 19, retryAfter: 0 });
+    mocks.getSessionFromRequest.mockResolvedValue(null);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  function manage(origin: string) {
+    return new NextRequest("https://app.example/api/payments/create-checkout-session", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin },
+      body: JSON.stringify({ action: "manage-billing", customer: "cus_other" }),
+    });
+  }
+
+  it("requires account ownership for recurring checkout and portal", async () => {
+    expect((await POST(post("app.example", "https://app.example/paid", "https://app.example/cancel"))).status).toBe(401);
+    expect((await POST(manage("https://app.example"))).status).toBe(401);
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a foreign origin and impersonated sessions", async () => {
+    mocks.getSessionFromRequest.mockResolvedValue({ user: { id: "user-1", impersonatedBy: "admin-1" } });
+    expect((await POST(manage("https://other.example"))).status).toBe(403);
+    expect((await POST(manage("https://app.example"))).status).toBe(403);
+  });
+});

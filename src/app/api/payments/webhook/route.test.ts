@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   constructEventAsync: vi.fn(),
   retrievePaymentIntent: vi.fn(),
   from: vi.fn(),
+  paidInvoice: vi.fn(),
 }));
 
 vi.mock("@/lib/stripe", () => ({
@@ -16,6 +17,11 @@ vi.mock("@/lib/stripe", () => ({
 
 vi.mock("@/lib/supabase-client", () => ({
   getSupabaseAdmin: () => ({ from: mocks.from }),
+}));
+
+vi.mock("@/lib/recurring-billing", async (original) => ({
+  ...await original<typeof import("@/lib/recurring-billing")>(),
+  recordPaidInvoice: mocks.paidInvoice,
 }));
 
 import { POST } from "./route";
@@ -403,7 +409,10 @@ describe("POST /api/payments/webhook", () => {
               eq: () => ({
                 in: () => ({
                   neq: () => ({
-                    limit: vi.fn().mockResolvedValue({ data: [{ id: "pay_new" }], error: null }),
+                    or: (filter: string) => {
+                      expect(filter).toBe("metadata->>source.is.null,metadata->>source.neq.stripe_subscription_invoice");
+                      return { limit: vi.fn().mockResolvedValue({ data: [{ id: "pay_new" }], error: null }) };
+                    },
                   }),
                 }),
               }),
@@ -424,7 +433,13 @@ describe("POST /api/payments/webhook", () => {
     expect(subsUpdate).not.toHaveBeenCalled();
   });
 
-  it("downgrades users.plan to free and cancels subscription on full refund of sole payment", async () => {
+  it.each([
+    { caseName: "sole payment", successfulReceipts: [] },
+    {
+      caseName: "legacy payment with only historical managed receipts remaining",
+      successfulReceipts: [{ id: "in_expired", metadata: { source: "stripe_subscription_invoice" } }],
+    },
+  ])("revokes legacy benefits on full refund of $caseName", async ({ successfulReceipts }) => {
     mocks.constructEventAsync.mockResolvedValue({
       id: "evt_full_refund",
       type: "charge.refunded",
@@ -466,9 +481,21 @@ describe("POST /api/payments/webhook", () => {
             return {
               eq: () => ({
                 in: () => ({
-                  neq: () => ({
-                    limit: vi.fn().mockResolvedValue({ data: [], error: null }),
-                  }),
+                  neq: () => {
+                    const matchingReceipts = (filters: string) => successfulReceipts.filter((receipt) =>
+                      filters.split(",").some((filter) =>
+                        filter === "metadata->>source.is.null" ? receipt.metadata.source == null
+                          : filter === "metadata->>source.neq.stripe_subscription_invoice" &&
+                            receipt.metadata.source != null && receipt.metadata.source !== "stripe_subscription_invoice",
+                      ),
+                    );
+                    return {
+                      limit: vi.fn().mockResolvedValue({ data: successfulReceipts, error: null }),
+                      or: (filters: string) => ({
+                        limit: vi.fn().mockResolvedValue({ data: matchingReceipts(filters), error: null }),
+                      }),
+                    };
+                  },
                 }),
               }),
             };
@@ -496,5 +523,20 @@ describe("POST /api/payments/webhook", () => {
     expect(usersUpdate).toHaveBeenCalledWith({ plan: "free" });
     expect(usersUpdateEq).toHaveBeenCalledWith("id", "user-123");
     expect(subsUpdate).toHaveBeenCalledWith(expect.objectContaining({ status: "cancelled" }));
+  });
+});
+
+describe("signed recurring fulfillment", () => {
+  it("retries a failed invoice write instead of stranding a claim", async () => {
+    vi.clearAllMocks();
+    mocks.constructEventAsync.mockResolvedValue({
+      id: "evt_paid", type: "invoice.paid",
+      data: { object: { id: "in_retry", parent: { subscription_details: { metadata: { billing: "calculatorai-v1" } } } } },
+    });
+    mocks.paidInvoice.mockRejectedValueOnce(new Error("Transient write failure")).mockResolvedValueOnce(undefined);
+    expect((await POST(makeWebhookRequest())).status).toBe(500);
+    expect((await POST(makeWebhookRequest())).status).toBe(200);
+    expect(mocks.paidInvoice).toHaveBeenNthCalledWith(2, "in_retry");
+    expect(mocks.from).not.toHaveBeenCalled();
   });
 });
