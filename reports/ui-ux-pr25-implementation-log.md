@@ -12,6 +12,6 @@
 | แก้ | เพิ่ม H1 ให้ Sign In/Password Recovery, แปลชื่อปุ่มแสดงรหัสผ่านตามภาษาหน้า, เพิ่มเป้าแตะ Forgot Password และทำ placeholder ชัดขึ้น (ประมาณ 2.38:1 → 5.09:1 จากสี CSS ไม่ใช่การรับรอง WCAG) |
 | เทสต์ซ้ำ | รอบแรก design gate จับ breakpoint/type scale นอกชุดมาตรฐาน; เปลี่ยนกลับไปใช้ token และ breakpoint 640 px ของโปรเจกต์แล้วตรวจซ้ำผ่าน |
 | ผลที่ยืนยัน | **359 tests ผ่าน (78 ไฟล์)** รวม 5 เคสใหม่; TypeScript, lint ไฟล์ที่แก้ และ diff check ผ่าน ไม่เปิด localhost ไม่แก้ Windows ไม่ deploy |
-| ยังไม่ปิด | ตรวจ build แยกจากผล unit tests; browser จริงหลังลง staging, keyboard/Safari และการอ่าน screen reader ยังไม่รันในรอบนี้ |
+| ยังไม่ปิด | production-shaped Cloudflare Vite build ผ่านหลังใช้ตำแหน่งเขียน log ที่เขียนได้; browser หลังลง staging, keyboard/Safari และ screen reader ยังไม่รันในรอบนี้ |
 
 **งานถัดไป:** ให้ความสำคัญกับการบอกสถานะประวัติ (UX-02), ทางตรวจการชำระเดิม (UX-03), focus เมนูและช่วงวันแอดมินจอเล็ก (UX-04/05) แล้วไล่ UX-06–16 ใน [รายงานหลัก](./ui-ux-audit-2026-12-04.md) ตามผลกระทบ ไม่เปลี่ยนนโยบายบัญชี การคิดเงิน หรือข้อมูลจริงโดยพลการ
