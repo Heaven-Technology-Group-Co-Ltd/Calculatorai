@@ -152,15 +152,15 @@ export function LoginClient() {
           >
             {tr("loginDisplayPrompt")}
           </motion.div>
-          <motion.div
+          <motion.h1
             className={styles.displayStatus}
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ delay: 0.3, duration: 0.4, ease: "easeOut" }}
           >
             {mode === "signin" ? tr("loginTitle") : tr("loginForgotPassword")}
-            <span className={styles.displayCursor} />
-          </motion.div>
+            <span className={styles.displayCursor} aria-hidden="true" />
+          </motion.h1>
         </div>
 
         {/* ── Form Body ── */}
@@ -268,7 +268,7 @@ export function LoginClient() {
                       endAdornment={<button
                         type="button"
                         className={styles.passwordToggle}
-                        aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+                        aria-label={tr(showPassword ? "hidePassword" : "showPassword")}
                         aria-pressed={showPassword}
                         onClick={() => setShowPassword(!showPassword)}
                       >
