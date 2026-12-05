@@ -1,141 +1,113 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import { motion } from "framer-motion";
-import { CheckCircle, Loader2, XCircle, ArrowRight, Sparkles } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import Link from "next/link";
+import { motion, useReducedMotion } from "framer-motion";
+import { CheckCircle, Clock, Loader2, RotateCw, XCircle } from "lucide-react";
+import { useLanguage } from "@/lib/LanguageContext";
+import { formatPaymentAmount, verifyPayment, type Verification } from "./payment-verification";
 import styles from "./PurchaseSuccess.module.css";
-import { apiGet, ClientApiError } from "@/lib/api-client";
 
-type StatusState = "loading" | "succeeded" | "unpaid" | "error";
-
-interface PaymentStatus {
-  status: string;
-  paymentStatus: string;
-  amountTotal: number;
-  currency?: string;
-}
+const copy = {
+  th: {
+    checking: ["กำลังตรวจสถานะการชำระ", "กำลังตรวจรายการเดิม ไม่ได้เริ่มการชำระใหม่"],
+    pending: ["ยังไม่ยืนยันการชำระ", "ระบบยังไม่ได้รับการยืนยัน หากเพิ่งชำระ ให้รอสักครู่แล้วตรวจรายการเดิมอีกครั้ง"],
+    paid: ["ได้รับการชำระเงินแล้ว", "ยืนยันการชำระแล้ว แต่หน้านี้ยังยืนยันไม่ได้ว่าสิทธิ์ Premium เปิดใช้งานแล้ว"],
+    expired: ["ลิงก์ชำระเงินหมดอายุ", "รายการนี้ไม่สามารถใช้ชำระต่อได้ หากชำระไปแล้ว ให้ตรวจใบเสร็จก่อนดำเนินการต่อ"],
+    missing: ["ไม่พบลิงก์รายการชำระ", "เปิดลิงก์เดิมที่ใช้กลับจากการชำระ หรือดูใบเสร็จจาก Stripe หากได้รับแล้ว"],
+    unavailable: ["ไม่พบรายการจากลิงก์นี้", "ตรวจว่าลิงก์เป็นลิงก์เดิมของรายการที่ต้องการเช็ก"],
+    account: ["ตรวจรายการนี้ในบัญชีปัจจุบันไม่ได้", "เข้าสู่บัญชีที่ใช้ตอนชำระ แล้วเปิดลิงก์เดิมอีกครั้ง"],
+    "no-payment": ["รายการนี้ไม่ต้องชำระเงิน", "หน้านี้ยังยืนยันการเปิดสิทธิ์ Premium ไม่ได้"],
+    retryable: ["ยังตรวจสถานะไม่ได้", "ลองตรวจรายการเดิมอีกครั้ง โดยไม่ต้องเปิดรายการใหม่"],
+    "rate-limited": ["ตรวจสถานะถี่เกินไป", "รอสักครู่ก่อนกดตรวจสถานะรายการเดิมอีกครั้ง"],
+    retry: "ตรวจสถานะรายการเดิมอีกครั้ง",
+    preventDuplicate: "หากจ่ายแล้ว อย่าจ่ายซ้ำระหว่างที่ยังตรวจสอบอยู่",
+    returnHome: "กลับหน้าเครื่องคำนวณ",
+    amount: "ยอดชำระ",
+  },
+  en: {
+    checking: ["Checking payment status", "We're checking the original payment, not starting a new one."],
+    pending: ["Payment not yet confirmed", "If you just paid, wait a moment and check the same payment again."],
+    paid: ["Payment received", "Your payment is confirmed. This page can't yet confirm that Premium access is active."],
+    expired: ["Checkout link expired", "This checkout can't take another payment. If you already paid, check your receipt before proceeding."],
+    missing: ["Payment link missing", "Open the original payment return link or check your Stripe receipt if you received one."],
+    unavailable: ["Payment not found at this link", "Check that you're using the original payment return link."],
+    account: ["Payment unavailable in this account", "Sign in to the account you used to pay, then reopen the original link."],
+    "no-payment": ["No payment required", "This page can't confirm that Premium access is active."],
+    retryable: ["Unable to verify payment yet", "Try checking the same payment again without starting a new one."],
+    "rate-limited": ["Too many status checks", "Wait a moment before checking the same payment again."],
+    retry: "Check the same payment again",
+    preventDuplicate: "If you've already paid, don't pay again while checking.",
+    returnHome: "Back to calculator",
+    amount: "Amount paid",
+  },
+} as const;
 
 export function PurchaseSuccessClient() {
-  const router = useRouter();
-  const searchParams = useSearchParams();
-  const sessionId = searchParams.get("session_id");
+  const sessionId = useSearchParams().get("session_id");
+  return <PaymentReturn key={sessionId ?? ""} sessionId={sessionId} />;
+}
 
-  const [state, setState] = useState<StatusState>("loading");
-  const [payment, setPayment] = useState<PaymentStatus | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+function PaymentReturn({ sessionId }: { sessionId: string | null }) {
+  const { language } = useLanguage();
+  const lang = language === "th" ? "th" : "en";
+  const labels = copy[lang];
+  const reduceMotion = useReducedMotion();
+  const [attempt, setAttempt] = useState(0);
+  const [verification, setVerification] = useState<Verification>({ kind: sessionId ? "checking" : "missing" });
 
   useEffect(() => {
-    let cancelled = false;
-    let timer: ReturnType<typeof setTimeout>;
-    const verify = async (attempt: number) => {
-      if (!sessionId) {
-        setState("error");
-        setErrorMsg("No session ID provided");
-        return;
-      }
-      try {
-        const paymentStatus = await apiGet<PaymentStatus>(`/api/payments/status?session_id=${encodeURIComponent(sessionId)}`);
-        if (cancelled) return;
-        setPayment(paymentStatus);
-        if (paymentStatus.paymentStatus === "paid") { setState("succeeded"); return; }
-        if (paymentStatus.paymentStatus !== "unpaid") { setState("error"); setErrorMsg("Error verifying payment"); return; }
-        if (attempt < 3) { timer = setTimeout(() => void verify(attempt + 1), 1500); return; }
-        setState("unpaid");
-        setErrorMsg(`Payment status: ${paymentStatus.paymentStatus}`);
-      } catch (failure) {
-        if (cancelled) return;
-        if (!(failure instanceof ClientApiError) && attempt < 3) { timer = setTimeout(() => void verify(attempt + 1), 1500); return; }
-        setState("error");
-        setErrorMsg(failure instanceof Error ? failure.message : "Something went wrong");
-      }
-    };
-    timer = setTimeout(() => void verify(0), 300);
-    return () => { cancelled = true; clearTimeout(timer); };
-  }, [sessionId]);
+    if (!sessionId) return;
+    const controller = new AbortController();
+    void verifyPayment(sessionId, controller.signal).then((result) => {
+      if (result && !controller.signal.aborted) setVerification(result);
+    });
+    return () => controller.abort();
+  }, [attempt, sessionId]);
 
-  const paidAmount = ((payment?.amountTotal ?? 0) / 100).toFixed(2);
-  const currencyCode = (payment?.currency ?? "usd").toUpperCase();
+  function recheck() {
+    setVerification({ kind: "checking" });
+    setAttempt((value) => value + 1);
+  }
+
+  const { kind } = verification;
+  const checking = kind === "checking";
+  const paid = kind === "paid";
+  const [title, description] = labels[kind];
+  const canRetry = Boolean(sessionId) && (kind === "pending" || kind === "retryable" || kind === "rate-limited");
+  const amount = paid ? formatPaymentAmount(verification.payment, lang) : null;
+  const icon = checking ? <Loader2 size={40} className={reduceMotion ? undefined : "spin-animation"} /> :
+    paid ? <CheckCircle size={48} color="var(--success)" /> :
+    canRetry || kind === "no-payment" ? <Clock size={44} color="var(--primary)" /> :
+    <XCircle size={44} color="var(--error)" />;
+  const iconClass = paid ? `${styles.iconBoxCircle} ${styles.iconBoxSuccess}` :
+    !checking && !canRetry && kind !== "no-payment" ? `${styles.iconBoxCircle} ${styles.iconBoxError}` : styles.iconBox;
 
   return (
     <div className={styles.container}>
-      {/* ── Loading State ── */}
-      {state === "loading" && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className={styles.stateWrap}
-        >
-          <div className={styles.iconBox}>
-            <Loader2 size={40} color="var(--primary)" className="spin-animation" />
+      <motion.div initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} className={styles.stateWrap}>
+        <div className={iconClass} aria-hidden="true">{icon}</div>
+        <div role="status" aria-live="polite">
+          <h1 className={checking ? styles.titleSmall : styles.title}>{title}</h1>
+          <p className={styles.desc}>{description}</p>
+        </div>
+        {amount && (
+          <div className={styles.paymentCard}>
+            <div className={styles.paymentLabel}>{labels.amount}</div>
+            <div className={styles.paymentAmount}>{amount}</div>
           </div>
-          <h1 className={styles.titleSmall}>Verifying Payment</h1>
-          <p className={styles.desc}>Please wait while we confirm your purchase...</p>
-        </motion.div>
-      )}
-
-      {/* ── Success State ── */}
-      {state === "succeeded" && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className={styles.stateWrap}
-        >
-          <motion.div
-            initial={{ scale: 0 }}
-            animate={{ scale: 1 }}
-            transition={{ type: "spring", stiffness: 200, damping: 15 }}
-            className={`${styles.iconBoxCircle} ${styles.iconBoxSuccess}`}
-          >
-            <CheckCircle size={48} color="var(--success)" />
-          </motion.div>
-          <h1 className={styles.title}>Payment Successful!</h1>
-          <p className={styles.desc}>
-            Welcome to Premium Math Calculator. Your premium features are now active.
-          </p>
-
-          {payment && (
-            <div className={styles.paymentCard}>
-              <div className={styles.paymentLabel}>Amount paid</div>
-              <div className={styles.paymentAmount}>
-                $${paidAmount} USD
-              </div>
-            </div>
+        )}
+        {!checking && !paid && kind !== "no-payment" && <p className={styles.desc}>{labels.preventDuplicate}</p>}
+        <div className={styles.btnRow}>
+          {canRetry && (
+            <button type="button" className={styles.btnSecondary} onClick={recheck}>
+              <RotateCw size={16} aria-hidden="true" />{labels.retry}
+            </button>
           )}
-
-          <div className={styles.btnRow}>
-            <button onClick={() => router.push("/")} className={styles.btnPrimary}>
-              <Sparkles size={16} />
-              Start Calculating
-            </button>
-          </div>
-        </motion.div>
-      )}
-
-      {/* ── Error / Unpaid State ── */}
-      {(state === "unpaid" || state === "error") && (
-        <motion.div
-          initial={{ opacity: 0, scale: 0.9 }}
-          animate={{ opacity: 1, scale: 1 }}
-          className={styles.stateWrap}
-        >
-          <div className={`${styles.iconBoxCircle} ${styles.iconBoxError}`}>
-            <XCircle size={48} color="var(--error)" />
-          </div>
-          <h1 className={styles.title}>
-            {state === "unpaid" ? "Payment Pending" : "Verification Failed"}
-          </h1>
-          <p className={styles.desc}>
-            {errorMsg || "We encountered an issue verifying your payment."}
-          </p>
-          <div className={styles.btnRow}>
-            <button onClick={() => router.push("/purchase")} className={styles.btnSecondary}>
-              <ArrowRight size={16} />
-              Try Again
-            </button>
-          </div>
-        </motion.div>
-      )}
+          <Link href="/" prefetch={false} className={styles.homeLink}>{labels.returnHome}</Link>
+        </div>
+      </motion.div>
     </div>
   );
 }
