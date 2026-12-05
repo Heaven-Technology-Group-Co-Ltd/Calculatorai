@@ -10,6 +10,7 @@ import { useLanguage } from "@/lib/LanguageContext";
 import { formulas, getFormulaById } from "@/lib/formulas/registry";
 import { FormulaGrid, type FormulaRestorations } from "@/components/formulas/FormulaGrid";
 import { HomeHero } from "@/components/HomeHero";
+import { historyCopy } from "@/components/features/history/HistorySidebar.data";
 import { HistorySidebar } from "@/components/features/history/HistorySidebar";
 import { InfoModal } from "@/components/features/info/InfoModal";
 import { LanguageDropdown } from "@/components/features/language/LanguageDropdown";
@@ -55,12 +56,17 @@ export function AppShell() {
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showModal, setShowModal] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
+  const [confirmedHistory, setConfirmedHistory] = useState<(() => void) | null>(null);
   const [restoration, setRestoration] = useState<FormulaRestorations>({});
   const [isMobile, setIsMobile] = useState(false);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const { history, addToHistory, deleteItem, clearAll } = useHistory();
+  const historyState = useHistory();
+  const { history, addToHistory, deleteItem, clearAll, reloadHistory, canChange, changeError } = historyState;
+  const showConfirm = confirmedHistory === clearAll;
+  const historyText = historyCopy(lang);
+  const historyWarning = changeError === "tab" ? historyText.tabError
+    : history.some((item) => item.saveStatus === "unconfirmed") ? historyText.saveWarning : "";
 
   // ── Responsive breakpoint detection ──
   useEffect(() => {
@@ -87,7 +93,7 @@ export function AppShell() {
       } else if (e.key === "Escape") {
         setShowHistory(false);
         setShowModal(false);
-        setShowConfirm(false);
+        setConfirmedHistory(null);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
@@ -97,8 +103,10 @@ export function AppShell() {
   const toggleSidebar = useCallback(() => setShowSidebar(v => !v), []);
   const closeHistory = useCallback(() => setShowHistory(false), []);
   const closeModal = useCallback(() => setShowModal(false), []);
-  const closeConfirm = useCallback(() => setShowConfirm(false), []);
-  const openConfirm = useCallback(() => setShowConfirm(true), []);
+  const closeConfirm = useCallback(() => setConfirmedHistory(null), []);
+  const openConfirm = useCallback(() => {
+    if (canChange) setConfirmedHistory(() => clearAll);
+  }, [canChange, clearAll]);
 
   // Lock body scroll when mobile sidebar, history drawer, or info modal is open
   useEffect(() => {
@@ -131,13 +139,17 @@ export function AppShell() {
   }, [closeHistory]);
 
   const handleClearAll = useCallback(() => {
+    if (!showConfirm || !canChange) {
+      closeConfirm();
+      return;
+    }
     clearAll();
     // Discard saved restore inputs without remounting cards with active edits.
     setRestoration(prev => Object.fromEntries(
       Object.entries(prev).map(([id, { revision }]) => [id, { revision, inputs: null }]),
     ));
     closeConfirm();
-  }, [clearAll, closeConfirm]);
+  }, [canChange, clearAll, closeConfirm, showConfirm]);
 
   const legacyFormula = legacyFormulaId ? getFormulaById(legacyFormulaId) : undefined;
   const catalog = legacyFormula ? [...formulas.filter((formula) => formula.id !== "biz_npv"), legacyFormula] : formulas;
@@ -280,6 +292,14 @@ export function AppShell() {
 
         {/* Main scrollable content */}
         <div className="app-wrapper">
+          <div role="status" className={styles.historyWarning}>
+            {historyWarning && (
+              <>
+                {historyWarning}{" "}
+                <button type="button" className="tb-btn" onClick={() => setShowHistory(true)}>{uiTranslations.history[lang]}</button>
+              </>
+            )}
+          </div>
           <HomeHero
             formulaCount={filtered.length}
             lang={lang}
@@ -341,9 +361,10 @@ export function AppShell() {
         show={showHistory}
         onClose={closeHistory}
         lang={lang}
-        history={history}
+        state={historyState}
+        onReload={reloadHistory}
         onRestore={restoreItem}
-        onDelete={(id) => deleteItem(id)}
+        onDelete={deleteItem}
         onClearAll={openConfirm}
         isMobile={isMobile}
       />

@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useCallback } from "react";
-import { Clock, Trash2, X, Ghost } from "lucide-react";
+import { Clock, Trash2, X } from "lucide-react";
 import { uiTranslations } from "@/lib/translations";
 import {
+  historyCopy,
   HistorySidebarProps,
   HistoryItemData,
 } from "./HistorySidebar.data";
@@ -14,10 +15,14 @@ function HistoryItem({
   item,
   onRestore,
   onDeleteItem,
+  canChange,
+  copy,
 }: {
   item: HistoryItemData;
   onRestore: (item: HistoryItemData) => void;
   onDeleteItem: (id: string) => void;
+  canChange: boolean;
+  copy: ReturnType<typeof historyCopy>;
 }) {
   const onClick = useCallback(() => onRestore(item), [item, onRestore]);
   const onDeleteClick = useCallback(
@@ -34,6 +39,7 @@ function HistoryItem({
       >
         <div className="hs-item-title">{item.calcTitle}</div>
         <div className="hs-item-result">{item.result}</div>
+        {item.saveStatus && <span className={styles.rowStatus}>{copy[item.saveStatus]}</span>}
         <div className="hs-item-time">
           {new Date(item.ts).toLocaleString()}
         </div>
@@ -42,7 +48,8 @@ function HistoryItem({
         type="button"
         onClick={onDeleteClick}
         className={`modal-close ${styles.itemDeleteBtn}`}
-        aria-label="Delete"
+        disabled={item.saveStatus !== "unconfirmed" && !canChange}
+        aria-label={item.saveStatus === "unconfirmed" ? copy.dismissLocal : copy.delete}
       >
         <Trash2 size={16} aria-hidden="true" focusable="false" />
       </button>
@@ -56,7 +63,8 @@ function HistorySidebarInner({
   show,
   onClose,
   lang,
-  history,
+  state,
+  onReload,
   onRestore,
   onDelete,
   onClearAll,
@@ -67,6 +75,25 @@ function HistorySidebarInner({
   const historyLabel = uiTranslations.history[lang];
   const clearLabel = uiTranslations.clearAll[lang] || "Clear All";
   const emptyLabel = uiTranslations.noHistory[lang] || "No history";
+  const { source, loadStatus, history, changeError, canChange } = state;
+  const copy = historyCopy(lang);
+  const unconfirmed = history.some((item) => item.saveStatus === "unconfirmed");
+  const loadMessage = source === "checking" ? copy.checking : loadStatus === "loading" ? copy.loading : "";
+  const problem = changeError === "delete" ? copy.deleteError : changeError === "clear" ? copy.clearError
+    : changeError === "tab" ? copy.tabError : loadStatus === "error" ? copy.loadError : "";
+  const showReload = source !== "checking" && loadStatus !== "loading" &&
+    ((unconfirmed && canChange) || (Boolean(problem) && changeError !== "tab"));
+  const feedback = (
+    <div className={styles.feedback}>
+      {source !== "checking" && <div>{copy[source]}</div>}
+      <div role="status">{loadMessage || (loadStatus === "ready" && !history.length ? emptyLabel : "")}</div>
+      {problem && <p role="alert">{problem}</p>}
+      {unconfirmed && <p>{copy.unconfirmedHelp}</p>}
+      {showReload && (
+        <button type="button" className={styles.reloadBtn} onClick={onReload}>{copy.retry}</button>
+      )}
+    </div>
+  );
 
   if (isMobile) {
     return (
@@ -84,6 +111,7 @@ function HistorySidebarInner({
           {history.length > 0 && (
             <button
               className={styles.clearBtn}
+              disabled={!canChange}
               onClick={onClearAll}
             >
               {clearLabel}
@@ -91,14 +119,13 @@ function HistorySidebarInner({
           )}
         </div>
         <div className={styles.sheetContent}>
-          {history.length === 0 ? (
-            <div className={styles.empty}>{emptyLabel}</div>
-          ) : (
-            history.map((item) => (
+          {feedback}
+          {history.map((item) => (
               <div key={item.id} className={styles.sheetItem}>
                 <div className={styles.itemContent}>
                   <div className={styles.itemTitle}>{item.calcTitle}</div>
                   <div className={styles.itemResult}>{item.result}</div>
+                  {item.saveStatus && <span className={styles.rowStatus}>{copy[item.saveStatus]}</span>}
                   <div className={styles.itemTime}>
                     {new Date(item.ts).toLocaleString()}
                   </div>
@@ -109,23 +136,23 @@ function HistorySidebarInner({
                     onRestore(item);
                   }}
                   className={styles.restoreBtn}
-                  aria-label="Restore"
+                  aria-label={copy.restore}
                 >
                   <Clock size={16} aria-hidden="true" focusable="false" />
                 </button>
                 <button
                   onClick={(e) => {
                     e.stopPropagation();
-                    onDelete(item.id, e as React.MouseEvent);
+                    onDelete(item.id);
                   }}
                   className={styles.deleteBtn}
-                  aria-label="Delete"
+                  disabled={item.saveStatus !== "unconfirmed" && !canChange}
+                  aria-label={item.saveStatus === "unconfirmed" ? copy.dismissLocal : copy.delete}
                 >
                   <Trash2 size={16} aria-hidden="true" focusable="false" />
                 </button>
               </div>
-            ))
-          )}
+          ))}
         </div>
       </dialog>
     );
@@ -150,6 +177,7 @@ function HistorySidebarInner({
             {history.length > 0 && (
               <button
                 className={styles.clearBtn}
+                disabled={!canChange}
                 onClick={onClearAll}
               >
                 {clearLabel}
@@ -158,7 +186,7 @@ function HistorySidebarInner({
             <button
               className={`modal-close ${styles.closeBtn}`}
               onClick={onClose}
-              aria-label="Close history"
+              aria-label={copy.close}
             >
               <X size={16} aria-hidden="true" focusable="false" />
             </button>
@@ -166,21 +194,17 @@ function HistorySidebarInner({
         </div>
 
         <div className={styles.list}>
-          {history.length === 0 ? (
-            <div className={styles.empty}>
-              <Ghost size={20} aria-hidden="true" focusable="false" />
-              <span>{emptyLabel}</span>
-            </div>
-          ) : (
-            history.map((item) => (
+          {feedback}
+          {history.map((item) => (
               <MemoHistoryItem
                 key={item.id}
                 item={item}
                 onRestore={onRestore}
-                onDeleteItem={(id: string) => onDelete(id, {} as React.MouseEvent)}
+                onDeleteItem={onDelete}
+                canChange={canChange}
+                copy={copy}
               />
-            ))
-          )}
+          ))}
         </div>
       </div>
     </dialog>
