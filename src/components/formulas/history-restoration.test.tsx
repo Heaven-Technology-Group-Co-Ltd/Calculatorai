@@ -7,6 +7,7 @@ import type { FormulaResult } from "@/types/formulas";
 const renderState = vi.hoisted(() => ({
   active: null as { slots: unknown[]; index: number; updated: boolean; effects: (() => unknown)[] } | null,
   history: [] as HistoryItem[],
+  clearCurrentHistory: () => {},
 }));
 
 vi.mock("react", async (importOriginal) => {
@@ -41,12 +42,17 @@ vi.mock("@/hooks/useHistory", () => ({
   MAX_HISTORY: 100,
   useHistory: () => ({
     history: renderState.history,
+    source: "tab",
+    canChange: true,
+    changeError: null,
+    loadStatus: "ready",
+    reloadHistory: vi.fn(),
     addToHistory: (result: FormulaResult) => renderState.history.unshift({
       ...result,
       id: String(renderState.history.length + 1),
       ts: renderState.history.length + 1,
     }),
-    clearAll: () => { renderState.history = []; },
+    clearAll: renderState.clearCurrentHistory,
     deleteItem: vi.fn(),
   }),
 }));
@@ -122,7 +128,11 @@ function calculator() {
       const sidebar = find(shell(AppShell), (element) => element.type === HistorySidebar);
       (sidebar.props.onRestore as HistorySidebarProps["onRestore"])(item);
     },
-    clear: () => {
+    startClear: () => {
+      const sidebar = find(shell(AppShell), (element) => element.type === HistorySidebar);
+      (sidebar.props.onClearAll as () => void)();
+    },
+    confirmClear: () => {
       const confirm = find(shell(AppShell), (element) => element.type === ConfirmModal);
       (confirm.props.onConfirm as () => void)();
     },
@@ -132,6 +142,7 @@ function calculator() {
 describe("formula history and active inputs", () => {
   beforeEach(() => {
     renderState.history = [];
+    renderState.clearCurrentHistory = () => { renderState.history = []; };
     vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
     vi.stubGlobal("document", { body: { style: {} } });
   });
@@ -169,8 +180,17 @@ describe("formula history and active inputs", () => {
     ui.restore(earlier);
     expect(ui.value()).toBe("3");
     ui.enter("6");
-    ui.clear();
+    ui.startClear();
+    ui.confirmClear();
     expect(ui.value()).toBe("6");
     expect(renderState.history).toEqual([]);
+  });
+  it("does not clear a different history scope after a confirmation was opened", () => {
+    const ui = calculator();
+    ui.startClear();
+    const clearDifferentScope = vi.fn();
+    renderState.clearCurrentHistory = clearDifferentScope;
+    ui.confirmClear();
+    expect(clearDifferentScope).not.toHaveBeenCalled();
   });
 });

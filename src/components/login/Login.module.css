@@ -45,7 +45,7 @@
   font-size: var(--fs-6);
   font-weight: 700;
   color: var(--primary);
-  margin-top: 2px;
+  margin: 2px 0 0;
   letter-spacing: 0.02em;
 }
 
@@ -73,7 +73,7 @@
 .field {
   margin-bottom: var(--space-20);
 }
-.forgotLink { color: var(--primary); cursor: pointer; font-size: var(--fs-1); padding: 0; }
+.forgotLink { display: inline-flex; align-items: center; min-height: var(--tap-target-mobile); color: var(--primary); cursor: pointer; font-size: var(--fs-1); padding: 0; }
 .passwordToggle { display: flex; align-items: center; color: var(--text-secondary); cursor: pointer; padding: var(--space-4); }
 .forgotForm { display: flex; flex-direction: column; gap: var(--space-12); }
 .messageActions { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; }
@@ -108,7 +108,7 @@
 
 .input::placeholder {
   color: var(--text-secondary);
-  opacity: 0.5;
+  opacity: 1;
 }
 
 .input:focus {

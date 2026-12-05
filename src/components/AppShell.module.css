@@ -46,3 +46,9 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.historyWarning:not(:empty) {
+  color: var(--warning);
+  margin-block: var(--space-8);
+  font-size: var(--fs-2);
+}

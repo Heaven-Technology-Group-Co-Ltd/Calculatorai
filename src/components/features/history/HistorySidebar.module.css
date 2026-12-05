@@ -164,19 +164,6 @@
   color: var(--error);
 }
 
-/* ── Empty State ── */
-.empty {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-12);
-  padding: var(--space-48) var(--space-20);
-  color: var(--text-secondary);
-  font-size: var(--fs-2);
-  text-align: center;
-}
-
 /* ── Focus Visible ── */
 button:focus-visible {
   outline: 2px solid var(--error);
@@ -313,4 +300,40 @@ button:focus-visible {
   .list {
     max-height: calc(100vh - 130px);
   }
+}
+
+.feedback {
+  font-size: var(--fs-2);
+  color: var(--text-secondary);
+}
+
+.feedback p {
+  margin: var(--space-8) 0;
+}
+
+.feedback p[role="alert"],
+.rowStatus {
+  color: var(--warning);
+}
+
+.rowStatus {
+  font-size: var(--fs-xs);
+}
+
+.reloadBtn {
+  min-height: var(--tap-target-mobile);
+  margin-block: var(--space-4);
+  padding-inline: var(--space-12);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.clearBtn:disabled,
+.itemDeleteBtn:disabled,
+.deleteBtn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

@@ -98,7 +98,8 @@ describe("HistorySidebar accessibility & action isolation (D-2)", () => {
     show: true,
     onClose: vi.fn(),
     lang: "en",
-    history: [sampleItem],
+    state: { source: "account", loadStatus: "ready", changeError: null, canChange: true, history: [sampleItem] },
+    onReload: vi.fn(),
     onRestore: vi.fn(),
     onDelete: vi.fn(),
     onClearAll: vi.fn(),
@@ -159,5 +160,28 @@ describe("HistorySidebar accessibility & action isolation (D-2)", () => {
 
     expect(props.onDelete).toHaveBeenCalledTimes(1);
     expect(props.onRestore).toHaveBeenCalledTimes(0);
+  });
+  it.each([false, true])("shows a localized error and read-only recovery instead of empty history (mobile=%s)", (isMobile) => {
+    const props = makeProps();
+    const html = renderToStaticMarkup(React.createElement(HistorySidebar, {
+      ...props, lang: "th", isMobile,
+      state: { ...props.state, history: [], loadStatus: "error", canChange: false },
+    }));
+    expect(html).toContain("ประวัติในบัญชี");
+    expect(html).toContain("โหลดประวัติไม่ได้");
+    expect(html).toContain("โหลดประวัติอีกครั้ง");
+    expect(html).not.toContain("ยังไม่มีประวัติ");
+  });
+
+  it.each([false, true])("keeps an unconfirmed calculation visible and labeled (mobile=%s)", (isMobile) => {
+    const props = makeProps();
+    const html = renderToStaticMarkup(React.createElement(HistorySidebar, {
+      ...props, isMobile,
+      state: { ...props.state, history: [{ ...sampleItem, saveStatus: "unconfirmed" }] },
+    }));
+    expect(html).toContain(sampleItem.result);
+    expect(html).toContain("Save not confirmed");
+    expect(html).toContain("Reload history");
+    expect(html).toContain("Remove temporary result from this page");
   });
 });

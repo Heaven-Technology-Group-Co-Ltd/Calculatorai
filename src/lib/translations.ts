@@ -4,6 +4,11 @@ export type UiTranslationKey =
   | "searchPlace"
   | "allLevels"
   | "explore"
+  | "splashCheckingSession"
+  | "splashOpenCalculator"
+  | "splashSignInFirst"
+  | "showPassword"
+  | "hidePassword"
   | "eduLevel"
   | "calculate"
   | "history"
@@ -127,6 +132,41 @@ export const uiTranslations = {
     jp: 'すべてのレベル',
     ch: '所有级别',
     ko: '모든 레벨'
+  },
+  splashCheckingSession: {
+    en: "Checking your sign-in status…",
+    th: "กำลังตรวจสถานะการเข้าสู่ระบบ…",
+    jp: "ログイン状態を確認しています…",
+    ch: "正在检查登录状态…",
+    ko: "로그인 상태 확인 중…",
+  },
+  splashOpenCalculator: {
+    en: "Start calculating",
+    th: "เริ่มคำนวณ",
+    jp: "計算を始める",
+    ch: "开始计算",
+    ko: "계산 시작",
+  },
+  splashSignInFirst: {
+    en: "Sign in to start",
+    th: "เข้าสู่ระบบเพื่อเริ่มคำนวณ",
+    jp: "ログインして始める",
+    ch: "登录后开始",
+    ko: "로그인하여 시작",
+  },
+  showPassword: {
+    en: "Show password",
+    th: "แสดงรหัสผ่าน",
+    jp: "パスワードを表示",
+    ch: "显示密码",
+    ko: "비밀번호 표시",
+  },
+  hidePassword: {
+    en: "Hide password",
+    th: "ซ่อนรหัสผ่าน",
+    jp: "パスワードを非表示",
+    ch: "隐藏密码",
+    ko: "비밀번호 숨기기",
   },
   explore: {
     th: 'ออกสำรวจ',
