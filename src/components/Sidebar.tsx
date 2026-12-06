@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState } from "react";
 import { useRouter } from "next/navigation";
 import { ProfileModal } from "@/components/ProfileModal";
 import { LogoutModal } from "@/components/LogoutModal";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
+import { useDialog } from "@/hooks/useDialog";
 import { authClient } from "@/lib/auth-client";
 import type { Lang } from "@/types/locale";
 import { uiTranslations } from "@/lib/translations";
@@ -42,7 +43,9 @@ interface SidebarInnerProps {
   departments: typeof departments;
   onShowHistory: () => void;
   onShowInfo: () => void;
-  onToggleSidebar: () => void;
+  onCloseSidebar: () => void;
+  isMobile: boolean;
+  panelId: string;
   isOpen: boolean;
   historyCount: number;
   onClearHistory: () => void;
@@ -58,7 +61,9 @@ function SidebarInner({
   departments: depts,
   onShowHistory,
   onShowInfo,
-  onToggleSidebar,
+  onCloseSidebar,
+  isMobile,
+  panelId,
   isOpen,
   historyCount,
   onClearHistory,
@@ -72,43 +77,16 @@ function SidebarInner({
   const [showProfileModal, setShowProfileModal] = useState(false);
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
 
-  // Mobile overlay only renders when sidebar is open (backdrop covers full viewport)
-  const showOverlay = isOpen;
+  const { dialogRef, dialogProps } = useDialog({ open: isMobile && isOpen, onClose: onCloseSidebar, mountKey: isMobile });
+  const navLabel = lang === "th" ? "เมนูเครื่องคำนวณ" : "Calculator navigation";
 
   // Badge must match the visible list: zero-result departments are hidden (F-12).
   const visibleDeptCount = depts.filter(
     (dept) => getFormulaCountByDepartment(dept.subjects) > 0,
   ).length;
 
-  return (
+  const contents = (
     <>
-      <AnimatePresence>
-        {showOverlay && (
-          <motion.div
-            className="sidebar-mobile-overlay"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.25, ease: "easeOut" }}
-            onClick={onToggleSidebar}
-          />
-        )}
-      </AnimatePresence>
-
-      <motion.aside
-        className={`sidebar-premium ${collapsed ? styles.collapsed : ""} ${!isOpen ? "closed" : ""}`}
-        animate={{
-          opacity: isOpen ? 1 : 0,
-          x: isOpen ? 0 : -240,
-          width: isOpen ? (collapsed ? 56 : 240) : 0,
-        }}
-        initial={false}
-        transition={{
-          width: { type: "spring", stiffness: 300, damping: 30 },
-          opacity: { duration: 0.2, ease: "easeOut" },
-          x: { type: "spring", stiffness: 300, damping: 30 },
-        }}
-      >
         {/* Header */}
         <div className="sidebar-header">
           <div className="sidebar-logo">
@@ -117,9 +95,9 @@ function SidebarInner({
             <span className="sidebar-logo-text">Calc</span>
           </div>
           <button
-            onClick={onToggleSidebar}
+            onClick={onCloseSidebar}
             className={`modal-close ${styles.closeBtn}`}
-            aria-label="Close sidebar"
+            aria-label={lang === "th" ? "ปิดเมนู" : "Close sidebar"}
           >
             <X size={14} aria-hidden="true" focusable="false" />
           </button>
@@ -346,7 +324,47 @@ function SidebarInner({
             </button>
           )}
         </div>
-      </motion.aside>
+    </>
+  );
+
+  return (
+    <>
+      {isMobile ? (
+        <dialog
+          id={panelId}
+          ref={dialogRef}
+          aria-label={navLabel}
+          className={styles.mobileDrawer}
+          {...dialogProps}
+        >
+          {contents}
+        </dialog>
+      ) : (
+        <motion.aside
+          id={panelId}
+          inert={!isOpen}
+          className={`sidebar-premium ${collapsed ? styles.collapsed : ""} ${!isOpen ? "closed" : ""}`}
+          animate={{
+            opacity: isOpen ? 1 : 0,
+            x: isOpen ? 0 : -240,
+            width: isOpen ? (collapsed ? 56 : 240) : 0,
+          }}
+          initial={false}
+          transition={{
+            width: { type: "spring", stiffness: 300, damping: 30 },
+            opacity: { duration: 0.2, ease: "easeOut" },
+            x: { type: "spring", stiffness: 300, damping: 30 },
+          }}
+          onKeyDown={(event) => {
+            if (event.key === "Escape" && !event.defaultPrevented) {
+              event.preventDefault();
+              onCloseSidebar();
+            }
+          }}
+        >
+          {contents}
+        </motion.aside>
+      )}
 
       {/* User Profile Modal */}
       {session?.user && (

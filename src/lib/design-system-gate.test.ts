@@ -62,7 +62,7 @@ describe("Design System Quality Gates", () => {
       const content = readFileSync(filePath, "utf8");
       return content.includes('role="dialog"') || content.includes("<dialog");
     });
-    expect(dialogFiles.length).toBe(7);
+    expect(dialogFiles.length).toBe(9);
     expect(readFileSync("src/hooks/useDialog.ts", "utf8")).toContain("dialog.showModal()");
 
     for (const filePath of dialogFiles) {
@@ -157,10 +157,11 @@ describe("Design System Quality Gates", () => {
     expect(componentFiles.filter(containsStaticJsxStyle)).toEqual([]);
   });
 
-  it("guards both responsive shells before calling matchMedia", () => {
+  it("guards matchMedia for both shells through the shared responsive menu hook", () => {
+    const hook = readFileSync("src/hooks/useResponsiveMenu.ts", "utf8");
+    expect(hook).toMatch(/typeof window === "undefined"\s*\|\|\s*typeof window\.matchMedia !== "function"/);
     for (const filePath of ["src/components/AppShell.tsx", "src/components/dashboard/DashboardShell.tsx"]) {
-      const source = readFileSync(filePath, "utf8");
-      expect(source).toMatch(/typeof window === "undefined"\s*\|\|\s*typeof window\.matchMedia !== "function"/);
+      expect(readFileSync(filePath, "utf8")).toContain("useResponsiveMenu(");
     }
   });
 });

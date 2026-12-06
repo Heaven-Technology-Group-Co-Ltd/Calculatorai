@@ -245,39 +245,31 @@
 .bottomNavItemActive { color: var(--primary); }
 
 /* ── Drawer (mobile sidebar overlay) ── */
-.drawerOverlay {
-  position: fixed;
-  inset: 0;
-  background: var(--ursa-overlay-alpha-50);
-  z-index: var(--z-drawer, 40);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity var(--transition-base);
-}
-
-.drawerOverlayOpen {
-  opacity: 1;
-  pointer-events: auto;
-}
-
 .drawer {
   position: fixed;
-  top: 0;
-  left: 0;
-  bottom: 0;
+  inset: 0 auto 0 0;
   width: 240px;
+  max-width: 100%;
+  height: 100%;
+  max-height: none;
+  margin: 0;
   background: var(--bg);
+  color: var(--text);
+  border: 0;
   border-right: 1px solid var(--ursa-primary-alpha-12);
-  z-index: var(--z-drawer, 40);
-  display: flex;
-  flex-direction: column;
   gap: var(--space-4);
   padding: var(--space-20) var(--space-16);
-  transform: translateX(-100%);
-  transition: transform var(--transition-base);
+  overflow: auto;
 }
 
-.drawerOpen { transform: translateX(0); }
+.drawer[open] {
+  display: flex;
+  flex-direction: column;
+}
+
+.drawer::backdrop {
+  background: var(--ursa-overlay-alpha-50);
+}
 
 .drawerHeader {
   display: flex;

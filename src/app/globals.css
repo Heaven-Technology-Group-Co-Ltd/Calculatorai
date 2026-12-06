@@ -1080,23 +1080,6 @@ dialog.m-info-container[open] {
   line-height: 1;
   box-shadow: 0 0 8px rgba(232, 184, 150, 0.4);
 }
-/* ── Sidebar Mobile Overlay (authoritative — consolidated from earlier duplicate) ── */
-.sidebar-mobile-overlay {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-drawer); /* below sidebar (90) but above main content (40) */
-  background: rgba(0, 0, 0, 0.6);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
-}
-@media (min-width: 1025px) {
-  .sidebar-mobile-overlay {
-    display: none;
-  }
-}
-
-
-
 /* ═══════════════════════════════════════════════════════════════
    ACCESSIBILITY: KEYBOARD FOCUS & REDUCED MOTION
    ═══════════════════════════════════════════════════════════════ */

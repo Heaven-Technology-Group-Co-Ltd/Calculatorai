@@ -20,7 +20,12 @@ import { ConfirmModal } from "@/components/ConfirmModal";
 import pkg from "../../package.json";
 import { apiDelete, ClientApiError } from "@/lib/api-client";
 import { useHistory } from "@/hooks/useHistory";
+import { useResponsiveMenu } from "@/hooks/useResponsiveMenu";
 import styles from "./AppShell.module.css";
+
+const MENU_ID = "calculator-navigation";
+const MENU_BUTTON_ID = "calculator-navigation-toggle";
+const MAIN_ID = "calculator-main";
 
 export function AppShell() {
   const { language: lang, setLanguage: setLang } = useLanguage();
@@ -52,13 +57,14 @@ export function AppShell() {
   const [activeLevel, setActiveLevel] = useState<string>("all");
   const [activeDepartment, setActiveDepartment] = useState<string>("all");
   const [showFormulas, setShowFormulas] = useState(true);
-  const [showSidebar, setShowSidebar] = useState(true);
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showModal, setShowModal] = useState(false);
   const [confirmedHistory, setConfirmedHistory] = useState<(() => void) | null>(null);
   const [restoration, setRestoration] = useState<FormulaRestorations>({});
-  const [isMobile, setIsMobile] = useState(false);
+  const { isMobile, open: showSidebar, close: closeSidebar, toggle: toggleSidebar } = useResponsiveMenu({
+    panelId: MENU_ID, triggerId: MENU_BUTTON_ID, contentId: MAIN_ID, initialOpen: true,
+  });
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const historyState = useHistory();
@@ -68,39 +74,22 @@ export function AppShell() {
   const historyWarning = changeError === "tab" ? historyText.tabError
     : history.some((item) => item.saveStatus === "unconfirmed") ? historyText.saveWarning : "";
 
-  // ── Responsive breakpoint detection ──
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const mobileMq = window.matchMedia("(max-width: 900px)");
-    const handler = () => {
-      setIsMobile(mobileMq.matches);
-      if (mobileMq.matches) setShowSidebar(false);
-    };
-    handler();
-    mobileMq.addEventListener("change", handler);
-    return () => mobileMq.removeEventListener("change", handler);
-  }, []);
-
-  // ── Keyboard shortcuts (⌘K or / to search, Escape to close modals) ──
+  // Native dialogs own Escape and prevent page shortcuts from stealing focus.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || document.querySelector("dialog[open]")) return;
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
         searchInputRef.current?.focus();
       } else if (e.key === "/" && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
         e.preventDefault();
         searchInputRef.current?.focus();
-      } else if (e.key === "Escape") {
-        setShowHistory(false);
-        setShowModal(false);
-        setConfirmedHistory(null);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const toggleSidebar = useCallback(() => setShowSidebar(v => !v), []);
   const closeHistory = useCallback(() => setShowHistory(false), []);
   const closeModal = useCallback(() => setShowModal(false), []);
   const closeConfirm = useCallback(() => setConfirmedHistory(null), []);
@@ -170,8 +159,6 @@ export function AppShell() {
     return matchSearch && matchLevel && matchDept;
   });
 
-  const sidebarOpen = showSidebar;
-
   const getBreadcrumb = useCallback(() => {
     const isThai = lang === "th";
     if (search.trim()) {
@@ -194,18 +181,23 @@ export function AppShell() {
 
   return (
     <div className="appShell">
+      <a className={styles.skipLink} href={`#${MAIN_ID}`}>
+        {lang === "th" ? "ข้ามไปส่วนเครื่องคำนวณ" : "Skip to calculator"}
+      </a>
       {/* Sidebar */}
       <Sidebar
         lang={lang}
         activeLevel={activeLevel}
-        setActiveLevel={(level) => { setActiveLevel(level); if (isMobile) setShowSidebar(false); }}
+        setActiveLevel={(level) => { setActiveLevel(level); if (isMobile) closeSidebar(); }}
         activeDepartment={activeDepartment}
-        setActiveDepartment={(department) => { setActiveDepartment(department); if (isMobile) setShowSidebar(false); }}
+        setActiveDepartment={(department) => { setActiveDepartment(department); if (isMobile) closeSidebar(); }}
         departments={departments}
         onShowHistory={() => setShowHistory(true)}
         onShowInfo={() => setShowModal(true)}
-        onToggleSidebar={toggleSidebar}
-        isOpen={sidebarOpen}
+        onCloseSidebar={closeSidebar}
+        isOpen={showSidebar}
+        isMobile={isMobile}
+        panelId={MENU_ID}
         historyCount={history.length}
         onClearHistory={openConfirm}
         collapsed={false}
@@ -258,8 +250,16 @@ export function AppShell() {
               <div className={styles.desktopActions}>
                 <button
                   className="tb-btn"
+                  id={MENU_BUTTON_ID}
                   onClick={toggleSidebar}
-                  aria-label="Toggle sidebar"
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape" && showSidebar) {
+                      event.preventDefault();
+                      closeSidebar();
+                    }
+                  }}
+                  aria-controls={MENU_ID}
+                  aria-expanded={showSidebar}
                   title={showSidebar ? (lang === "th" ? "ซ่อนเมนู" : "Hide Sidebar") : (lang === "th" ? "เปิดเมนู" : "Show Sidebar")}
                 >
                   <Menu size={16} />
@@ -291,7 +291,7 @@ export function AppShell() {
         </div>
 
         {/* Main scrollable content */}
-        <div className="app-wrapper">
+        <main className="app-wrapper" id={MAIN_ID} tabIndex={-1}>
           <div role="status" className={styles.historyWarning}>
             {historyWarning && (
               <>
@@ -353,7 +353,7 @@ export function AppShell() {
             </div>
             <div className="footer-version">Release v{pkg.version}{process.env.NEXT_PUBLIC_CALCULATORAI_BUILD ?? ""}</div>
           </div>
-        </div>
+        </main>
       </div>
 
       {/* History Sidebar (overlay) */}
@@ -376,13 +376,17 @@ export function AppShell() {
         <nav className="mobileBottomNav">
           <button
             className={`mb-item ${!showHistory && !showModal && !showSidebar && activeLevel === "all" ? "mb-item-active" : ""}`}
-            onClick={() => { setActiveLevel("all"); setActiveDepartment("all"); setSearch(""); setShowHistory(false); setShowModal(false); if(showSidebar) setShowSidebar(false); }}
+            onClick={() => { setActiveLevel("all"); setActiveDepartment("all"); setSearch(""); setShowHistory(false); setShowModal(false); if (showSidebar) closeSidebar(); }}
           >
             <svg width={20} height={20} className="mb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
             <span>{lang === "th" ? "หน้าแรก" : "Home"}</span>
           </button>
           <button
+            id={MENU_BUTTON_ID}
             className={`mb-item ${showSidebar ? "mb-item-active" : ""}`}
+            aria-controls={MENU_ID}
+            aria-expanded={showSidebar}
+            aria-haspopup="dialog"
             onClick={toggleSidebar}
           >
             <Menu size={20} className="mb-icon" />
