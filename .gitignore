@@ -76,3 +76,6 @@ discord-bot/dist/
 /audit-data/
 /verify-evidence/
 /.mcp.json
+
+# Local project change log
+/Log.md
