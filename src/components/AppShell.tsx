@@ -3,7 +3,7 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import { authClient } from "@/lib/auth-client";
 import { Menu, Eye, EyeOff, Clock, Info, Calculator, Activity } from "lucide-react";
-import { departments } from "@/lib/math-data";
+import { departments, levels } from "@/lib/math-data";
 import { uiTranslations } from "@/lib/translations";
 import type { Lang } from "@/types/locale";
 import { useLanguage } from "@/lib/LanguageContext";
@@ -67,6 +67,12 @@ export function AppShell() {
   });
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
+  const clearSearchAndFilters = useCallback(() => {
+    setSearch("");
+    setActiveLevel("all");
+    setActiveDepartment("all");
+    searchInputRef.current?.focus();
+  }, []);
   const historyState = useHistory();
   const { history, addToHistory, deleteItem, clearAll, reloadHistory, canChange, changeError } = historyState;
   const showConfirm = confirmedHistory === clearAll;
@@ -158,6 +164,14 @@ export function AppShell() {
       (departments.find(d => d.id === activeDepartment)?.subjects ?? []).includes(c.subject);
     return matchSearch && matchLevel && matchDept;
   });
+
+  const selectedLevel = levels.find(({ id }) => id === activeLevel);
+  const selectedDepartment = departments.find(({ id }) => id === activeDepartment);
+  const activeFilters = [
+    ...(selectedLevel ? [{ id: "level", label: selectedLevel.title[lang], remove: () => setActiveLevel("all") }] : []),
+    ...(selectedDepartment ? [{ id: "department", label: selectedDepartment.label[lang], remove: () => setActiveDepartment("all") }] : []),
+  ];
+  const clearLabel = lang === "th" ? "ล้างการค้นหาและตัวกรอง" : "Clear search and filters";
 
   const getBreadcrumb = useCallback(() => {
     const isThai = lang === "th";
@@ -306,6 +320,9 @@ export function AppShell() {
             searchQuery={search}
             setSearchQuery={setSearch}
             inputRef={searchInputRef}
+            activeFilters={activeFilters}
+            clearFilters={clearSearchAndFilters}
+            formulasVisible={showFormulas}
           />
 
           {isMobile && (
@@ -324,7 +341,10 @@ export function AppShell() {
               lang={lang}
               onResult={addToHistory}
               restorationData={restoration}
-              emptyMessage={lang === "th" ? "ไม่พบสูตรที่ตรงกับการค้นหา" : "No formulas found matching your filter"}
+              emptyMessage={lang === "th" ? "ไม่พบสูตรที่ตรงกับการค้นหาหรือตัวกรอง" : "No formulas match your search or filters"}
+              emptyAction={(Boolean(search.trim()) || activeFilters.length > 0) && (
+                <button type="button" className="tb-btn" onClick={clearSearchAndFilters}>{clearLabel}</button>
+              )}
             />
           )}
 

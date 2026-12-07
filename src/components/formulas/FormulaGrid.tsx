@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import type { FormulaDef, Lang, FormulaResult } from "@/types/formulas";
 import { motion, AnimatePresence } from "framer-motion";
 import { FormulaCard } from "./FormulaCard";
@@ -15,6 +16,7 @@ interface FormulaGridProps {
   onResult?: (result: FormulaResult) => void;
   restorationData?: FormulaRestorations;
   emptyMessage?: string;
+  emptyAction?: ReactNode;
 }
 
 export function FormulaGrid({
@@ -24,9 +26,10 @@ export function FormulaGrid({
   onResult,
   restorationData,
   emptyMessage = "No formulas found",
+  emptyAction,
 }: FormulaGridProps) {
   if (formulas.length === 0) {
-    return <EmptyState message={emptyMessage} />;
+    return <EmptyState message={emptyMessage} action={emptyAction} />;
   }
 
   return (
