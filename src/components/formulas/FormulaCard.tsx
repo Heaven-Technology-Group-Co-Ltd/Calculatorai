@@ -95,6 +95,8 @@ interface FormulaCardProps {
   showFormula?: boolean;
   onResult?: (result: FormulaResult) => void;
   initialInputs?: Record<string, string> | null;
+  onDraftChange?: (id: string, inputs: Record<string, string>, edited: boolean) => void;
+  headerId?: string;
 }
 
 function FormulaCardInner({
@@ -103,6 +105,8 @@ function FormulaCardInner({
   showFormula = true,
   onResult,
   initialInputs,
+  onDraftChange,
+  headerId,
 }: FormulaCardProps) {
   const [expanded, setExpanded] = useState(() => initialInputs != null);
   const [inputs, setInputs] = useState<Record<string, string>>(() => {
@@ -200,17 +204,20 @@ function FormulaCardInner({
       if (v.def !== undefined) init[v.id] = String(v.def);
     });
     setInputs(init);
+    onDraftChange?.(formula.id, init, false);
     setResult(null);
     setMultiResult(null);
     setError(null);
-  }, [formula.vars]);
+  }, [formula.id, formula.vars, onDraftChange]);
 
   const handleInputChange = useCallback((id: string, value: string) => {
-    setInputs((prev) => ({ ...prev, [id]: value }));
+    const next = { ...inputs, [id]: value };
+    setInputs(next);
+    onDraftChange?.(formula.id, next, true);
     setResult(null);
     setMultiResult(null);
     setError(null);
-  }, []);
+  }, [formula.id, inputs, onDraftChange]);
 
   const inputColClass =
     formula.vars.length === 1
@@ -225,6 +232,7 @@ function FormulaCardInner({
     >
       {/* ── Header (entire card top clickable) ── */}
       <button
+        id={headerId}
         className={styles.header}
         onClick={handleToggle}
         aria-expanded={expanded}

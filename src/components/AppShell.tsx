@@ -8,7 +8,7 @@ import { uiTranslations } from "@/lib/translations";
 import type { Lang } from "@/types/locale";
 import { useLanguage } from "@/lib/LanguageContext";
 import { formulas, getFormulaById } from "@/lib/formulas/registry";
-import { FormulaGrid, type FormulaRestorations } from "@/components/formulas/FormulaGrid";
+import { formulaHeaderId, FormulaGrid, type FormulaDrafts, type FormulaRestorations } from "@/components/formulas/FormulaGrid";
 import { HomeHero } from "@/components/HomeHero";
 import { historyCopy } from "@/components/features/history/HistorySidebar.data";
 import { HistorySidebar } from "@/components/features/history/HistorySidebar";
@@ -26,6 +26,7 @@ import styles from "./AppShell.module.css";
 const MENU_ID = "calculator-navigation";
 const MENU_BUTTON_ID = "calculator-navigation-toggle";
 const MAIN_ID = "calculator-main";
+type RestoreItem = { calcId: string; inputs: Record<string, string> };
 
 export function AppShell() {
   const { language: lang, setLanguage: setLang } = useLanguage();
@@ -62,6 +63,9 @@ export function AppShell() {
   const [showModal, setShowModal] = useState(false);
   const [confirmedHistory, setConfirmedHistory] = useState<(() => void) | null>(null);
   const [restoration, setRestoration] = useState<FormulaRestorations>({});
+  const [drafts, setDrafts] = useState<FormulaDrafts>({});
+  const [pendingRestore, setPendingRestore] = useState<RestoreItem | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<string | null>(null);
   const { isMobile, open: showSidebar, close: closeSidebar, toggle: toggleSidebar } = useResponsiveMenu({
     panelId: MENU_ID, triggerId: MENU_BUTTON_ID, contentId: MAIN_ID, initialOpen: true,
   });
@@ -116,8 +120,17 @@ export function AppShell() {
     };
   }, [isMobile, showSidebar, showHistory, showModal, showConfirm]);
 
-  // Every explicit selection, even the same history row, starts a fresh card draft.
-  const restoreItem = useCallback((item: { calcId: string; inputs: Record<string, string> }) => {
+  const updateDraft = useCallback((id: string, inputs: Record<string, string>, edited: boolean) => {
+    setDrafts(prev => ({ ...prev, [id]: { inputs, edited } }));
+  }, []);
+
+  const applyRestoration = useCallback((item: RestoreItem) => {
+    setDrafts(prev => {
+      if (!prev[item.calcId]) return prev;
+      const next = { ...prev };
+      delete next[item.calcId];
+      return next;
+    });
     setRestoration(prev => ({
       ...prev,
       [item.calcId]: {
@@ -130,8 +143,40 @@ export function AppShell() {
     setActiveLevel("all");
     setActiveDepartment("all");
     setShowFormulas(true);
+    setRestoreTarget(item.calcId);
     closeHistory();
   }, [closeHistory]);
+
+  const restoreItem = useCallback((item: RestoreItem) => {
+    const formula = getFormulaById(item.calcId);
+    if (!formula) return;
+    const draft = drafts[item.calcId];
+    if (draft?.edited && formula.vars.some(({ id }) =>
+      (draft.inputs[id] ?? "") !== (item.inputs[id] ?? "")
+    )) {
+      setPendingRestore(item);
+      return;
+    }
+    applyRestoration(item);
+  }, [applyRestoration, drafts]);
+
+  const cancelRestore = useCallback(() => setPendingRestore(null), []);
+  const confirmRestore = useCallback(() => {
+    if (!pendingRestore) return;
+    cancelRestore();
+    applyRestoration(pendingRestore);
+  }, [applyRestoration, cancelRestore, pendingRestore]);
+
+  useEffect(() => {
+    if (!restoreTarget || showHistory || pendingRestore) return;
+    const frame = window.requestAnimationFrame(() => {
+      const button = document.getElementById(formulaHeaderId(restoreTarget));
+      button?.focus({ preventScroll: true });
+      button?.scrollIntoView({ block: "center" });
+      setRestoreTarget(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pendingRestore, restoreTarget, showHistory]);
 
   const handleClearAll = useCallback(() => {
     if (!showConfirm || !canChange) {
@@ -341,6 +386,8 @@ export function AppShell() {
               lang={lang}
               onResult={addToHistory}
               restorationData={restoration}
+              drafts={drafts}
+              onDraftChange={updateDraft}
               emptyMessage={lang === "th" ? "ไม่พบสูตรที่ตรงกับการค้นหาหรือตัวกรอง" : "No formulas match your search or filters"}
               emptyAction={(Boolean(search.trim()) || activeFilters.length > 0) && (
                 <button type="button" className="tb-btn" onClick={clearSearchAndFilters}>{clearLabel}</button>
@@ -389,7 +436,17 @@ export function AppShell() {
         isMobile={isMobile}
       />
       {showModal && <InfoModal show={showModal} onClose={closeModal} lang={lang} />}
-      <ConfirmModal show={showConfirm} onClose={closeConfirm} onConfirm={handleClearAll} lang={lang} />
+      <ConfirmModal
+        show={showConfirm || pendingRestore !== null}
+        onClose={pendingRestore ? cancelRestore : closeConfirm}
+        onConfirm={pendingRestore ? confirmRestore : handleClearAll}
+        lang={lang}
+        title={pendingRestore ? (lang === "th" ? "แทนค่าที่กำลังกรอก?" : "Replace your current inputs?") : undefined}
+        message={pendingRestore ? (lang === "th"
+          ? `ค่าที่กำลังกรอกใน ${getFormulaById(pendingRestore.calcId)?.title[lang]} จะถูกแทนด้วยค่าจากประวัติ`
+          : `The inputs in ${getFormulaById(pendingRestore.calcId)?.title[lang]} will be replaced with the selected history values.`) : undefined}
+        confirmLabel={pendingRestore ? (lang === "th" ? "ใช้ค่าจากประวัติ" : "Use history values") : undefined}
+      />
 
       {/* Mobile Bottom Nav */}
       {isMobile && (
