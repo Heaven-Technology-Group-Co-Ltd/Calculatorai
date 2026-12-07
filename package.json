@@ -8,11 +8,10 @@
     "pnpm": ">=11.0.0"
   },
   "scripts": {
-    "dev": "concurrently -n next,bot -c cyan,magenta \"next dev\" \"dotenv -e discord-bot/.env -- pnpm --filter admin-discord-bot dev\"",
+    "dev": "next dev",
     "dev:web": "next dev",
-    "dev:bot": "dotenv -e discord-bot/.env -- pnpm --filter admin-discord-bot dev",
     "build": "cross-env NODE_OPTIONS='--max-old-space-size=1536' next build",
-    "start": "concurrently -n next,bot -c cyan,magenta \"cross-env NODE_OPTIONS='--max-old-space-size=1024' next start\" \"dotenv -e discord-bot/.env -- pnpm --filter admin-discord-bot start\"",
+    "start": "cross-env NODE_OPTIONS='--max-old-space-size=1024' next start",
     "lint": "eslint",
     "lint:fix": "eslint --fix",
     "type-check": "tsc --noEmit",
@@ -25,8 +24,7 @@
     "build:cloudflare-production": "cross-env CF_WORKER_CONFIG=wrangler.production.toml NODE_ENV=production vite build",
     "start:vinext": "vite preview",
     "deploy:vinext": "vinext-cloudflare deploy",
-    "verify:vinext": "pnpm type-check:vinext && pnpm test && cross-env NODE_ENV=production pnpm build:vinext",
-    "dev:desktop": "pnpm --filter premium-calculator-desktop tauri dev"
+    "verify:vinext": "pnpm type-check:vinext && pnpm test && cross-env NODE_ENV=production pnpm build:vinext"
   },
   "dependencies": {
     "@better-auth/infra": "0.4.34",
@@ -62,9 +60,7 @@
     "@vitejs/plugin-rsc": "^0.5.41",
     "babel-plugin-react-compiler": "1.0.0",
     "cf": "1.0.0-rc.7",
-    "concurrently": "^9.2.1",
     "cross-env": "^10.1.0",
-    "dotenv-cli": "^11.0.0",
     "eslint": "^9",
     "eslint-config-next": "16.2.6",
     "oxc-transform-react": "^0.158.0",

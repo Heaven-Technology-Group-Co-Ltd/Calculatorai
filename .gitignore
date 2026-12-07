@@ -68,3 +68,11 @@ discord-bot/dist/
 
 # Local development server transcripts
 /verify-evidence/dev-server-*.log
+
+# Standalone projects and historical material retained only in local copies
+/desktop/
+/discord-bot/
+/math-calculator-vault/
+/audit-data/
+/verify-evidence/
+/.mcp.json
