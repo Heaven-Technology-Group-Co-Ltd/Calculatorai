@@ -22,7 +22,7 @@ import { authClient } from "@/lib/auth-client";
 import styles from "./styles/dashboard-shell.module.css";
 
 type TabId = "overview" | "analytics" | "finance" | "users" | "settings";
-type DateRange = "7d" | "30d" | "90d" | "custom";
+type PresetRange = "7d" | "30d" | "90d";
 
 interface DashboardShellProps {
   children: ReactNode;
@@ -55,13 +55,6 @@ export function DashboardShell({ children }: DashboardShellProps) {
     [setActiveTab, closeDrawer, router],
   );
 
-  const handleDateRange = useCallback(
-    (range: DateRange) => {
-      setDateRange(range);
-    },
-    [setDateRange],
-  );
-
   const NAV_ITEMS: { id: TabId; label: string; icon: typeof LayoutDashboard }[] = [
     { id: "overview", label: t("dashboard.nav.overview"), icon: LayoutDashboard },
     { id: "analytics", label: t("dashboard.nav.analytics"), icon: TrendingUp },
@@ -70,11 +63,13 @@ export function DashboardShell({ children }: DashboardShellProps) {
     { id: "settings", label: t("dashboard.nav.settings"), icon: Settings },
   ];
 
-  const DATE_OPTIONS: { value: DateRange; label: string }[] = [
+  const DATE_OPTIONS: { value: PresetRange; label: string }[] = [
     { value: "7d", label: t("dashboard.filter.last7days") },
     { value: "30d", label: t("dashboard.filter.last30days") },
     { value: "90d", label: t("dashboard.filter.last90days") },
   ];
+
+  const rangeLabel = t("dashboard.filter.dateRange");
 
   const activeTitle = NAV_ITEMS.find((n) => n.id === activeTab)?.label ?? t("dashboard.nav.overview");
 
@@ -189,18 +184,33 @@ export function DashboardShell({ children }: DashboardShellProps) {
 
           <div className={styles.topbarActions}>
             {/* Date range pills */}
-            <div className={styles.datePills}>
+            <div className={styles.datePills} role="group" aria-label={rangeLabel}>
               {DATE_OPTIONS.map((opt) => (
                 <button
                   key={opt.value}
                   className={`${styles.datePill}${dateRange === opt.value ? ` ${styles.datePillActive}` : ""}`}
-                  onClick={() => handleDateRange(opt.value)}
+                  type="button"
+                  aria-pressed={dateRange === opt.value}
+                  onClick={() => setDateRange(opt.value)}
                 >
                   {opt.label}
                 </button>
               ))}
             </div>
-
+            <select
+              className={styles.dateSelect}
+              aria-label={rangeLabel}
+              value={dateRange}
+              onChange={(event) => {
+                const option = DATE_OPTIONS.find((opt) => opt.value === event.currentTarget.value);
+                if (option) setDateRange(option.value);
+              }}
+            >
+              {dateRange === "custom" && (
+                <option value="custom" disabled>{t("dashboard.filter.custom")}</option>
+              )}
+              {DATE_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+            </select>
           </div>
         </header>
 

@@ -66,6 +66,7 @@
   "dashboard.finance.refunds.title": "การคืนเงินล่าสุด",
   "dashboard.finance.refunds.empty": "ไม่มีการคืนเงิน",
 
+  "dashboard.filter.dateRange": "ช่วงวันที่",
   "dashboard.filter.last7days": "7 วัน",
   "dashboard.filter.last30days": "30 วัน",
   "dashboard.filter.last90days": "90 วัน",
