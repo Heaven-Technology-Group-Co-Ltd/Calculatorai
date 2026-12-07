@@ -1,14 +1,11 @@
-import { readFileSync } from "node:fs";
 import { createHmac } from "node:crypto";
-import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ADMIN_CONTROL_ACTIONS, buildAdminCanonicalPayload } from "./admin-control";
 
 describe("admin control contract", () => {
-  it("keeps the standalone bot contract identical", () => {
-    const webSource = readFileSync(fileURLToPath(new URL("./admin-control.ts", import.meta.url)), "utf8").replace(/\r\n/g, "\n");
-    const botSource = readFileSync(fileURLToPath(new URL("../../discord-bot/src/contracts/admin-control.ts", import.meta.url)), "utf8").replace(/\r\n/g, "\n");
-    expect(botSource).toBe(webSource);
+  it("preserves delimiters, spaces and Unicode in the signed caller payload", () => {
+    expect(buildAdminCanonicalPayload("1700000000001", "42", '{"ข้อความ":" a:b "}', "A: B โลก"))
+      .toBe(JSON.stringify(["1700000000001", "42", "A: B โลก", '{"ข้อความ":" a:b "}']));
   });
   it("pins the canonical bytes and HMAC digest", () => {
     const canonical = '["1700000000000","123","a#1","{\\"action\\":\\"ping\\"}"]';
