@@ -65,3 +65,6 @@ discord-bot/dist/
 .cloudflare/
 .wrangler/
 .grok/.gates-cache.json
+
+# Local development server transcripts
+/verify-evidence/dev-server-*.log
