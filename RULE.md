@@ -42,7 +42,7 @@
 3. Responsive check: works at mobile width (not just desktop).
 4. Calculation logic in `/lib/calculator` has no UI imports — verify this
    wasn't accidentally violated.
-5. `Log.md` updated with what was done.
+5. Update the local `Log.md` with what was done; do not add it to Git.
 
 ## Commit Hygiene (if/when git is used in-session)
 - Small, scoped commits over one giant commit.

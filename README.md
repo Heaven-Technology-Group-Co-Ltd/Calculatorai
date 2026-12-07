@@ -12,7 +12,7 @@ and its server-side APIs.
 - `.github/workflows/` and `wrangler.*.toml`: validation and deployment.
 - [Web repository scope](docs/public-web-repo-scope.md): what belongs here.
 - [Operational deployment notes](docs/cloudflare-auto-deploy.md),
-  [billing rollout](docs/RECURRING-BILLING-ROLLOUT.md) and [Log](Log.md).
+  and [billing rollout](docs/RECURRING-BILLING-ROLLOUT.md).
 - [Contributors](CONTRIBUTORS.md).
 
 ## Validation
