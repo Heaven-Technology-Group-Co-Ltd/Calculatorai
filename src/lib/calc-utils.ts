@@ -36,6 +36,7 @@ export interface ValidationResult {
   parsed: Record<string, number>;
   rawSaved: Record<string, string>;
   error: string | null;
+  invalidFields?: readonly string[];
 }
 
 export function validateInputs(
@@ -54,8 +55,8 @@ export function validateInputs(
     const normalized = normalizeInput(raw);
     const val = Number(normalized);
 
-    if (raw === "" || Number.isNaN(val)) {
-      return { parsed: {}, rawSaved: {}, error: errorMessages.invalidInput };
+    if (normalized === "" || Number.isNaN(val)) {
+      return { parsed: {}, rawSaved: {}, error: errorMessages.invalidInput, invalidFields: [v.id] };
     }
     parsed[v.id] = val;
   }
@@ -67,7 +68,7 @@ export function validateInputs(
       const diff = /^(\w+)-(\w+)$/.exec(key);
       const val = diff ? parsed[diff[1]] - parsed[diff[2]] : parsed[key];
       if (val === 0) {
-        return { parsed: {}, rawSaved: {}, error: errorMessages.divByZero };
+        return { parsed: {}, rawSaved: {}, error: errorMessages.divByZero, invalidFields: diff ? [diff[1], diff[2]] : [key] };
       }
     }
   }

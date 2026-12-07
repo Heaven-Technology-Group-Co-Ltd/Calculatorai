@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useCallback, useMemo } from "react";
+import React, { useState, useCallback, useId, useMemo } from "react";
 import {
   ChevronDown,
   Calculator,
@@ -117,7 +117,13 @@ function FormulaCardInner({
   const [multiResult, setMultiResult] = useState<Record<string, number> | null>(
     null,
   );
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ message: string; fields: readonly string[] } | null>(null);
+  const formId = useId();
+  const errorId = `${formId}-error`;
+  const errorFields = error?.fields
+    .map(id => formula.vars.find(v => v.id === id)?.label[lang])
+    .filter(Boolean)
+    .join(", ");
 
   const IconComponent = subjectIcon[formula.subject] ?? Calculator;
   const iconBg = getIconBg(formula.subject);
@@ -146,7 +152,7 @@ function FormulaCardInner({
     );
 
     if (validation.error) {
-      setError(validation.error);
+      setError({ message: validation.error, fields: validation.invalidFields ?? [] });
       setResult(null);
       setMultiResult(null);
       return;
@@ -182,7 +188,9 @@ function FormulaCardInner({
         });
       }
     } catch {
-      setError(uiTranslations.calcError[lang]);
+      setResult(null);
+      setMultiResult(null);
+      setError({ message: uiTranslations.calcError[lang], fields: [] });
     }
   }, [formula, inputs, lang, onResult]);
 
@@ -203,16 +211,6 @@ function FormulaCardInner({
     setMultiResult(null);
     setError(null);
   }, []);
-
-  const handleKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
-      if (e.key === "Enter" && expanded) {
-        e.preventDefault();
-        handleCalculate();
-      }
-    },
-    [expanded, handleCalculate],
-  );
 
   const inputColClass =
     formula.vars.length === 1
@@ -279,43 +277,45 @@ function FormulaCardInner({
               ease: [0.25, 1, 0.5, 1],
             }}
             className={styles.expandedFormula}
-            onKeyDown={handleKeyDown}
           >
             <div className={styles.divider} />
 
-            <div className={styles.content}>
+            <form className={styles.content} onSubmit={(event) => {
+              event.preventDefault();
+              handleCalculate();
+            }}>
               {/* Input fields */}
               <div className={`tile-input-row ${inputColClass}`}>
-                {formula.vars.map((v) => (
-                  <div key={v.id}>
-                    <label className={styles.inputLabel}>
-                      {v.label[lang]}{" "}
-                      {v.u && (
-                        <span className={styles.inputUnit}>({v.u})</span>
-                      )}
-                    </label>
-                    <input
-                      type="text"
-                      inputMode="decimal"
-                      className="p-input"
-                      placeholder={
-                        v.placeholder?.[lang] ??
-                        (v.def !== undefined ? String(v.def) : "")
-                      }
-                      value={inputs[v.id] ?? ""}
-                      onChange={(e) => handleInputChange(v.id, e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") handleCalculate();
-                      }}
-                      aria-label={v.label[lang]}
-                    />
-                  </div>
-                ))}
+                {formula.vars.map((v) => {
+                  const fieldId = `${formId}-input-${v.id}`;
+                  const unitId = `${fieldId}-unit`;
+                  const invalid = error?.fields.includes(v.id);
+                  const describedBy = [v.u ? unitId : "", invalid ? errorId : ""].filter(Boolean).join(" ");
+                  return (
+                    <div className={styles.field} key={v.id}>
+                      <div className={styles.inputLabel}>
+                        <label htmlFor={fieldId}>{v.label[lang]}</label>{" "}
+                        {v.u && <span id={unitId} className={styles.inputUnit}>({v.u})</span>}
+                      </div>
+                      <input
+                        id={fieldId}
+                        type="text"
+                        inputMode="decimal"
+                        className={`p-input${invalid ? ` ${styles.invalidInput}` : ""}`}
+                        placeholder={v.placeholder?.[lang] ?? (v.def !== undefined ? String(v.def) : "")}
+                        value={inputs[v.id] ?? ""}
+                        onChange={(e) => handleInputChange(v.id, e.target.value)}
+                        aria-invalid={invalid || undefined}
+                        aria-describedby={describedBy || undefined}
+                      />
+                    </div>
+                  );
+                })}
               </div>
 
               {/* Calculate / Reset buttons */}
               <div className={styles.actions}>
-                <button className="p-calc-btn" onClick={handleCalculate} type="button">
+                <button className="p-calc-btn" type="submit">
                   <Calculator size={16} />
                   {uiTranslations.calculate[lang]}
                 </button>
@@ -331,37 +331,39 @@ function FormulaCardInner({
 
               {/* Error */}
               {error && (
-                <div className={styles.errorBox} role="alert">
-                  {error}
+                <div className={styles.errorBox} id={errorId} role="alert">
+                  {errorFields && <strong>{errorFields}: </strong>}{error.message}
                 </div>
               )}
 
-              {/* Multi-result */}
-              {multiResult && !error && (
-                <div className={styles.multiResult}>
-                  {Object.entries(multiResult).map(([key, val]) => (
-                    <div className={`p-result ${styles.multiResultItem}`} key={key}>
-                      <span className="p-result-label">
-                        {formula.resultLabels?.[key]?.[lang] ?? key}
-                      </span>
-                      <span>{formatNum(val)}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
+              <div role="status" aria-atomic="true">
+                {/* Multi-result */}
+                {multiResult && !error && (
+                  <div className={styles.multiResult}>
+                    {Object.entries(multiResult).map(([key, val]) => (
+                      <div className={`p-result ${styles.multiResultItem}`} key={key}>
+                        <span className="p-result-label">
+                          {formula.resultLabels?.[key]?.[lang] ?? key}
+                        </span>
+                        <span>{formatNum(val)}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
 
-              {/* Single result */}
-              {result !== null && !error && (
-                <div className={`p-result ${styles.singleResult}`}>
-                  <span className="p-result-label">
-                    {lang === "th" ? "ผลลัพธ์" : "Result"}
-                  </span>
-                  <span>
-                    {result} {formula.unit}
-                  </span>
-                </div>
-              )}
-            </div>
+                {/* Single result */}
+                {result !== null && !error && (
+                  <div className={`p-result ${styles.singleResult}`}>
+                    <span className="p-result-label">
+                      {lang === "th" ? "ผลลัพธ์" : "Result"}
+                    </span>
+                    <span>
+                      {result} {formula.unit}
+                    </span>
+                  </div>
+                )}
+              </div>
+            </form>
           </motion.div>
         )}
       </AnimatePresence>

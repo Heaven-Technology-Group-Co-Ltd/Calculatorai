@@ -31,6 +31,7 @@ vi.mock("react", async (importOriginal) => {
       return (owner.slots[slot] ??= { current: initial });
     },
     useEffect: (effect: () => unknown) => renderState.active!.effects.push(effect),
+    useId: () => "history-test-card",
     useMemo: <T,>(compute: () => T) => compute(),
     useCallback: <T,>(callback: T) => callback,
   };
@@ -123,7 +124,10 @@ function calculator() {
     expand: () => button((props) => "aria-expanded" in props),
     enter: (value: string) => (input().onChange as (event: { target: { value: string } }) => void)({ target: { value } }),
     value: () => input().value,
-    calculate: () => button((props) => props.className === "p-calc-btn"),
+    calculate: () => {
+      const form = find(renderCard(), (element) => element.type === "form");
+      (form.props.onSubmit as (event: { preventDefault: () => void }) => void)({ preventDefault: vi.fn() });
+    },
     restore: (item: HistoryItem) => {
       const sidebar = find(shell(AppShell), (element) => element.type === HistorySidebar);
       (sidebar.props.onRestore as HistorySidebarProps["onRestore"])(item);
