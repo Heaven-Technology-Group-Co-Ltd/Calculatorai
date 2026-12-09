@@ -1,6 +1,8 @@
 import type { Lang } from "@/types/locale";
 import type { HistoryItem, HistorySnapshot } from "@/lib/calculator-history-store";
 
+export const MOBILE_HISTORY_ID = "mobile-history-sheet";
+
 export type HistoryItemData = HistoryItem;
 
 export interface HistorySidebarProps {
@@ -32,7 +34,7 @@ export function historyCopy(lang: Lang) {
     tabError: "บันทึกในแท็บไม่ได้ ผลที่แสดงอาจหายเมื่อโหลดหน้าใหม่",
     delete: "ลบ",
     dismissLocal: "นำผลชั่วคราวออกจากหน้านี้",
-    restore: "ใช้ค่านี้อีกครั้ง",
+    restore: "กรอกค่าเดิม",
     close: "ปิดประวัติ",
   } : {
     account: "Account history",
@@ -50,7 +52,7 @@ export function historyCopy(lang: Lang) {
     tabError: "Couldn't save to this tab. These results may be lost if you reload the page.",
     delete: "Delete",
     dismissLocal: "Remove temporary result from this page",
-    restore: "Restore",
+    restore: "Restore inputs",
     close: "Close history",
   };
 }

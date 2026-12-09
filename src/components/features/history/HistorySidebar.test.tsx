@@ -161,6 +161,34 @@ describe("HistorySidebar accessibility & action isolation (D-2)", () => {
     expect(props.onDelete).toHaveBeenCalledTimes(1);
     expect(props.onRestore).toHaveBeenCalledTimes(0);
   });
+  it.each([["en", "Close history"], ["th", "ปิดประวัติ"]] as const)(
+    "offers an explicit close action with empty history (%s)", (lang, label) => {
+      const props = makeProps();
+      const html = renderToStaticMarkup(React.createElement(HistorySidebar, {
+        ...props, isMobile: true, lang, state: { ...props.state, history: [] },
+      }));
+      expect(html).toContain(`>${label}</button>`);
+    },
+  );
+
+  it("keeps mobile close, restore and delete as separate actions", () => {
+    const props = { ...makeProps(), isMobile: true };
+    const SidebarComp = (HistorySidebar as unknown as { type: (p: HistorySidebarProps) => React.ReactNode }).type;
+    const buttons = findElements(renderExpandedTree(SidebarComp(props)), (el) => el.type === "button");
+    const close = buttons.find((el) => el.props.children === "Close history");
+    const restore = buttons.find((el) => el.props.children === "Restore inputs");
+    const remove = buttons.find((el) => el.props["aria-label"] === "Delete");
+    expect(close && restore && remove).toBeTruthy();
+    (close?.props.onClick as () => void)();
+    expect(props.onClose).toHaveBeenCalledOnce();
+    expect(props.onRestore).not.toHaveBeenCalled();
+    expect(props.onDelete).not.toHaveBeenCalled();
+    expect(props.onClearAll).not.toHaveBeenCalled();
+    (restore?.props.onClick as () => void)();
+    expect(props.onRestore).toHaveBeenCalledExactlyOnceWith(sampleItem);
+    expect(props.onDelete).not.toHaveBeenCalled();
+  });
+
   it.each([false, true])("shows a localized error and read-only recovery instead of empty history (mobile=%s)", (isMobile) => {
     const props = makeProps();
     const html = renderToStaticMarkup(React.createElement(HistorySidebar, {

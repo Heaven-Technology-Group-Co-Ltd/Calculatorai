@@ -5,6 +5,7 @@ import { Clock, Trash2, X } from "lucide-react";
 import { uiTranslations } from "@/lib/translations";
 import {
   historyCopy,
+  MOBILE_HISTORY_ID,
   HistorySidebarProps,
   HistoryItemData,
 } from "./HistorySidebar.data";
@@ -98,6 +99,7 @@ function HistorySidebarInner({
   if (isMobile) {
     return (
       <dialog
+        id={MOBILE_HISTORY_ID}
         ref={dialogRef}
         role="dialog"
         aria-modal="true"
@@ -105,18 +107,18 @@ function HistorySidebarInner({
         className={styles.bottomSheet}
         {...dialogProps}
       >
-        <div className={styles.sheetHandle} />
         <div className={styles.sheetHeader}>
           <span className={styles.sheetTitle}>{historyLabel}</span>
-          {history.length > 0 && (
-            <button
-              className={styles.clearBtn}
-              disabled={!canChange}
-              onClick={onClearAll}
-            >
-              {clearLabel}
+          <div className={styles.headerActions}>
+            <button type="button" className={styles.sheetCloseBtn} onClick={onClose}>
+              {copy.close}
             </button>
-          )}
+            {history.length > 0 && (
+              <button type="button" className={styles.clearBtn} disabled={!canChange} onClick={onClearAll}>
+                {clearLabel}
+              </button>
+            )}
+          </div>
         </div>
         <div className={styles.sheetContent}>
           {feedback}
@@ -131,20 +133,15 @@ function HistorySidebarInner({
                   </div>
                 </div>
                 <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onRestore(item);
-                  }}
+                  type="button"
+                  onClick={() => onRestore(item)}
                   className={styles.restoreBtn}
-                  aria-label={copy.restore}
                 >
-                  <Clock size={16} aria-hidden="true" focusable="false" />
+                  {copy.restore}
                 </button>
                 <button
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onDelete(item.id);
-                  }}
+                  type="button"
+                  onClick={() => onDelete(item.id)}
                   className={styles.deleteBtn}
                   disabled={item.saveStatus !== "unconfirmed" && !canChange}
                   aria-label={item.saveStatus === "unconfirmed" ? copy.dismissLocal : copy.delete}

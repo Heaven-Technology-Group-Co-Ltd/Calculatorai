@@ -10,7 +10,7 @@ import { useLanguage } from "@/lib/LanguageContext";
 import { formulas, getFormulaById } from "@/lib/formulas/registry";
 import { formulaHeaderId, FormulaGrid, type FormulaDrafts, type FormulaRestorations } from "@/components/formulas/FormulaGrid";
 import { HomeHero } from "@/components/HomeHero";
-import { historyCopy } from "@/components/features/history/HistorySidebar.data";
+import { MOBILE_HISTORY_ID, historyCopy } from "@/components/features/history/HistorySidebar.data";
 import { HistorySidebar } from "@/components/features/history/HistorySidebar";
 import { InfoModal } from "@/components/features/info/InfoModal";
 import { LanguageDropdown } from "@/components/features/language/LanguageDropdown";
@@ -471,7 +471,14 @@ export function AppShell() {
           </button>
           <button
             className={`mb-item ${showHistory ? "mb-item-active" : ""}`}
-            onClick={() => setShowHistory(true)}
+            aria-controls={MOBILE_HISTORY_ID}
+            aria-expanded={showHistory}
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              // Preserve the native dialog's return target even when pointer clicks do not focus buttons.
+              event.currentTarget.focus({ preventScroll: true });
+              setShowHistory(true);
+            }}
           >
             <div className={styles.mobileHistoryIcon}>
               <Clock size={20} className="mb-icon" />
