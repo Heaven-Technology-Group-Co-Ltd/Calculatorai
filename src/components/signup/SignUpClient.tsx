@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { authClient } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -48,6 +48,7 @@ export function SignUpClient() {
   const router = useRouter();
   const { language: lang } = useLanguage();
 
+  const formRef = useRef<HTMLFormElement>(null);
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -61,6 +62,19 @@ export function SignUpClient() {
   useEffect(() => {
     if (session) router.replace("/");
   }, [session, router]);
+
+  useEffect(() => {
+    if (invalidField && message?.type === "error" && !loading) {
+      formRef.current?.querySelector<HTMLInputElement>(`#signup-${invalidField}`)?.focus();
+    }
+  }, [invalidField, message, loading]);
+
+  const clearFieldError = (field: SignUpField) => {
+    if (invalidField === field) {
+      setInvalidField(null);
+      setMessage(null);
+    }
+  };
 
   /* ─── t helper ─── */
   const t = (key: keyof typeof uiTranslations) => uiTranslations[key][lang];
@@ -95,7 +109,7 @@ export function SignUpClient() {
       setMessage({ type: "error", text: lang === "th" ? `รหัสผ่านต้องมีขนาดไม่เกิน ${PASSWORD_POLICY.maxBytes} ไบต์` : `Password must be at most ${PASSWORD_POLICY.maxBytes} bytes` });
       return;
     }
-    if (password !== confirmPassword) {
+    if (!confirmPassword.trim() || password !== confirmPassword) {
       setInvalidField("confirm");
       setMessage({ type: "error", text: uiTranslations.signUpPasswordMismatch?.[lang] ?? "Passwords do not match" });
       return;
@@ -203,11 +217,12 @@ export function SignUpClient() {
         </motion.div>
 
         {/* ── Form ── */}
-        <form className={styles.form} onSubmit={handleSubmit} noValidate>
+        <form ref={formRef} className={styles.form} onSubmit={handleSubmit} noValidate>
           {/* Name field */}
           <motion.div className={styles.inputGroup} variants={fadeSlideUp} custom={1} initial="hidden" animate="visible">
             <FormField
               id="signup-name"
+              required
               label={<><User size={16} aria-hidden="true" focusable="false" />{t("signUpNameLabel")}</>}
               labelClassName={styles.inputLabel}
               className={styles.inputField}
@@ -216,7 +231,7 @@ export function SignUpClient() {
               type="text"
               placeholder={t("signUpNamePlaceholder")}
               value={name}
-              onChange={(e) => setName(e.target.value)}
+              onChange={(e) => { setName(e.target.value); clearFieldError("name"); }}
               autoComplete="name"
               disabled={loading}
             />
@@ -226,6 +241,7 @@ export function SignUpClient() {
           <motion.div className={styles.inputGroup} variants={fadeSlideUp} custom={2} initial="hidden" animate="visible">
             <FormField
               id="signup-email"
+              required
               label={<><Mail size={16} aria-hidden="true" focusable="false" />{t("signUpEmailLabel")}</>}
               labelClassName={styles.inputLabel}
               className={styles.inputField}
@@ -234,7 +250,7 @@ export function SignUpClient() {
               type="email"
               placeholder={t("signUpEmailPlaceholder")}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
+              onChange={(e) => { setEmail(e.target.value); clearFieldError("email"); }}
               autoComplete="email"
               disabled={loading}
             />
@@ -244,15 +260,19 @@ export function SignUpClient() {
           <motion.div className={styles.inputGroup} variants={fadeSlideUp} custom={3} initial="hidden" animate="visible">
             <FormField
               id="signup-password"
+              required
               label={<><Lock size={16} aria-hidden="true" focusable="false" />{t("signUpPasswordLabel")}</>}
               labelClassName={styles.inputLabel}
               className={styles.inputField}
               invalid={passwordInvalid}
               describedById={passwordInvalid ? "signup-form-error" : undefined}
               type={showPassword ? "text" : "password"}
+              hint={lang === "th"
+                ? `อย่างน้อย ${PASSWORD_POLICY.minChars} ตัวอักษร และไม่เกิน ${PASSWORD_POLICY.maxBytes} ไบต์`
+                : `At least ${PASSWORD_POLICY.minChars} characters and at most ${PASSWORD_POLICY.maxBytes} bytes`}
               placeholder={t("signUpPasswordPlaceholder")}
               value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              onChange={(e) => { setPassword(e.target.value); clearFieldError("password"); }}
               autoComplete="new-password"
               minLength={PASSWORD_POLICY.minChars}
               disabled={loading}
@@ -260,7 +280,7 @@ export function SignUpClient() {
                 type="button"
                 className={styles.passwordToggle}
                 onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? "ซ่อนรหัสผ่าน" : "แสดงรหัสผ่าน"}
+                aria-label={t(showPassword ? "hidePassword" : "showPassword")}
                 aria-pressed={showPassword}
               >
                 {showPassword ? <EyeOff size={16} aria-hidden="true" focusable="false" /> : <Eye size={16} aria-hidden="true" focusable="false" />}
@@ -272,15 +292,17 @@ export function SignUpClient() {
           <motion.div className={styles.inputGroup} variants={fadeSlideUp} custom={4} initial="hidden" animate="visible">
             <FormField
               id="signup-confirm"
+              required
               label={<><Lock size={16} aria-hidden="true" focusable="false" />{t("signUpConfirmPasswordLabel")}</>}
               labelClassName={styles.inputLabel}
               className={styles.inputField}
               invalid={confirmationInvalid}
               describedById={confirmationInvalid ? "signup-form-error" : undefined}
               type={showPassword ? "text" : "password"}
+              hint={lang === "th" ? "พิมพ์รหัสผ่านเดิมอีกครั้ง" : "Enter the same password again."}
               placeholder={t("signUpConfirmPasswordPlaceholder")}
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              onChange={(e) => { setConfirmPassword(e.target.value); clearFieldError("confirm"); }}
               autoComplete="new-password"
               minLength={PASSWORD_POLICY.minChars}
               disabled={loading}

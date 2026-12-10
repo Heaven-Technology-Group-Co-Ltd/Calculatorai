@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import type { UiTranslationKey } from "@/lib/translations";
 import { ClientApiError } from "@/lib/api-client";
+import { SignUpClient } from "@/components/signup/SignUpClient";
 import { forgotPasswordError, LoginClient } from "./LoginClient";
 
 const mockLocale = vi.hoisted(() => ({ lang: "en" as "en" | "th" }));
@@ -36,5 +37,27 @@ describe("sign-in form semantics", () => {
     expect(html).toContain(title);
     expect(html).toContain(`aria-label="${show}"`);
     expect(html).toMatch(/autocomplete="current-password"/i);
+    expect(html.match(/<input[^>]*\brequired=""/g)).toHaveLength(2);
+  });
+});
+
+
+describe("sign-up form semantics", () => {
+  it.each([
+    ["en", "Show password", "Enter the same password again."],
+    ["th", "แสดงรหัสผ่าน", "พิมพ์รหัสผ่านเดิมอีกครั้ง"],
+  ] as const)("exposes required fields, linked hints and the password toggle in %s", (lang, show, hint) => {
+    mockLocale.lang = lang;
+    const html = renderToStaticMarkup(<SignUpClient />);
+    expect(html.match(/<input[^>]*\brequired=""/g)).toHaveLength(4);
+    const passwordInputs = html.match(/<input[^>]*id="signup-(?:password|confirm)"[^>]*>/g);
+    expect(passwordInputs).toHaveLength(2);
+    for (const input of passwordInputs ?? []) {
+      const hintId = input.match(/aria-describedby="([^"]+)"/)?.[1];
+      expect(hintId).toBeTruthy();
+      expect(html).toContain(`id="${hintId}"`);
+    }
+    expect(html).toContain(hint);
+    expect(html).toContain(`aria-label="${show}"`);
   });
 });

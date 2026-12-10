@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { authClient } from "@/lib/auth-client";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -35,27 +35,56 @@ export function LoginClient() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const focusModeHeading = useRef(false);
+  const [invalidField, setInvalidField] = useState<"email" | "password" | "forgot-email" | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<"signin" | "forgot">("signin");
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotSent, setForgotSent] = useState(false);
   const [forgotLoading, setForgotLoading] = useState(false);
   const [showResend, setShowResend] = useState(false);
-  const [resendLoading, setResendLoading] = useState(false);
-  const [resendSent, setResendSent] = useState(false);
+  const [resendState, setResendState] = useState<"idle" | "pending" | "accepted" | "failed">("idle");
+  const resendRequest = useRef<AbortController | null>(null);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setError(null);
+  const resetResend = () => {
+    resendRequest.current?.abort();
+    resendRequest.current = null;
+    setShowResend(false);
+    setResendState("idle");
+  };
 
-    if (!email.trim() || !password.trim()) {
-      setError(tr("loginErrorRequired"));
-      return;
+  useLayoutEffect(() => {
+    if (focusModeHeading.current) {
+      focusModeHeading.current = false;
+      heading.current?.focus();
     }
-    if (!isValidEmailAddress(email)) {
-      setError(lang === "th" ? "กรุณากรอกอีเมลให้ถูกต้อง" : "Enter a valid email address");
+  }, [mode]);
+
+  const changeMode = (next: "signin" | "forgot") => {
+    setError(null);
+    setInvalidField(null);
+    resetResend();
+    setForgotEmail(next === "forgot" ? email : "");
+    setForgotSent(false);
+    focusModeHeading.current = true;
+    setMode(next);
+  };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    resetResend();
+    setError(null);
+    setInvalidField(null);
+
+    const invalid = !isValidEmailAddress(email) ? "email" : !password.trim() ? "password" : null;
+    if (invalid) {
+      setInvalidField(invalid);
+      setError(!email.trim() || invalid === "password" ? tr("loginErrorRequired") :
+        lang === "th" ? "กรุณากรอกอีเมลให้ถูกต้อง" : "Enter a valid email address");
+      e.currentTarget.querySelector<HTMLInputElement>(`#login-${invalid}`)?.focus();
       return;
     }
 
@@ -99,15 +128,17 @@ export function LoginClient() {
   };
 
   const handleResend = async () => {
-    if (!email.trim()) return;
-    setResendLoading(true);
+    if (!showResend || resendRequest.current || resendState === "accepted") return;
+    const request = new AbortController();
+    resendRequest.current = request;
+    setResendState("pending");
     try {
-      await apiPost("/api/auth/register", { email: email.trim(), password: crypto.randomUUID(), name: "" });
-      setResendSent(true);
+      await apiPost("/api/auth/register", { email: email.trim(), password: crypto.randomUUID(), name: "" }, { signal: request.signal });
+      if (resendRequest.current === request) setResendState("accepted");
     } catch {
-      setResendSent(true);
+      if (resendRequest.current === request) setResendState("failed");
     } finally {
-      setResendLoading(false);
+      if (resendRequest.current === request) resendRequest.current = null;
     }
   };
 
@@ -116,10 +147,13 @@ export function LoginClient() {
     await authClient.signIn.social({ provider: "google", callbackURL: "/" });
   };
 
-  const handleForgotSubmit = async (e: React.FormEvent) => {
+  const handleForgotSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setError(null);
+    setInvalidField(null);
     if (!isValidEmailAddress(forgotEmail)) {
+      setInvalidField("forgot-email");
+      e.currentTarget.querySelector<HTMLInputElement>("#forgot-email")?.focus();
       setError(lang === "th" ? "กรุณากรอกอีเมลให้ถูกต้อง" : "Enter a valid email address");
       return;
     }
@@ -153,6 +187,8 @@ export function LoginClient() {
             {tr("loginDisplayPrompt")}
           </motion.div>
           <motion.h1
+            ref={heading}
+            tabIndex={-1}
             className={styles.displayStatus}
             initial={{ opacity: 0, scale: 0.9 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -174,7 +210,7 @@ export function LoginClient() {
                 exit={{ opacity: 0, x: 10 }}
                 transition={{ duration: 0.25 }}
               >
-                <form onSubmit={handleSubmit}>
+                <form onSubmit={handleSubmit} noValidate>
                   {/* Error */}
                   {error && (
                     <motion.div
@@ -189,28 +225,31 @@ export function LoginClient() {
                       <AlertCircle size={16} aria-hidden="true" focusable="false" />
                       <div className={styles.messageActions}>
                         <span>{error}</span>
-                        {showResend && (
-                          <div className={styles.resendWrap}>
-                            {resendSent ? (
-                              <span className={styles.resendStatus}>
-                                {lang === "th" ? "ส่งอีเมลยืนยันใหม่แล้ว กรุณาตรวจสอบกล่องจดหมาย" : "Verification email resent! Check your inbox."}
-                              </span>
-                            ) : (
-                              <button
-                                type="button"
-                                onClick={handleResend}
-                                disabled={resendLoading}
-                                className={styles.resendButton}
-                              >
-                                {resendLoading
-                                  ? (lang === "th" ? "กำลังส่ง..." : "Sending...")
-                                  : (lang === "th" ? "ส่งอีเมลยืนยันซ้ำ" : "Resend verification email")}
-                              </button>
-                            )}
-                          </div>
-                        )}
                       </div>
                     </motion.div>
+                  )}
+
+                  {showResend && (
+                    <div className={styles.resendWrap}>
+                      <div role="status" className={resendState === "failed" ? styles.resendError : styles.resendStatus}>
+                        {resendState === "accepted" && (lang === "th"
+                          ? "รับคำขอแล้ว หากอีเมลนี้ต้องยืนยัน โปรดตรวจสอบกล่องจดหมาย"
+                          : "Request received. If this address needs verification, check your inbox.")}
+                        {resendState === "failed" && (lang === "th"
+                          ? "ส่งคำขอไม่สำเร็จ โปรดลองใหม่"
+                          : "Could not submit the request. Try again.")}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={handleResend}
+                        aria-disabled={resendState === "pending" || resendState === "accepted"}
+                        className={styles.resendButton}
+                      >
+                        {resendState === "pending"
+                          ? (lang === "th" ? "กำลังส่ง..." : "Sending...")
+                          : (lang === "th" ? "ส่งอีเมลยืนยันซ้ำ" : "Resend verification email")}
+                      </button>
+                    </div>
                   )}
 
                   {/* Email */}
@@ -226,12 +265,13 @@ export function LoginClient() {
                       label={tr("loginEmailLabel")}
                       labelClassName={styles.label}
                       className={styles.input}
-                      invalid={Boolean(error)}
-                      describedById={error ? "login-form-error" : undefined}
+                      invalid={invalidField === "email"}
+                      describedById={invalidField === "email" ? "login-form-error" : undefined}
+                      required
                       type="email"
                       placeholder="hello@example.com"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => { setEmail(e.target.value); setError(null); setInvalidField(null); resetResend(); }}
                       autoComplete="email"
                       disabled={loading || googleLoading}
                     />
@@ -252,17 +292,22 @@ export function LoginClient() {
                       labelAction={<button
                         type="button"
                         className={styles.forgotLink}
-                        onClick={() => { setError(null); setMode("forgot"); }}
+                        disabled={loading || googleLoading}
+                        onClick={() => changeMode("forgot")}
                       >
                         {tr("loginForgotPassword")}
                       </button>}
                       className={styles.input}
-                      invalid={Boolean(error)}
-                      describedById={error ? "login-form-error" : undefined}
+                      invalid={invalidField === "password"}
+                      describedById={invalidField === "password" ? "login-form-error" : undefined}
+                      required
                       type={showPassword ? "text" : "password"}
                       placeholder="••••••••"
                       value={password}
-                      onChange={(e) => setPassword(e.target.value)}
+                      onChange={(e) => {
+                        setPassword(e.target.value);
+                        if (invalidField === "password") { setError(null); setInvalidField(null); }
+                      }}
                       autoComplete="current-password"
                       disabled={loading || googleLoading}
                       endAdornment={<button
@@ -379,17 +424,14 @@ export function LoginClient() {
               >
                 {forgotSent ? (
                   <div className={styles.forgotSentWrap}>
-                    <p className={styles.forgotSent}>
+                    <p role="status" className={styles.forgotSent}>
                       {tr("forgotPasswordSent")}
                     </p>
                     <button
                       type="button"
                       className={styles.forgotBack}
-                      onClick={() => {
-                        setMode("signin");
-                        setForgotSent(false);
-                        setForgotEmail("");
-                      }}
+                      disabled={forgotLoading}
+                      onClick={() => changeMode("signin")}
                     >
                       <ArrowLeft size={14} />
                       {tr("forgotPasswordBack")}
@@ -412,11 +454,11 @@ export function LoginClient() {
                         label={tr("loginEmailLabel")}
                         labelClassName={styles.label}
                         className={styles.input}
-                        invalid={Boolean(error)}
-                        describedById={error ? "forgot-form-error" : undefined}
+                        invalid={invalidField === "forgot-email"}
+                        describedById={invalidField === "forgot-email" ? "forgot-form-error" : undefined}
                         type="email"
                         value={forgotEmail}
-                        onChange={(e) => setForgotEmail(e.target.value)}
+                        onChange={(e) => { setForgotEmail(e.target.value); setError(null); setInvalidField(null); }}
                         placeholder={tr("signUpEmailPlaceholder")}
                         autoComplete="email"
                         disabled={forgotLoading}
@@ -432,7 +474,7 @@ export function LoginClient() {
                       {forgotLoading ? (
                         <>
                           <Loader2 size={16} className={styles.spinner} />
-                          Sending...
+                          {lang === "th" ? "กำลังส่ง..." : "Sending..."}
                         </>
                       ) : (
                         tr("forgotPasswordSend")
@@ -442,11 +484,8 @@ export function LoginClient() {
                     <button
                       type="button"
                       className={styles.forgotBack}
-                      onClick={() => {
-                        setMode("signin");
-                        setForgotSent(false);
-                        setForgotEmail("");
-                      }}
+                      disabled={forgotLoading}
+                      onClick={() => changeMode("signin")}
                     >
                       <ArrowLeft size={14} />
                       {tr("forgotPasswordBack")}
