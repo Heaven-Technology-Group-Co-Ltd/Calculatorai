@@ -6,6 +6,8 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Mail, Lock, LogIn, Loader2, AlertCircle, ArrowLeft, Eye, EyeOff } from "lucide-react";
+import { AccountLanguageDropdown } from "@/components/features/language/LanguageDropdown";
+import { accountText, type AccountCopyKey } from "@/lib/account-copy";
 import { useLanguage } from "@/lib/LanguageContext";
 import { apiPost, ClientApiError } from "@/lib/api-client";
 import { isValidEmailAddress } from "@/lib/validation/vocabulary";
@@ -22,9 +24,10 @@ const fadeSlideUp = {
   }),
 };
 
-export function forgotPasswordError(failure: unknown, language: string): string {
-  if (failure instanceof ClientApiError) return failure.message || (language === "th" ? "ไม่สามารถส่งลิงก์รีเซ็ตรหัสผ่านได้" : "Failed to send reset link.");
-  return language === "th" ? "เกิดข้อผิดพลาดในการเชื่อมต่อเครือข่าย" : "Network error. Unable to reach server.";
+export function forgotPasswordError(failure: unknown) {
+  return failure instanceof ClientApiError
+    ? { key: "requestFailed" as const, detail: failure.message || null }
+    : { key: "network" as const, detail: null };
 }
 
 export function LoginClient() {
@@ -38,7 +41,11 @@ export function LoginClient() {
   const heading = useRef<HTMLHeadingElement>(null);
   const focusModeHeading = useRef(false);
   const [invalidField, setInvalidField] = useState<"email" | "password" | "forgot-email" | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [errorKey, setError] = useState<AccountCopyKey | "loginErrorRequired" | "loginErrorFailed" | null>(null);
+  const error = errorKey === "loginErrorRequired" || errorKey === "loginErrorFailed"
+    ? tr(errorKey)
+    : errorKey ? accountText(lang, errorKey) : null;
+  const [forgotDetail, setForgotDetail] = useState<string | null>(null);
   const [mode, setMode] = useState<"signin" | "forgot">("signin");
   const [forgotEmail, setForgotEmail] = useState("");
   const [forgotSent, setForgotSent] = useState(false);
@@ -69,6 +76,7 @@ export function LoginClient() {
     resetResend();
     setForgotEmail(next === "forgot" ? email : "");
     setForgotSent(false);
+    setForgotDetail(null);
     focusModeHeading.current = true;
     setMode(next);
   };
@@ -82,8 +90,7 @@ export function LoginClient() {
     const invalid = !isValidEmailAddress(email) ? "email" : !password.trim() ? "password" : null;
     if (invalid) {
       setInvalidField(invalid);
-      setError(!email.trim() || invalid === "password" ? tr("loginErrorRequired") :
-        lang === "th" ? "กรุณากรอกอีเมลให้ถูกต้อง" : "Enter a valid email address");
+      setError(!email.trim() || invalid === "password" ? "loginErrorRequired" : "emailInvalid");
       e.currentTarget.querySelector<HTMLInputElement>(`#login-${invalid}`)?.focus();
       return;
     }
@@ -98,21 +105,13 @@ export function LoginClient() {
 
       if (signInError) {
         if (signInError.message === "USER_BANNED") {
-          setError(
-            lang === "th"
-              ? "บัญชีนี้ถูกระงับการใช้งาน กรุณาติดต่อผู้ดูแลระบบ"
-              : "This account has been banned. Please contact support."
-          );
+          setError("banned");
           setShowResend(false);
         } else if (signInError.message === "EMAIL_UNVERIFIED") {
-          setError(
-            lang === "th"
-              ? "บัญชีนี้ยังไม่ได้ยืนยันอีเมล กรุณาตรวจสอบกล่องจดหมายของคุณ"
-              : "Please verify your email address before signing in."
-          );
+          setError("unverified");
           setShowResend(true);
         } else {
-          setError(tr("loginErrorFailed"));
+          setError("loginErrorFailed");
           setShowResend(false);
         }
         setLoading(false);
@@ -122,7 +121,7 @@ export function LoginClient() {
       router.push("/");
       router.refresh();
     } catch {
-      setError(tr("loginErrorFailed"));
+      setError("loginErrorFailed");
       setLoading(false);
     }
   };
@@ -151,10 +150,11 @@ export function LoginClient() {
     e.preventDefault();
     setError(null);
     setInvalidField(null);
+    setForgotDetail(null);
     if (!isValidEmailAddress(forgotEmail)) {
       setInvalidField("forgot-email");
       e.currentTarget.querySelector<HTMLInputElement>("#forgot-email")?.focus();
-      setError(lang === "th" ? "กรุณากรอกอีเมลให้ถูกต้อง" : "Enter a valid email address");
+      setError("emailInvalid");
       return;
     }
     setForgotLoading(true);
@@ -162,7 +162,9 @@ export function LoginClient() {
       await apiPost("/api/auth/forgot-password", { email: forgotEmail });
       setForgotSent(true);
     } catch (failure) {
-      setError(forgotPasswordError(failure, lang));
+      const { key, detail } = forgotPasswordError(failure);
+      setError(key);
+      setForgotDetail(detail);
     } finally {
       setForgotLoading(false);
     }
@@ -176,6 +178,7 @@ export function LoginClient() {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.45, ease: "easeOut" }}
       >
+        <AccountLanguageDropdown />
         {/* ── Calculator Display Strip ── */}
         <div className={styles.display}>
           <motion.div
@@ -232,12 +235,8 @@ export function LoginClient() {
                   {showResend && (
                     <div className={styles.resendWrap}>
                       <div role="status" className={resendState === "failed" ? styles.resendError : styles.resendStatus}>
-                        {resendState === "accepted" && (lang === "th"
-                          ? "รับคำขอแล้ว หากอีเมลนี้ต้องยืนยัน โปรดตรวจสอบกล่องจดหมาย"
-                          : "Request received. If this address needs verification, check your inbox.")}
-                        {resendState === "failed" && (lang === "th"
-                          ? "ส่งคำขอไม่สำเร็จ โปรดลองใหม่"
-                          : "Could not submit the request. Try again.")}
+                        {resendState === "accepted" && accountText(lang, "requestReceived")}
+                        {resendState === "failed" && accountText(lang, "requestFailed")}
                       </div>
                       <button
                         type="button"
@@ -246,8 +245,8 @@ export function LoginClient() {
                         className={styles.resendButton}
                       >
                         {resendState === "pending"
-                          ? (lang === "th" ? "กำลังส่ง..." : "Sending...")
-                          : (lang === "th" ? "ส่งอีเมลยืนยันซ้ำ" : "Resend verification email")}
+                          ? accountText(lang, "sending")
+                          : accountText(lang, "resend")}
                       </button>
                     </div>
                   )}
@@ -443,6 +442,7 @@ export function LoginClient() {
                     <div id="forgot-form-error" role="alert" className={`${styles.messageBox} ${styles.messageError}`}>
                         <AlertCircle size={14} />
                         {error}
+                        {forgotDetail && <span lang="en"> {forgotDetail}</span>}
                       </div>
                     )}
                     <p className={styles.forgotDesc}>
@@ -474,7 +474,7 @@ export function LoginClient() {
                       {forgotLoading ? (
                         <>
                           <Loader2 size={16} className={styles.spinner} />
-                          {lang === "th" ? "กำลังส่ง..." : "Sending..."}
+                          {accountText(lang, "sending")}
                         </>
                       ) : (
                         tr("forgotPasswordSend")

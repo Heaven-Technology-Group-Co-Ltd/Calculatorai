@@ -23,3 +23,22 @@ describe("status model", () => {
     expect(deriveStatusModel(status, { ...history, series: [] }, "24h").chartPoints).toEqual([]);
   });
 });
+
+it("builds Thai summaries without treating the service's English diagnostics as Thai", () => {
+  const english = deriveStatusModel(undefined, {
+    service: "all", range: "30d", bucket: "day", summary: {},
+    series: [{ start: "2026-12-10T12:00:00Z", services: { supabase: { checks: 2, uptimePct: 50, incidents: 1, avgLatencyMs: 30 } } }],
+  }, "30d", "en");
+  const thai = deriveStatusModel(undefined, {
+    service: "all", range: "30d", bucket: "day", summary: {},
+    series: [{ start: "2026-12-10T12:00:00Z", services: { supabase: { checks: 2, uptimePct: 50, incidents: 1, avgLatencyMs: 30 } } }],
+  }, "30d", "th");
+  expect(thai.incidents[0].message).toContain("ตรวจไม่ผ่าน 1 ครั้ง");
+  expect(thai.chartPoints[0].label).not.toEqual(english.chartPoints[0].label);
+  expect(thai.chartPoints[0].uptime).toEqual(english.chartPoints[0].uptime);
+  const diagnostic = deriveStatusModel({
+    ...status,
+    checks: { ...status.checks, stripe: { status: "error", latencyMs: 5, message: "Stripe unreachable" } },
+  }, undefined, "24h", "th");
+  expect(diagnostic.incidents[0]).toMatchObject({ message: "Stripe unreachable", messageLang: "en" });
+});

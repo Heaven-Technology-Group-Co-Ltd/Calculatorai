@@ -5,6 +5,7 @@ import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { CheckCircle, Clock, Loader2, RotateCw, XCircle } from "lucide-react";
+import { PageLanguageNotice } from "@/components/features/language/PageLanguageNotice";
 import { useLanguage } from "@/lib/LanguageContext";
 import { formatPaymentAmount, verifyPayment, type Verification } from "./payment-verification";
 import styles from "./PurchaseSuccess.module.css";
@@ -85,7 +86,8 @@ function PaymentReturn({ sessionId }: { sessionId: string | null }) {
     !checking && !canRetry && kind !== "no-payment" ? `${styles.iconBoxCircle} ${styles.iconBoxError}` : styles.iconBox;
 
   return (
-    <div className={styles.container}>
+    <div className={styles.container} lang={lang}>
+      <PageLanguageNotice language={language} />
       <motion.div initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} className={styles.stateWrap}>
         <div className={iconClass} aria-hidden="true">{icon}</div>
         <div role="status" aria-live="polite">

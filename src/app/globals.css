@@ -1112,3 +1112,9 @@ textarea:focus-visible,
     scroll-behavior: auto !important;
   }
 }
+
+.page-language-notice {
+  margin: 0 0 1rem;
+  font-size: 0.875rem;
+  color: var(--text-secondary);
+}

@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useRef, useEffect, useCallback } from "react";
+import React, { useRef, useEffect, useCallback, useId, useState } from "react";
 import { Globe, ChevronDown, Check } from "lucide-react";
+import { useLanguage } from "@/lib/LanguageContext";
 import type { Lang } from "@/types/locale";
 import styles from "./LanguageDropdown.module.css";
 
@@ -13,15 +14,25 @@ export interface LanguageDropdownProps {
   isHidden: boolean;
 }
 
-const langInfo: Record<Lang, { flag: string; label: string }> = {
-  th: { flag: "🇹🇭", label: "TH" },
-  en: { flag: "🇺🇸", label: "EN" },
-  jp: { flag: "🇯🇵", label: "JP" },
-  ch: { flag: "🇨🇳", label: "CH" },
-  ko: { flag: "🇰🇷", label: "KO" },
-};
+const langInfo = {
+  en: { short: "EN", name: "English", tag: "en", label: "Language" },
+  th: { short: "TH", name: "ไทย", tag: "th", label: "ภาษา" },
+  jp: { short: "JP", name: "日本語", tag: "ja", label: "言語" },
+  ch: { short: "CH", name: "中文", tag: "zh", label: "语言" },
+  ko: { short: "KO", name: "한국어", tag: "ko", label: "언어" },
+} satisfies Record<Lang, { short: string; name: string; tag: string; label: string }>;
 
 const ALL_LANGS: Lang[] = ["en", "th", "jp", "ch", "ko"];
+
+export function AccountLanguageDropdown() {
+  const { language, setLanguage } = useLanguage();
+  const [open, setOpen] = useState(false);
+  return (
+    <div className={styles.accountPicker}>
+      <LanguageDropdown lang={language} setLang={setLanguage} showLangMenu={open} setShowLangMenu={setOpen} isHidden={false} />
+    </div>
+  );
+}
 
 function LanguageDropdownInner({
   lang,
@@ -33,6 +44,14 @@ function LanguageDropdownInner({
   const wrapperRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+  const menuId = useId();
+  const currentLanguage = langInfo[lang];
+
+  useEffect(() => {
+    if (showLangMenu && !isHidden) {
+      menuRef.current?.querySelector<HTMLButtonElement>('[aria-selected="true"]')?.focus();
+    }
+  }, [showLangMenu, isHidden]);
 
   const handleClickOutside = useCallback(
     (e: MouseEvent) => {
@@ -58,13 +77,17 @@ function LanguageDropdownInner({
         triggerRef.current?.focus();
         return;
       }
-      if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+      if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(e.key)) return;
       e.preventDefault();
       const options = menuRef.current
         ? Array.from(menuRef.current.querySelectorAll<HTMLButtonElement>('[role="option"]'))
         : [];
       if (options.length === 0) return;
       const current = options.indexOf(document.activeElement as HTMLButtonElement);
+      if (e.key === "Home" || e.key === "End") {
+        options[e.key === "Home" ? 0 : options.length - 1].focus();
+        return;
+      }
       const step = e.key === "ArrowDown" ? 1 : -1;
       options[(current + step + options.length) % options.length].focus();
     },
@@ -77,17 +100,22 @@ function LanguageDropdownInner({
     <div
       ref={wrapperRef}
       className="lang-dropdown-wrapper"
+      onBlur={(event) => {
+        if (showLangMenu && !event.currentTarget.contains(event.relatedTarget)) setShowLangMenu(false);
+      }}
     >
       <button
         ref={triggerRef}
+        type="button"
+        aria-label={`${currentLanguage.label}: ${currentLanguage.name}`}
         className="lang-btn"
         aria-haspopup="listbox"
         aria-expanded={showLangMenu}
-        aria-controls={showLangMenu ? "lang-menu" : undefined}
+        aria-controls={showLangMenu ? menuId : undefined}
         onClick={() => setShowLangMenu(!showLangMenu)}
       >
         <Globe size={16} aria-hidden="true" focusable="false" />
-        <span className={styles.languageLabel}>{langInfo[lang].label}</span>
+        <span className={styles.languageLabel}>{currentLanguage.short}</span>
         <ChevronDown size={16} className={styles.dropdownChevron} style={{
           transform: showLangMenu ? "rotate(180deg)" : "rotate(0deg)",
         }} aria-hidden="true" focusable="false" />
@@ -96,10 +124,9 @@ function LanguageDropdownInner({
       {showLangMenu && (
         <div
           ref={menuRef}
-          id="lang-menu"
+          id={menuId}
           role="listbox"
-          tabIndex={0}
-          aria-label={langInfo[lang].label}
+          aria-label={currentLanguage.label}
           onKeyDown={handleMenuKeyDown}
           className="lang-dropdown-menu"
         >
@@ -109,18 +136,17 @@ function LanguageDropdownInner({
               type="button"
               role="option"
               aria-selected={lang === l}
+              tabIndex={-1}
+              lang={langInfo[l].tag}
               className={`lang-dropdown-item ${lang === l ? "active" : ""}`}
               onClick={() => {
+                triggerRef.current?.focus();
                 setLang(l);
                 setShowLangMenu(false);
-                triggerRef.current?.focus();
               }}
             >
-              <span className={styles.flagEmoji}>
-                {langInfo[l].flag}
-              </span>
-              <span>{langInfo[l].label}</span>
-              {lang === l && <Check size={10} className={styles.checkMark} />}
+              <span>{langInfo[l].name}</span>
+              {lang === l && <Check size={10} className={styles.checkMark} aria-hidden="true" />}
             </button>
           ))}
         </div>

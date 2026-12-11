@@ -1,8 +1,9 @@
 /* ── LanguageDropdown styles ── */
 
-.flagEmoji {
-  font-size: var(--fs-4);
-  line-height: 1;
+.accountPicker {
+  display: flex;
+  justify-content: flex-end;
+  padding: 0.75rem 1rem 0;
 }
 
 .checkMark {

@@ -19,10 +19,10 @@ vi.mock("@/lib/LanguageContext", async () => {
 
 describe("forgot password errors", () => {
   it("shows the server error for a rejected request", () => {
-    expect(forgotPasswordError(new ClientApiError("Please retry in a minute", 429, "RATE_LIMITED"), "en")).toBe("Please retry in a minute");
+    expect(forgotPasswordError(new ClientApiError("Please retry in a minute", 429, "RATE_LIMITED"))).toEqual({ key: "requestFailed", detail: "Please retry in a minute" });
   });
   it("distinguishes an offline transport failure", () => {
-    expect(forgotPasswordError(new TypeError("Failed to fetch"), "en")).toBe("Network error. Unable to reach server.");
+    expect(forgotPasswordError(new TypeError("Failed to fetch"))).toEqual({ key: "network", detail: null });
   });
 });
 

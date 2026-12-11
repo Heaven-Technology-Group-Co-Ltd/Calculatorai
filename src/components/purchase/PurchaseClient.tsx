@@ -15,18 +15,19 @@ import {
   ArrowLeft,
   AlertCircle,
 } from "lucide-react";
+import { PageLanguageNotice } from "@/components/features/language/PageLanguageNotice";
 import { useLanguage } from "@/lib/LanguageContext";
 import { authClient } from "@/lib/auth-client";
 import { canPurchasePlan, type CheckoutPlanId } from "@/lib/plans";
 import { formulas } from "@/lib/formulas/registry";
-import { apiPost } from "@/lib/api-client";
+import { apiPost, ClientApiError } from "@/lib/api-client";
 import styles from "./Purchase.module.css";
 
 const plans = [
   {
     id: "monthly",
     name: { en: "Monthly Pro", th: "รายเดือนโปร" },
-    price: { en: "$9.99", th: "$9.99" },
+    price: 9.99,
     period: { en: "/month", th: "/เดือน" },
     description: { en: "Full access to all calculators and formulas", th: "เข้าถึงเครื่องคิดเลขและสูตรทั้งหมด" },
     features: [
@@ -42,13 +43,13 @@ const plans = [
   {
     id: "yearly",
     name: { en: "Yearly Premium", th: "รายปีพรีเมียม" },
-    price: { en: "$79.99", th: "$79.99" },
+    price: 79.99,
     period: { en: "/year", th: "/ปี" },
     description: { en: "Everything in Pro + priority features", th: "ทุกอย่างในโปร + ฟีเจอร์เพิ่มเติม" },
     features: [
       { en: "Everything in Monthly Pro", th: "ทุกอย่างในรายเดือนโปร" },
       { en: "Advanced engineering tools", th: "เครื่องมือวิศวกรรมขั้นสูง" },
-      { en: "Priority support", th: "การสนับสนุนระดับพรีiority" },
+      { en: "Priority support", th: "การสนับสนุนแบบเร่งด่วน" },
       { en: "Save 33% vs monthly", th: "ประหยัด 33% เทียบรายเดือน" },
     ],
     priceId: "price_yearly",
@@ -58,7 +59,7 @@ const plans = [
   {
     id: "lifetime",
     name: { en: "Lifetime Access", th: "ตลอดชีพ" },
-    price: { en: "$199", th: "$199" },
+    price: 199,
     period: { en: " once", th: "ครั้งเดียว" },
     description: { en: "One-time payment, lifetime access", th: "จ่ายครั้งเดียวใช้ได้ตลอดชีพ" },
     features: [
@@ -77,12 +78,19 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
   const router = useRouter();
   const searchParams = useSearchParams();
   const isCanceled = searchParams.get("canceled") === "true";
-  const { language: lang } = useLanguage();
+  const { language } = useLanguage();
+  const lang = language === "th" ? "th" : "en";
+  const priceFormatter = new Intl.NumberFormat(lang === "th" ? "th-TH" : "en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  });
   const { data: session } = authClient.useSession();
   const [portalLoading, setPortalLoading] = useState(false);
   const currentPlan = session?.user?.plan ?? "free";
   const isPurchasable = (planId: string) => canPurchasePlan(currentPlan, planId as CheckoutPlanId);
-  const currentPlanLabel = plans.find((p) => p.id === currentPlan)?.name[lang as "en" | "th"] ?? null;
+  const currentPlanLabel = plans.find((p) => p.id === currentPlan)?.name[lang] ?? null;
   const [selectedPlan, setSelectedPlan] = useState<string>(initialSelectedPlan);
   // The session resolves after mount, so a stored selection can be locked by
   // then; derive the effective one instead of syncing it back into state.
@@ -92,7 +100,7 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
       plans.find((p) => isPurchasable(p.id))?.id ??
       "");
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ kind: "checkout" | "billing"; detail?: string } | null>(null);
 
   const handlePurchase = useCallback(async (planId: string) => {
     if (!canPurchasePlan(currentPlan, planId as CheckoutPlanId)) return;
@@ -117,9 +125,8 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
       if (!checkout.url) throw new Error("No checkout URL returned");
       window.location.href = checkout.url;
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Something went wrong";
-      setError(message);
-      
+      setError({ kind: "checkout", detail: err instanceof ClientApiError ? err.message : undefined });
+
       setLoading(false);
     }
   }, [currentPlan, recurringBilling, router, session?.user]);
@@ -132,12 +139,13 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
       window.location.assign(portal.url);
     } catch {
       setPortalLoading(false);
-      setError(lang === "th" ? "เปิดหน้าจัดการแพ็กเกจไม่ได้ ลองอีกครั้งนะคะ" : "Could not open billing. Please try again.");
+      setError({ kind: "billing" });
     }
   };
 
   return (
-    <div className={styles.container}>
+    <div className={styles.container} lang={lang}>
+      <PageLanguageNotice language={language} />
       {/* ── Back Button ── */}
       <button
         onClick={() => router.back()}
@@ -185,9 +193,9 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
           const purchasable = isPurchasable(pkg.id);
           const locked = isCurrent || !purchasable;
           const isActive = !locked && effectiveSelectedPlan === pkg.id;
-          const planName = pkg.name[lang as "en" | "th"] || pkg.name.en;
-          const planDesc = pkg.description[lang as "en" | "th"] || pkg.description.en;
-          const planPeriod = pkg.period[lang as "en" | "th"] || pkg.period.en;
+          const planName = pkg.name[lang];
+          const planDesc = pkg.description[lang];
+          const planPeriod = pkg.period[lang];
 
           return (
             <div
@@ -259,7 +267,7 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
 
               {/* ── Price ── */}
               <div className={styles.planPrice}>
-                {pkg.price.en}
+                {priceFormatter.format(pkg.price)}
                 <small>{planPeriod}</small>
               </div>
 
@@ -271,7 +279,7 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
               {/* ── Features ── */}
               <ul className={styles.planFeatures}>
                 {pkg.features.map((f, i) => {
-                  const featureText = f[lang as "en" | "th"] || f.en;
+                  const featureText = f[lang];
                   return (
                     <li key={i}><Check size={16} />{featureText}</li>
                   );
@@ -307,8 +315,8 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
       {/* ── Single Checkout CTA (F-21) ── */}
       {(() => {
         const activePlan = plans.find((p) => p.id === effectiveSelectedPlan);
-        const aName = activePlan ? activePlan.name[lang as "en" | "th"] || activePlan.name.en : "";
-        const aPrice = activePlan ? activePlan.price[lang as "en" | "th"] || activePlan.price.en : "";
+        const aName = activePlan ? activePlan.name[lang] : "";
+        const aPrice = activePlan ? priceFormatter.format(activePlan.price) : "";
         const noUpgrade = !activePlan;
         return (
           <div className={styles.checkoutActionWrap}>
@@ -355,8 +363,11 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
 
       {/* ── Error ── */}
       {error && (
-        <div className={styles.error}>
-          {error}
+        <div className={styles.error} role="alert">
+          {error.kind === "billing"
+            ? (lang === "th" ? "เปิดหน้าจัดการแพ็กเกจไม่ได้ โปรดลองอีกครั้ง" : "Could not open billing. Please try again.")
+            : (lang === "th" ? "เปิดหน้าชำระเงินไม่ได้ โปรดลองอีกครั้ง" : "Could not open checkout. Please try again.")}
+          {error.detail && <span lang="en"> {error.detail}</span>}
         </div>
       )}
 

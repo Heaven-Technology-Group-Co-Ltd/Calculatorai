@@ -7,6 +7,8 @@ import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { UserPlus, Mail, Lock, User, CheckCircle, Loader2, ArrowLeft, Eye, EyeOff } from "lucide-react";
 import { uiTranslations } from "@/lib/translations";
+import { AccountLanguageDropdown } from "@/components/features/language/LanguageDropdown";
+import { accountText, type AccountCopyKey } from "@/lib/account-copy";
 import { useLanguage } from "@/lib/LanguageContext";
 import { apiPost, ClientApiError } from "@/lib/api-client";
 import { PASSWORD_POLICY, isValidEmailAddress, isWithinPasswordByteLimit } from "@/lib/validation/vocabulary";
@@ -56,7 +58,7 @@ export function SignUpClient() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [invalidField, setInvalidField] = useState<SignUpField | null>(null);
-  const [message, setMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [message, setMessage] = useState<{ type: "success" } | { type: "error"; key: AccountCopyKey | "signUpPasswordMismatch"; detail?: string } | null>(null);
 
   /* ─── redirect if already logged in ─── */
   useEffect(() => {
@@ -91,27 +93,27 @@ export function SignUpClient() {
 
     if (!name.trim() || !email.trim() || !password.trim()) {
       setInvalidField(!name.trim() ? "name" : !email.trim() ? "email" : "password");
-      setMessage({ type: "error", text: lang === "th" ? "กรุณากรอกข้อมูลให้ครบทุกช่อง" : "Please fill in all fields" });
+      setMessage({ type: "error", key: "required" });
       return;
     }
     if (!isValidEmailAddress(email)) {
       setInvalidField("email");
-      setMessage({ type: "error", text: lang === "th" ? "กรุณากรอกอีเมลให้ถูกต้อง" : "Enter a valid email address" });
+      setMessage({ type: "error", key: "emailInvalid" });
       return;
     }
     if (password.length < PASSWORD_POLICY.minChars) {
       setInvalidField("password");
-      setMessage({ type: "error", text: lang === "th" ? "รหัสผ่านต้องมีอย่างน้อย 8 ตัวอักษร" : "Password must be at least 8 characters" });
+      setMessage({ type: "error", key: "passwordMin" });
       return;
     }
     if (!isWithinPasswordByteLimit(password)) {
       setInvalidField("password");
-      setMessage({ type: "error", text: lang === "th" ? `รหัสผ่านต้องมีขนาดไม่เกิน ${PASSWORD_POLICY.maxBytes} ไบต์` : `Password must be at most ${PASSWORD_POLICY.maxBytes} bytes` });
+      setMessage({ type: "error", key: "passwordMax" });
       return;
     }
     if (!confirmPassword.trim() || password !== confirmPassword) {
       setInvalidField("confirm");
-      setMessage({ type: "error", text: uiTranslations.signUpPasswordMismatch?.[lang] ?? "Passwords do not match" });
+      setMessage({ type: "error", key: "signUpPasswordMismatch" });
       return;
     }
 
@@ -119,11 +121,11 @@ export function SignUpClient() {
     try {
       await apiPost("/api/auth/register", { name, email, password });
 
-      setMessage({ type: "success", text: "" });
+      setMessage({ type: "success" });
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : "Something went wrong";
+      const detail = err instanceof ClientApiError ? err.message : undefined;
       if (err instanceof ClientApiError) setInvalidField(signupFieldForServerCode(err.code));
-      setMessage({ type: "error", text: errorMessage });
+      setMessage({ type: "error", key: err instanceof ClientApiError ? "requestFailed" : "network", detail });
     } finally {
       setLoading(false);
     }
@@ -151,6 +153,7 @@ export function SignUpClient() {
           initial="hidden"
           animate="visible"
         >
+          <AccountLanguageDropdown />
           <div className={styles.successOverlay}>
             <motion.div
               className={styles.successIcon}
@@ -207,6 +210,7 @@ export function SignUpClient() {
         initial="hidden"
         animate="visible"
       >
+        <AccountLanguageDropdown />
         {/* ── Header ── */}
         <motion.div className={styles.header} variants={fadeSlideUp} custom={0} initial="hidden" animate="visible">
           <div className={styles.iconCircle}>
@@ -267,9 +271,7 @@ export function SignUpClient() {
               invalid={passwordInvalid}
               describedById={passwordInvalid ? "signup-form-error" : undefined}
               type={showPassword ? "text" : "password"}
-              hint={lang === "th"
-                ? `อย่างน้อย ${PASSWORD_POLICY.minChars} ตัวอักษร และไม่เกิน ${PASSWORD_POLICY.maxBytes} ไบต์`
-                : `At least ${PASSWORD_POLICY.minChars} characters and at most ${PASSWORD_POLICY.maxBytes} bytes`}
+              hint={accountText(lang, "passwordHint")}
               placeholder={t("signUpPasswordPlaceholder")}
               value={password}
               onChange={(e) => { setPassword(e.target.value); clearFieldError("password"); }}
@@ -299,7 +301,7 @@ export function SignUpClient() {
               invalid={confirmationInvalid}
               describedById={confirmationInvalid ? "signup-form-error" : undefined}
               type={showPassword ? "text" : "password"}
-              hint={lang === "th" ? "พิมพ์รหัสผ่านเดิมอีกครั้ง" : "Enter the same password again."}
+              hint={accountText(lang, "confirmHint")}
               placeholder={t("signUpConfirmPasswordPlaceholder")}
               value={confirmPassword}
               onChange={(e) => { setConfirmPassword(e.target.value); clearFieldError("confirm"); }}
@@ -321,7 +323,8 @@ export function SignUpClient() {
                 exit={{ opacity: 0, y: -8 }}
                 transition={{ duration: 0.2 }}
               >
-                {message.text}
+                {message.key === "signUpPasswordMismatch" ? t(message.key) : accountText(lang, message.key)}
+                {message.detail && <span lang="en"> {message.detail}</span>}
               </motion.div>
             )}
           </AnimatePresence>

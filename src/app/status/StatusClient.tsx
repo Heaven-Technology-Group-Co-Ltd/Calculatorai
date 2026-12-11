@@ -6,6 +6,9 @@ import { ArrowLeft } from "lucide-react";
 import { useCallback, useMemo, useState } from "react";
 import { AlertTriangle, CheckCircle, Clock, RefreshCw, Wrench } from "lucide-react";
 import useSWR from "swr";
+import { useLanguage } from "@/lib/LanguageContext";
+import { PageLanguageNotice } from "@/components/features/language/PageLanguageNotice";
+import { statusRanges, statusText } from "./status-language";
 import { LiveRegion } from "@/components/LiveRegion";
 import { fetcher } from "@/lib/fetcher";
 import { RANGES, SERVICE_META } from "./constants";
@@ -21,6 +24,9 @@ import styles from "./StatusClient.module.css";
 const REFRESH_INTERVAL_MS = 3_600_000;
 
 export function StatusClient() {
+  const { language } = useLanguage();
+  const lang = language === "th" ? "th" : "en";
+  const t = (th: string, en: string) => statusText(lang, th, en);
   const [range, setRange] = useState<Range>("24h");
   // SWR owns the fetch lifecycle (mount, range change, hourly refresh, focus
   // revalidation), so the page keeps no effect-driven state machine.
@@ -45,13 +51,14 @@ export function StatusClient() {
 
   const loading = isLoading && !status;
   const refreshing = isValidating && !isLoading;
-  const statusError = statusFetchError?.message ?? null;
-  const historyError = historyFetchError?.message ?? null;
+  const statusError = Boolean(statusFetchError);
+  const historyError = historyFetchError ? t("โหลดประวัติสถานะไม่สำเร็จ", "Could not load status history") : null;
   const lastUpdated = status ? new Date(status.timestamp) : null;
+  const time = lastUpdated?.toLocaleTimeString(lang);
   const announcement = statusError
-    ? "Status refresh failed"
+    ? t("อัปเดตสถานะไม่สำเร็จ", "Status refresh failed")
     : lastUpdated
-      ? `Status refreshed at ${lastUpdated.toLocaleTimeString()}`
+      ? t(`อัปเดตสถานะเมื่อ ${time}`, `Status refreshed at ${time}`)
       : null;
 
   const refresh = useCallback(() => {
@@ -62,17 +69,18 @@ export function StatusClient() {
   const overall = status?.stats[range];
 
   const { chartPoints, fullLabels, incidents, failing, healthyCount, banner: bannerState, hasUptime, hasLatency, uptimeDomain } = useMemo(
-    () => deriveStatusModel(status, history, range), [status, history, range],
+    () => deriveStatusModel(status, history, range, lang), [status, history, range, lang],
   );
 
   // ── Loading state ──
   if (loading && !status) {
     return (
-      <div className={styles.container}>
+      <div className={styles.container} lang={lang}>
+        <PageLanguageNotice language={language} />
         <LiveRegion message={announcement} />
         <div className={`${styles.panel} ${styles.centerState}`}>
           <div className={styles.spinner} />
-          <p className={styles.stateText}>Loading status…</p>
+          <p className={styles.stateText}>{t("กำลังโหลดสถานะ…", "Loading status…")}</p>
         </div>
       </div>
     );
@@ -81,14 +89,14 @@ export function StatusClient() {
   // ── Error state ──
   if (statusError && !status) {
     return (
-      <div className={styles.container}>
+      <div className={styles.container} lang={lang}>
+        <PageLanguageNotice language={language} />
         <LiveRegion message={announcement} />
         <div className={`${styles.panel} ${styles.centerState}`}>
           <AlertTriangle size={20} color="var(--error)" aria-hidden="true" focusable="false" />
-          <h2 className={styles.stateText}>Unable to fetch status</h2>
-          <p className={styles.stateText}>{statusError}</p>
+          <h2 className={styles.stateText}>{t("โหลดสถานะระบบไม่สำเร็จ", "Unable to fetch status")}</h2>
           <button className={styles.retryBtn} onClick={refresh}>
-            <RefreshCw size={16} aria-hidden="true" focusable="false" /> Retry
+            <RefreshCw size={16} aria-hidden="true" focusable="false" /> {t("ลองอีกครั้ง", "Retry")}
           </button>
         </div>
       </div>
@@ -96,16 +104,17 @@ export function StatusClient() {
   }
 
   const banners = {
-    maintenance: { color: "var(--warning)", surface: "var(--warning-bg)", border: "var(--warning-border)", title: "Maintenance Mode", icon: Wrench },
-    operational: { color: "var(--success)", surface: "var(--success-bg)", border: "var(--success-border)", title: "All Systems Operational", icon: CheckCircle },
-    outage: { color: "var(--error)", surface: "var(--error-bg)", border: "var(--error-border)", title: "Partial Outage", icon: AlertTriangle },
-    degraded: { color: "var(--warning)", surface: "var(--warning-bg)", border: "var(--warning-border)", title: "Degraded Performance", icon: AlertTriangle },
+    maintenance: { color: "var(--warning)", surface: "var(--warning-bg)", border: "var(--warning-border)", title: t("ปิดปรับปรุงระบบ", "Maintenance Mode"), icon: Wrench },
+    operational: { color: "var(--success)", surface: "var(--success-bg)", border: "var(--success-border)", title: t("ทุกระบบทำงานตามปกติ", "All Systems Operational"), icon: CheckCircle },
+    outage: { color: "var(--error)", surface: "var(--error-bg)", border: "var(--error-border)", title: t("บางบริการขัดข้อง", "Partial Outage"), icon: AlertTriangle },
+    degraded: { color: "var(--warning)", surface: "var(--warning-bg)", border: "var(--warning-border)", title: t("ระบบทำงานช้ากว่าปกติ", "Degraded Performance"), icon: AlertTriangle },
   };
   const banner = banners[bannerState];
   const BannerIcon = banner.icon;
 
   return (
-    <div className={styles.container}>
+    <div className={styles.container} lang={lang}>
+      <PageLanguageNotice language={language} />
       <LiveRegion message={announcement} />
       {/* Header */}
       <div className={styles.backLinkWrap}>
@@ -114,16 +123,16 @@ export function StatusClient() {
           className={styles.backLink}
         >
           <ArrowLeft size={16} aria-hidden="true" focusable="false" />
-          Back to App
+          {t("กลับหน้าเครื่องคำนวณ", "Back to App")}
         </Link>
       </div>
       <div className={`${styles.head} ${styles.fade}`}>
         <div>
-          <h1 className={styles.title}>System Status</h1>
+          <h1 className={styles.title}>{t("สถานะระบบ", "System Status")}</h1>
           <p className={styles.subtitle}>
             <Clock size={16} aria-hidden="true" focusable="false" />
-            Updated {lastUpdated?.toLocaleTimeString() ?? "—"}
-            {refreshing ? " · refreshing…" : " · auto-refresh 1h"}
+            {t("อัปเดตเมื่อ", "Updated")} {time ?? "—"}
+            {refreshing ? t(" · กำลังอัปเดต…", " · refreshing…") : t(" · อัปเดตอัตโนมัติทุกชั่วโมง", " · auto-refresh 1h")}
           </p>
         </div>
         <div className={styles.headerActions}>
@@ -131,7 +140,7 @@ export function StatusClient() {
             className={styles.tabs}
             role="tablist"
             tabIndex={0}
-            aria-label="Time range"
+            aria-label={t("ช่วงเวลา", "Time range")}
             onKeyDown={(e) => {
               if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
               e.preventDefault();
@@ -154,7 +163,7 @@ export function StatusClient() {
                 className={`${styles.tab} ${range === r.id ? styles.tabActive : ""}`}
                 onClick={() => setRange(r.id)}
               >
-                {r.label}
+                {statusRanges[lang][r.id]}
               </button>
             ))}
           </div>
@@ -162,10 +171,10 @@ export function StatusClient() {
             className={styles.refreshBtn}
             onClick={refresh}
             disabled={refreshing}
-            aria-label="Refresh status"
+            aria-label={t("อัปเดตสถานะ", "Refresh status")}
           >
             <RefreshCw size={16} className={refreshing ? styles.spin : ""} aria-hidden="true" focusable="false" />
-            Refresh
+            {t("อัปเดต", "Refresh")}
           </button>
         </div>
       </div>
@@ -200,30 +209,31 @@ export function StatusClient() {
           </h2>
           <p className={styles.bannerSubtitle}>
             {failing.length === 0
-              ? `${healthyCount} services healthy · checked in ${status?.totalLatencyMs ?? 0}ms`
-              : `${failing.length} service${failing.length > 1 ? "s" : ""} affected: ${failing.join(", ")}`}
+              ? t(`${healthyCount} บริการทำงานปกติ · ตรวจใน ${status?.totalLatencyMs ?? 0} มิลลิวินาที`, `${healthyCount} services healthy · checked in ${status?.totalLatencyMs ?? 0}ms`)
+              : t(`${failing.length} บริการได้รับผลกระทบ: ${failing.join(", ")}`, `${failing.length} service${failing.length > 1 ? "s" : ""} affected: ${failing.join(", ")}`)}
           </p>
         </div>
         {overall && (
           <div className={styles.bannerUptime}>
             <div className={styles.bannerUptimeValue}>
-              {overall.uptimePct !== null ? `${overall.uptimePct.toFixed(1)}%` : "No data"}
+              {overall.uptimePct !== null ? `${overall.uptimePct.toFixed(1)}%` : t("ไม่มีข้อมูล", "No data")}
             </div>
-            <div className={styles.bannerUptimeLabel}>Uptime · {range}</div>
+            <div className={styles.bannerUptimeLabel}>{t("เวลาที่พร้อมใช้งาน", "Uptime")} · {statusRanges[lang][range]}</div>
           </div>
         )}
       </div>
 
       {/* KPI row */}
-      {overall && <KPIBar stats={overall} incidentCount={incidents.length} />}
+      {overall && <KPIBar lang={lang} stats={overall} incidentCount={incidents.length} />}
 
       {/* Service cards */}
       <section className={styles.fade}>
-        <h3 className={styles.sectionTitle}>Services</h3>
+        <h3 className={styles.sectionTitle}>{t("บริการ", "Services")}</h3>
         <div className={styles.services}>
           {SERVICE_META.map((m) => (
             <ServiceCard
               key={m.id}
+              lang={lang}
               id={m.id}
               check={status?.checks[m.id]}
               uptimePct={history?.summary[m.id]?.uptimePct ?? overall?.services[m.id]?.uptimePct ?? null}
@@ -241,6 +251,7 @@ export function StatusClient() {
         tabIndex={0}
       >
         <Charts
+          lang={lang}
           chartPoints={chartPoints}
           fullLabels={fullLabels}
           uptimeDomain={uptimeDomain}
@@ -253,8 +264,8 @@ export function StatusClient() {
 
       {/* Incidents + system info */}
       <div className={`${styles.bottom} ${styles.fade}`}>
-        <IncidentTimeline incidents={incidents} range={range} />
-        {status && <SystemInfo status={status} />}
+        <IncidentTimeline lang={lang} incidents={incidents} range={range} />
+        {status && <SystemInfo lang={lang} status={status} />}
       </div>
     </div>
   );
