@@ -142,6 +142,9 @@
 
 
 /* ── Input Labels ── */
+.field { min-width: 0; }
+.field input { width: 100%; min-width: 0; }
+.field .invalidInput { border-color: var(--error); }
 .inputLabel {
   display: block;
   font-size: var(--fs-xs);
@@ -189,6 +192,8 @@
 .multiResultItem {
   margin-top: 0;
 }
+
+.multiResultItem span, .singleResult span { min-width: 0; overflow-wrap: anywhere; }
 
 /* ── Single Result ── */
 .singleResult {

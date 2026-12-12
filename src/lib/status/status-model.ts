@@ -53,6 +53,7 @@ export interface Incident {
   time: string;
   service: string;
   message: string;
+  messageLang?: "en";
   kind: "error" | "degraded";
 }
 
@@ -62,31 +63,36 @@ export type StatusHistoryResponse = HistoryData;
 
 type ChartPoint = Record<string, string | number | null>;
 
-function historyPoint(start: string, services: Record<string, BucketStats | null>, range: Range): ChartPoint {
+function historyPoint(start: string, services: Record<string, BucketStats | null>, range: Range, lang: "th" | "en"): ChartPoint {
   const samples = SERVICES.map((service) => services[service]).filter(
     (sample): sample is BucketStats & { uptimePct: number } => sample != null && sample.uptimePct !== null,
   );
   const uptime = samples.length ? Math.round(samples.reduce((sum, sample) => sum + sample.uptimePct, 0) / samples.length * 10) / 10 : null;
-  const point: ChartPoint = { key: start, label: formatBucketLabel(start, range), uptime };
+  const point: ChartPoint = { key: start, label: formatBucketLabel(start, range, lang), uptime };
   for (const service of SERVICES) point[service] = services[service]?.avgLatencyMs ?? null;
   return point;
 }
 
-function liveIncidents(status: StatusData | undefined): Incident[] {
+function liveIncidents(status: StatusData | undefined, lang: "th" | "en"): Incident[] {
   if (!status) return [];
   return SERVICES.flatMap((service) => {
     const check = status.checks[service];
     if (!check || check.status === "ok") return [];
-    const message = check.message ?? (check.status === "error" ? "Check failing" : check.status === "unknown" ? "Status unknown" : "Running degraded");
-    return [{ id: `live-${service}`, time: status.timestamp, service, message, kind: check.status === "error" ? "error" as const : "degraded" as const }];
+    const fallback = lang === "th"
+      ? { error: "ตรวจสอบไม่ผ่าน", unknown: "ไม่ทราบสถานะ", degraded: "ทำงานช้าลง" }
+      : { error: "Check failing", unknown: "Status unknown", degraded: "Running degraded" };
+    const message = check.message ?? fallback[check.status];
+    return [{ id: `live-${service}`, time: status.timestamp, service, message, ...(check.message && { messageLang: "en" as const }), kind: check.status === "error" ? "error" as const : "degraded" as const }];
   });
 }
 
-function bucketIncidents(start: string, services: Record<string, BucketStats | null>): Incident[] {
+function bucketIncidents(start: string, services: Record<string, BucketStats | null>, lang: "th" | "en"): Incident[] {
   return SERVICES.flatMap((service) => {
     const stats = services[service];
     if (!stats || stats.incidents <= 0 || stats.uptimePct === null) return [];
-    const message = `${stats.incidents} failed check${stats.incidents > 1 ? "s" : ""} · ${stats.uptimePct}% uptime · avg ${stats.avgLatencyMs}ms`;
+    const message = lang === "th"
+      ? `ตรวจไม่ผ่าน ${stats.incidents} ครั้ง · พร้อมใช้งาน ${stats.uptimePct}% · เฉลี่ย ${stats.avgLatencyMs} มิลลิวินาที`
+      : `${stats.incidents} failed check${stats.incidents > 1 ? "s" : ""} · ${stats.uptimePct}% uptime · avg ${stats.avgLatencyMs}ms`;
     return [{ id: `${start}-${service}`, time: start, service, message, kind: stats.uptimePct < 50 ? "error" as const : "degraded" as const }];
   });
 }
@@ -106,18 +112,18 @@ function deriveBanner(status: StatusData | undefined, failing: ServiceKey[]): "m
   return failing.some((service) => status?.checks[service]?.status === "error") ? "outage" : "degraded";
 }
 
-export function deriveStatusModel(status: StatusData | undefined, history: HistoryData | undefined, range: Range) {
+export function deriveStatusModel(status: StatusData | undefined, history: HistoryData | undefined, range: Range, lang: "th" | "en" = "en") {
   const chartPoints: ChartPoint[] = [];
   const fullLabels = new Map<string, string>();
-  const incidents = liveIncidents(status);
+  const incidents = liveIncidents(status, lang);
   const serviceSummaries = SERVICES.map((service) => summarizeService(service, status, history, range));
   const failing = serviceSummaries.filter(({ check }) => check?.status !== "ok").map(({ service }) => service);
   for (const bucket of history?.series ?? []) {
-    const point = historyPoint(bucket.start, bucket.services, range);
+    const point = historyPoint(bucket.start, bucket.services, range, lang);
     chartPoints.push(point);
     const date = new Date(bucket.start);
-    fullLabels.set(String(point.label), range === "24h" ? date.toLocaleString() : date.toLocaleDateString(undefined, { weekday: "short", year: "numeric", month: "short", day: "numeric" }));
-    incidents.push(...bucketIncidents(bucket.start, bucket.services));
+    fullLabels.set(String(point.label), range === "24h" ? date.toLocaleString(lang) : date.toLocaleDateString(lang, { weekday: "short", year: "numeric", month: "short", day: "numeric" }));
+    incidents.push(...bucketIncidents(bucket.start, bucket.services, lang));
   }
   incidents.sort((left, right) => new Date(right.time).getTime() - new Date(left.time).getTime());
   const values = chartPoints.map((point) => point.uptime).filter((value): value is number => typeof value === "number");

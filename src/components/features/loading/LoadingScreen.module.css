@@ -1,191 +1,95 @@
-/* ═══════════════════════════════════════════════════════════════
-   LoadingScreen — Minimal Precision
-   Typography-forward, no rings/particles, purposeful animation
-   ═══════════════════════════════════════════════════════════════ */
-
-/* ── Keyframes ── */
+/* Branded entry. Motion is decorative; it never gates the action. */
 @keyframes fadeUp {
-  from { opacity: 0; transform: translateY(14px); }
-  to   { opacity: 1; transform: translateY(0); }
+  from { transform: translateY(4px); }
+  to { transform: translateY(0); }
 }
 
-/* ── Container ── */
 .container {
-  position: fixed;
-  inset: 0;
-  z-index: var(--z-modal, 50);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  min-height: 100vh;
+  min-height: 100svh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-24);
   background: var(--bg);
-  overflow: hidden;
-  opacity: 1;
-  transform: scale(1);
-  transition: opacity var(--transition-slow),
-              transform var(--transition-slow);
 }
 
-.container.exiting {
-  opacity: 0;
-  transform: scale(0.95);
-}
-
-/* ── Center Stack ── */
 .center {
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: var(--space-24);
+  min-width: 0;
+  max-width: 100%;
   text-align: center;
-  padding: 0 var(--space-24);
 }
 
-/* ── Brand Block — fades up first ── */
 .brandWrap {
-  animation: fadeUp 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.12s both;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-4);
+  display: grid;
+  justify-items: center;
+  gap: var(--space-12);
+  animation: fadeUp var(--transition-base) both;
 }
 
 .brand {
+  margin: 0;
+  color: var(--text);
   font-family: var(--font-title);
   font-size: var(--fs-display-sm);
   font-weight: 800;
-  letter-spacing: 0.05em;
-  color: var(--text);
-  margin: 0;
-  line-height: 1.1;
-  user-select: none;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
 }
 
-.brandDot {
-  color: var(--primary);
-}
+.brandDot { color: var(--primary); }
 
 .brandSub {
+  display: block;
+  margin-top: var(--space-4);
+  color: var(--text-secondary);
   font-family: var(--font-mono);
   font-size: var(--fs-2);
-  font-weight: 500;
-  letter-spacing: 0.38em;
-  color: var(--text-secondary);
+  letter-spacing: 0.28em;
+}
+
+.accentRule {
+  width: 3rem;
+  height: 2px;
+  background: var(--primary);
+}
+
+.statusText {
   margin: 0;
-  user-select: none;
+  color: var(--text-secondary);
+  font-size: var(--fs-2);
 }
 
-/* ── Percentage Counter ── */
-.counterWrap {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-4);
-  justify-content: center;
-  margin: var(--space-4) 0;
-}
-
-.counter {
-  font-family: var(--font-title);
-  font-size: var(--fs-display-lg);
-  font-weight: 700;
+.entryAction {
+  display: inline-grid;
+  place-items: center;
+  min-height: var(--tap-target-mobile);
+  max-width: 100%;
+  padding: var(--space-8) var(--space-24);
+  border: 1px solid var(--primary);
+  border-radius: var(--radius-sm);
   color: var(--text);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  user-select: none;
-}
-
-.counterPct {
-  font-family: var(--font-mono);
+  background: transparent;
   font-size: var(--fs-3);
   font-weight: 600;
-  color: var(--text-secondary);
-  letter-spacing: 0.08em;
-}
-
-/* ── Progress Segments ── */
-.progressRow {
-  display: flex;
-  gap: var(--space-4);
-  justify-content: center;
-}
-
-.segment {
-  width: clamp(12px, 3vw, 18px);
-  height: 3px;
-  border-radius: 2px;
-  transition: background var(--transition-base);
-}
-
-.segmentFilled {
-  background: var(--primary);
-}
-
-.segmentEmpty {
-  background: var(--ursa-text-alpha-07);
-}
-
-/* ── Phase Status Text ── */
-.statusText {
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  letter-spacing: 0.16em;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  transition: opacity var(--transition-base);
-  min-height: 1.3em;
-  user-select: none;
-}
-
-/* ── Explore Button ── */
-.exploreBtn {
-  margin-top: var(--space-8);
-  padding: var(--space-12) var(--space-44);
-  border: 1px solid var(--primary);
-  background: transparent;
-  color: var(--text);
-  font-family: var(--font-title);
-  font-size: var(--fs-2);
-  font-weight: 600;
-  letter-spacing: 0.22em;
-  border-radius: 4px;
+  text-decoration: none;
   cursor: pointer;
-  transition: opacity var(--transition-slow),
-              transform var(--transition-slow),
-              background var(--transition-base),
-              color var(--transition-base);
-  user-select: none;
+  transition: color var(--transition-fast), background var(--transition-fast);
 }
 
-.exploreBtn:hover {
-  background: var(--primary);
+.entryAction:hover {
   color: var(--bg);
+  background: var(--primary);
 }
 
-.exploreBtn:active {
-  transform: scale(0.97);
-}
-
-.exploreBtnHidden {
-  opacity: 0;
-  transform: translateY(10px);
-  pointer-events: none;
-}
-
-.exploreBtnVisible {
-  opacity: 1;
-  transform: translateY(0);
-  pointer-events: auto;
-}
-
-/* ── Reduced Motion ── */
 @media (prefers-reduced-motion: reduce) {
-  .brandWrap {
-    animation: none;
-  }
-  .segment {
-    transition: none;
-  }
-  .exploreBtn {
-    transition: opacity var(--transition-fast);
-  }
+  .brandWrap { animation: none; }
+  .entryAction { transition: none; }
+}
+
+@media (max-width: 640px) {
+  .brand { font-size: var(--fs-6); }
 }

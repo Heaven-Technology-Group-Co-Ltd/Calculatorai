@@ -3,13 +3,14 @@
 import React, { useState, useCallback, useEffect, useRef } from "react";
 import { authClient } from "@/lib/auth-client";
 import { Menu, Eye, EyeOff, Clock, Info, Calculator, Activity } from "lucide-react";
-import { departments } from "@/lib/math-data";
+import { departments, levels } from "@/lib/math-data";
 import { uiTranslations } from "@/lib/translations";
 import type { Lang } from "@/types/locale";
 import { useLanguage } from "@/lib/LanguageContext";
 import { formulas, getFormulaById } from "@/lib/formulas/registry";
-import { FormulaGrid, type FormulaRestorations } from "@/components/formulas/FormulaGrid";
+import { formulaHeaderId, FormulaGrid, type FormulaDrafts, type FormulaRestorations } from "@/components/formulas/FormulaGrid";
 import { HomeHero } from "@/components/HomeHero";
+import { MOBILE_HISTORY_ID, historyCopy } from "@/components/features/history/HistorySidebar.data";
 import { HistorySidebar } from "@/components/features/history/HistorySidebar";
 import { InfoModal } from "@/components/features/info/InfoModal";
 import { LanguageDropdown } from "@/components/features/language/LanguageDropdown";
@@ -19,7 +20,13 @@ import { ConfirmModal } from "@/components/ConfirmModal";
 import pkg from "../../package.json";
 import { apiDelete, ClientApiError } from "@/lib/api-client";
 import { useHistory } from "@/hooks/useHistory";
+import { useResponsiveMenu } from "@/hooks/useResponsiveMenu";
 import styles from "./AppShell.module.css";
+
+const MENU_ID = "calculator-navigation";
+const MENU_BUTTON_ID = "calculator-navigation-toggle";
+const MAIN_ID = "calculator-main";
+type RestoreItem = { calcId: string; inputs: Record<string, string> };
 
 export function AppShell() {
   const { language: lang, setLanguage: setLang } = useLanguage();
@@ -51,54 +58,54 @@ export function AppShell() {
   const [activeLevel, setActiveLevel] = useState<string>("all");
   const [activeDepartment, setActiveDepartment] = useState<string>("all");
   const [showFormulas, setShowFormulas] = useState(true);
-  const [showSidebar, setShowSidebar] = useState(true);
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showModal, setShowModal] = useState(false);
-  const [showConfirm, setShowConfirm] = useState(false);
+  const [confirmedHistory, setConfirmedHistory] = useState<(() => void) | null>(null);
   const [restoration, setRestoration] = useState<FormulaRestorations>({});
-  const [isMobile, setIsMobile] = useState(false);
+  const [drafts, setDrafts] = useState<FormulaDrafts>({});
+  const [pendingRestore, setPendingRestore] = useState<RestoreItem | null>(null);
+  const [restoreTarget, setRestoreTarget] = useState<string | null>(null);
+  const { isMobile, open: showSidebar, close: closeSidebar, toggle: toggleSidebar } = useResponsiveMenu({
+    panelId: MENU_ID, triggerId: MENU_BUTTON_ID, contentId: MAIN_ID, initialOpen: true,
+  });
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
-  const { history, addToHistory, deleteItem, clearAll } = useHistory();
-
-  // ── Responsive breakpoint detection ──
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const mobileMq = window.matchMedia("(max-width: 900px)");
-    const handler = () => {
-      setIsMobile(mobileMq.matches);
-      if (mobileMq.matches) setShowSidebar(false);
-    };
-    handler();
-    mobileMq.addEventListener("change", handler);
-    return () => mobileMq.removeEventListener("change", handler);
+  const clearSearchAndFilters = useCallback(() => {
+    setSearch("");
+    setActiveLevel("all");
+    setActiveDepartment("all");
+    searchInputRef.current?.focus();
   }, []);
+  const historyState = useHistory();
+  const { history, addToHistory, deleteItem, clearAll, reloadHistory, canChange, changeError } = historyState;
+  const showConfirm = confirmedHistory === clearAll;
+  const historyText = historyCopy(lang);
+  const historyWarning = changeError === "tab" ? historyText.tabError
+    : history.some((item) => item.saveStatus === "unconfirmed") ? historyText.saveWarning : "";
 
-  // ── Keyboard shortcuts (⌘K or / to search, Escape to close modals) ──
+  // Native dialogs own Escape and prevent page shortcuts from stealing focus.
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || document.querySelector("dialog[open]")) return;
       if ((e.metaKey || e.ctrlKey) && e.key === "k") {
         e.preventDefault();
         searchInputRef.current?.focus();
       } else if (e.key === "/" && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
         e.preventDefault();
         searchInputRef.current?.focus();
-      } else if (e.key === "Escape") {
-        setShowHistory(false);
-        setShowModal(false);
-        setShowConfirm(false);
       }
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
-  const toggleSidebar = useCallback(() => setShowSidebar(v => !v), []);
   const closeHistory = useCallback(() => setShowHistory(false), []);
   const closeModal = useCallback(() => setShowModal(false), []);
-  const closeConfirm = useCallback(() => setShowConfirm(false), []);
-  const openConfirm = useCallback(() => setShowConfirm(true), []);
+  const closeConfirm = useCallback(() => setConfirmedHistory(null), []);
+  const openConfirm = useCallback(() => {
+    if (canChange) setConfirmedHistory(() => clearAll);
+  }, [canChange, clearAll]);
 
   // Lock body scroll when mobile sidebar, history drawer, or info modal is open
   useEffect(() => {
@@ -113,8 +120,17 @@ export function AppShell() {
     };
   }, [isMobile, showSidebar, showHistory, showModal, showConfirm]);
 
-  // Every explicit selection, even the same history row, starts a fresh card draft.
-  const restoreItem = useCallback((item: { calcId: string; inputs: Record<string, string> }) => {
+  const updateDraft = useCallback((id: string, inputs: Record<string, string>, edited: boolean) => {
+    setDrafts(prev => ({ ...prev, [id]: { inputs, edited } }));
+  }, []);
+
+  const applyRestoration = useCallback((item: RestoreItem) => {
+    setDrafts(prev => {
+      if (!prev[item.calcId]) return prev;
+      const next = { ...prev };
+      delete next[item.calcId];
+      return next;
+    });
     setRestoration(prev => ({
       ...prev,
       [item.calcId]: {
@@ -127,17 +143,53 @@ export function AppShell() {
     setActiveLevel("all");
     setActiveDepartment("all");
     setShowFormulas(true);
+    setRestoreTarget(item.calcId);
     closeHistory();
   }, [closeHistory]);
 
+  const restoreItem = useCallback((item: RestoreItem) => {
+    const formula = getFormulaById(item.calcId);
+    if (!formula) return;
+    const draft = drafts[item.calcId];
+    if (draft?.edited && formula.vars.some(({ id }) =>
+      (draft.inputs[id] ?? "") !== (item.inputs[id] ?? "")
+    )) {
+      setPendingRestore(item);
+      return;
+    }
+    applyRestoration(item);
+  }, [applyRestoration, drafts]);
+
+  const cancelRestore = useCallback(() => setPendingRestore(null), []);
+  const confirmRestore = useCallback(() => {
+    if (!pendingRestore) return;
+    cancelRestore();
+    applyRestoration(pendingRestore);
+  }, [applyRestoration, cancelRestore, pendingRestore]);
+
+  useEffect(() => {
+    if (!restoreTarget || showHistory || pendingRestore) return;
+    const frame = window.requestAnimationFrame(() => {
+      const button = document.getElementById(formulaHeaderId(restoreTarget));
+      button?.focus({ preventScroll: true });
+      button?.scrollIntoView({ block: "center" });
+      setRestoreTarget(null);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pendingRestore, restoreTarget, showHistory]);
+
   const handleClearAll = useCallback(() => {
+    if (!showConfirm || !canChange) {
+      closeConfirm();
+      return;
+    }
     clearAll();
     // Discard saved restore inputs without remounting cards with active edits.
     setRestoration(prev => Object.fromEntries(
       Object.entries(prev).map(([id, { revision }]) => [id, { revision, inputs: null }]),
     ));
     closeConfirm();
-  }, [clearAll, closeConfirm]);
+  }, [canChange, clearAll, closeConfirm, showConfirm]);
 
   const legacyFormula = legacyFormulaId ? getFormulaById(legacyFormulaId) : undefined;
   const catalog = legacyFormula ? [...formulas.filter((formula) => formula.id !== "biz_npv"), legacyFormula] : formulas;
@@ -158,7 +210,13 @@ export function AppShell() {
     return matchSearch && matchLevel && matchDept;
   });
 
-  const sidebarOpen = showSidebar;
+  const selectedLevel = levels.find(({ id }) => id === activeLevel);
+  const selectedDepartment = departments.find(({ id }) => id === activeDepartment);
+  const activeFilters = [
+    ...(selectedLevel ? [{ id: "level", label: selectedLevel.title[lang], remove: () => setActiveLevel("all") }] : []),
+    ...(selectedDepartment ? [{ id: "department", label: selectedDepartment.label[lang], remove: () => setActiveDepartment("all") }] : []),
+  ];
+  const clearLabel = lang === "th" ? "ล้างการค้นหาและตัวกรอง" : "Clear search and filters";
 
   const getBreadcrumb = useCallback(() => {
     const isThai = lang === "th";
@@ -182,18 +240,23 @@ export function AppShell() {
 
   return (
     <div className="appShell">
+      <a className={styles.skipLink} href={`#${MAIN_ID}`}>
+        {lang === "th" ? "ข้ามไปส่วนเครื่องคำนวณ" : "Skip to calculator"}
+      </a>
       {/* Sidebar */}
       <Sidebar
         lang={lang}
         activeLevel={activeLevel}
-        setActiveLevel={(level) => { setActiveLevel(level); if (isMobile) setShowSidebar(false); }}
+        setActiveLevel={(level) => { setActiveLevel(level); if (isMobile) closeSidebar(); }}
         activeDepartment={activeDepartment}
-        setActiveDepartment={(department) => { setActiveDepartment(department); if (isMobile) setShowSidebar(false); }}
+        setActiveDepartment={(department) => { setActiveDepartment(department); if (isMobile) closeSidebar(); }}
         departments={departments}
         onShowHistory={() => setShowHistory(true)}
         onShowInfo={() => setShowModal(true)}
-        onToggleSidebar={toggleSidebar}
-        isOpen={sidebarOpen}
+        onCloseSidebar={closeSidebar}
+        isOpen={showSidebar}
+        isMobile={isMobile}
+        panelId={MENU_ID}
         historyCount={history.length}
         onClearHistory={openConfirm}
         collapsed={false}
@@ -246,8 +309,16 @@ export function AppShell() {
               <div className={styles.desktopActions}>
                 <button
                   className="tb-btn"
+                  id={MENU_BUTTON_ID}
                   onClick={toggleSidebar}
-                  aria-label="Toggle sidebar"
+                  onKeyDown={(event) => {
+                    if (event.key === "Escape" && showSidebar) {
+                      event.preventDefault();
+                      closeSidebar();
+                    }
+                  }}
+                  aria-controls={MENU_ID}
+                  aria-expanded={showSidebar}
                   title={showSidebar ? (lang === "th" ? "ซ่อนเมนู" : "Hide Sidebar") : (lang === "th" ? "เปิดเมนู" : "Show Sidebar")}
                 >
                   <Menu size={16} />
@@ -279,13 +350,24 @@ export function AppShell() {
         </div>
 
         {/* Main scrollable content */}
-        <div className="app-wrapper">
+        <main className="app-wrapper" id={MAIN_ID} tabIndex={-1}>
+          <div role="status" className={styles.historyWarning}>
+            {historyWarning && (
+              <>
+                {historyWarning}{" "}
+                <button type="button" className="tb-btn" onClick={() => setShowHistory(true)}>{uiTranslations.history[lang]}</button>
+              </>
+            )}
+          </div>
           <HomeHero
             formulaCount={filtered.length}
             lang={lang}
             searchQuery={search}
             setSearchQuery={setSearch}
             inputRef={searchInputRef}
+            activeFilters={activeFilters}
+            clearFilters={clearSearchAndFilters}
+            formulasVisible={showFormulas}
           />
 
           {isMobile && (
@@ -304,7 +386,12 @@ export function AppShell() {
               lang={lang}
               onResult={addToHistory}
               restorationData={restoration}
-              emptyMessage={lang === "th" ? "ไม่พบสูตรที่ตรงกับการค้นหา" : "No formulas found matching your filter"}
+              drafts={drafts}
+              onDraftChange={updateDraft}
+              emptyMessage={lang === "th" ? "ไม่พบสูตรที่ตรงกับการค้นหาหรือตัวกรอง" : "No formulas match your search or filters"}
+              emptyAction={(Boolean(search.trim()) || activeFilters.length > 0) && (
+                <button type="button" className="tb-btn" onClick={clearSearchAndFilters}>{clearLabel}</button>
+              )}
             />
           )}
 
@@ -333,7 +420,7 @@ export function AppShell() {
             </div>
             <div className="footer-version">Release v{pkg.version}{process.env.NEXT_PUBLIC_CALCULATORAI_BUILD ?? ""}</div>
           </div>
-        </div>
+        </main>
       </div>
 
       {/* History Sidebar (overlay) */}
@@ -341,27 +428,42 @@ export function AppShell() {
         show={showHistory}
         onClose={closeHistory}
         lang={lang}
-        history={history}
+        state={historyState}
+        onReload={reloadHistory}
         onRestore={restoreItem}
-        onDelete={(id) => deleteItem(id)}
+        onDelete={deleteItem}
         onClearAll={openConfirm}
         isMobile={isMobile}
       />
       {showModal && <InfoModal show={showModal} onClose={closeModal} lang={lang} />}
-      <ConfirmModal show={showConfirm} onClose={closeConfirm} onConfirm={handleClearAll} lang={lang} />
+      <ConfirmModal
+        show={showConfirm || pendingRestore !== null}
+        onClose={pendingRestore ? cancelRestore : closeConfirm}
+        onConfirm={pendingRestore ? confirmRestore : handleClearAll}
+        lang={lang}
+        title={pendingRestore ? (lang === "th" ? "แทนค่าที่กำลังกรอก?" : "Replace your current inputs?") : undefined}
+        message={pendingRestore ? (lang === "th"
+          ? `ค่าที่กำลังกรอกใน ${getFormulaById(pendingRestore.calcId)?.title[lang]} จะถูกแทนด้วยค่าจากประวัติ`
+          : `The inputs in ${getFormulaById(pendingRestore.calcId)?.title[lang]} will be replaced with the selected history values.`) : undefined}
+        confirmLabel={pendingRestore ? (lang === "th" ? "ใช้ค่าจากประวัติ" : "Use history values") : undefined}
+      />
 
       {/* Mobile Bottom Nav */}
       {isMobile && (
         <nav className="mobileBottomNav">
           <button
             className={`mb-item ${!showHistory && !showModal && !showSidebar && activeLevel === "all" ? "mb-item-active" : ""}`}
-            onClick={() => { setActiveLevel("all"); setActiveDepartment("all"); setSearch(""); setShowHistory(false); setShowModal(false); if(showSidebar) setShowSidebar(false); }}
+            onClick={() => { setActiveLevel("all"); setActiveDepartment("all"); setSearch(""); setShowHistory(false); setShowModal(false); if (showSidebar) closeSidebar(); }}
           >
             <svg width={20} height={20} className="mb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
             <span>{lang === "th" ? "หน้าแรก" : "Home"}</span>
           </button>
           <button
+            id={MENU_BUTTON_ID}
             className={`mb-item ${showSidebar ? "mb-item-active" : ""}`}
+            aria-controls={MENU_ID}
+            aria-expanded={showSidebar}
+            aria-haspopup="dialog"
             onClick={toggleSidebar}
           >
             <Menu size={20} className="mb-icon" />
@@ -369,7 +471,14 @@ export function AppShell() {
           </button>
           <button
             className={`mb-item ${showHistory ? "mb-item-active" : ""}`}
-            onClick={() => setShowHistory(true)}
+            aria-controls={MOBILE_HISTORY_ID}
+            aria-expanded={showHistory}
+            aria-haspopup="dialog"
+            onClick={(event) => {
+              // Preserve the native dialog's return target even when pointer clicks do not focus buttons.
+              event.currentTarget.focus({ preventScroll: true });
+              setShowHistory(true);
+            }}
           >
             <div className={styles.mobileHistoryIcon}>
               <Clock size={20} className="mb-icon" />

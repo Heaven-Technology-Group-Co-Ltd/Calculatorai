@@ -555,3 +555,63 @@
   color: var(--text-secondary);
 }
 .currentPlanBanner strong { color: var(--primary); }
+
+.planPicker {
+  min-inline-size: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.planPicker > legend {
+  color: var(--text);
+  font-weight: 600;
+  margin-block-end: var(--space-12);
+}
+
+.planRadio {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.planRadio:not(:disabled) ~ .selectCardBtn::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.planCard:has(.planRadio:focus-visible),
+.backBtn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.checkoutSummary {
+  width: min(100%, 440px);
+  padding: var(--space-16);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  text-align: start;
+}
+
+.checkoutSummary h2 {
+  font-size: var(--fs-4);
+}
+
+.checkoutSummary dl {
+  margin: var(--space-8) 0 0;
+}
+
+.checkoutSummary dt {
+  font-weight: 600;
+  margin-block-start: var(--space-8);
+}
+
+.checkoutSummary dd {
+  margin: 0;
+  color: var(--text-secondary);
+}

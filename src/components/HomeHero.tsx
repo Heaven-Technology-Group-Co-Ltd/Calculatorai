@@ -13,7 +13,10 @@ interface HomeHeroProps {
   setSearchQuery: (q: string) => void;
   isMobile?: boolean;
   formulaCount?: number;
-  inputRef?: React.RefObject<HTMLInputElement | null>;
+  inputRef: React.RefObject<HTMLInputElement | null>;
+  activeFilters?: { id: string; label: string; remove: () => void }[];
+  clearFilters?: () => void;
+  formulasVisible?: boolean;
 }
 
 export const HomeHero: React.FC<HomeHeroProps> = ({
@@ -23,12 +26,22 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
   isMobile,
   formulaCount = formulas.length,
   inputRef,
+  activeFilters = [],
+  clearFilters,
+  formulasVisible = true,
 }) => {
   const isThai = lang === "th";
   const [isSearchFocused, setIsSearchFocused] = useState(false);
   const searchPlaceholder = isThai
-    ? "ค้นหาสูตร, ระดับชั้น, หรือหัวข้อ…"
-    : "Search formulas, levels, topics…";
+    ? "ค้นหาชื่อสูตร หมวดหมู่ หรือนิพจน์…"
+    : "Search names, categories, or expressions…";
+  const clearSearch = () => {
+    setSearchQuery("");
+    inputRef.current?.focus();
+  };
+  const countLabel = isThai ? `พบ ${formulaCount} สูตร`
+    : `${formulaCount} ${formulaCount === 1 ? "formula" : "formulas"} found`;
+  const clearLabel = isThai ? "ล้างการค้นหาและตัวกรอง" : "Clear search and filters";
 
   return (
     <section className="hero">
@@ -53,7 +66,7 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
           ref={inputRef}
           type="text"
           placeholder={searchPlaceholder}
-          aria-label={searchPlaceholder}
+          aria-label={isThai ? "ค้นหาสูตร" : "Search formulas"}
           value={searchQuery}
           onChange={(e) => setSearchQuery(e.target.value)}
           onFocus={() => setIsSearchFocused(true)}
@@ -62,9 +75,9 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
         {searchQuery ? (
           <button
             type="button"
-            onClick={() => setSearchQuery("")}
+            onClick={clearSearch}
             className="search-clear-btn"
-            aria-label="Clear search"
+            aria-label={isThai ? "ล้างการค้นหา" : "Clear search"}
           >
             <X size={14} />
           </button>
@@ -72,10 +85,23 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
           !isSearchFocused && <kbd className="search-kbd">⌘K</kbd>
         )}
       </div>
+      {(activeFilters.length > 0 || searchQuery.trim()) && (
+        <div className={styles.activeFilters} role="group" aria-label={isThai ? "ตัวกรองที่ใช้อยู่" : "Active filters"}>
+          {activeFilters.map(({ id, label, remove }) => (
+            <button key={id} type="button" className={styles.filterButton}
+              aria-label={isThai ? `ล้างตัวกรอง ${label}` : `Remove filter: ${label}`}
+              onClick={() => { remove(); inputRef.current?.focus(); }}
+            >
+              {label}<X size={14} aria-hidden="true" />
+            </button>
+          ))}
+          {clearFilters && <button type="button" className={styles.filterButton} onClick={clearFilters}>{clearLabel}</button>}
+        </div>
+      )}
       <div className="hero-stats">
-        <div className="hero-stat">
-          <strong>{formulaCount}</strong>{" "}
-          {isThai ? "สูตร" : "Formulas"}
+        <div className="hero-stat" role="status" aria-atomic="true">
+          <strong>{countLabel}</strong>
+          {!formulasVisible && (isThai ? " · ซ่อนรายการอยู่" : " · List hidden")}
         </div>
         <div className="hero-stat">
           <strong>{levels.length}</strong>{" "}

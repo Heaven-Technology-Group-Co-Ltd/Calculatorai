@@ -35,18 +35,19 @@ async function request<T>(url: string, options?: RequestInit): Promise<T> {
   return unwrap<T>(body, envelope);
 }
 
-export function apiGet<T>(url: string): Promise<T> {
-  return request<T>(url);
+export function apiGet<T>(url: string, options?: Pick<RequestInit, "cache" | "signal">): Promise<T> {
+  return request<T>(url, options);
 }
 
-function write<T>(method: string, url: string, body?: unknown): Promise<T> {
+function write<T>(method: string, url: string, body?: unknown, options?: Pick<RequestInit, "signal">): Promise<T> {
   return request<T>(url, {
+    ...options,
     method,
     ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }),
   });
 }
 
-export const apiPost = <T>(url: string, body?: unknown): Promise<T> => write<T>("POST", url, body);
+export const apiPost = <T>(url: string, body?: unknown, options?: Pick<RequestInit, "signal">): Promise<T> => write<T>("POST", url, body, options);
 export const apiPut = <T>(url: string, body?: unknown): Promise<T> => write<T>("PUT", url, body);
 export const apiPatch = <T>(url: string, body?: unknown): Promise<T> => write<T>("PATCH", url, body);
-export const apiDelete = <T>(url: string, body?: unknown): Promise<T> => write<T>("DELETE", url, body);
+export const apiDelete = <T>(url: string, body?: unknown, options?: Pick<RequestInit, "signal">): Promise<T> => write<T>("DELETE", url, body, options);

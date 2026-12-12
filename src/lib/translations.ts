@@ -4,6 +4,11 @@ export type UiTranslationKey =
   | "searchPlace"
   | "allLevels"
   | "explore"
+  | "splashCheckingSession"
+  | "splashOpenCalculator"
+  | "splashSignInFirst"
+  | "showPassword"
+  | "hidePassword"
   | "eduLevel"
   | "calculate"
   | "history"
@@ -127,6 +132,41 @@ export const uiTranslations = {
     jp: 'すべてのレベル',
     ch: '所有级别',
     ko: '모든 레벨'
+  },
+  splashCheckingSession: {
+    en: "Checking your sign-in status…",
+    th: "กำลังตรวจสถานะการเข้าสู่ระบบ…",
+    jp: "ログイン状態を確認しています…",
+    ch: "正在检查登录状态…",
+    ko: "로그인 상태 확인 중…",
+  },
+  splashOpenCalculator: {
+    en: "Start calculating",
+    th: "เริ่มคำนวณ",
+    jp: "計算を始める",
+    ch: "开始计算",
+    ko: "계산 시작",
+  },
+  splashSignInFirst: {
+    en: "Sign in to start",
+    th: "เข้าสู่ระบบเพื่อเริ่มคำนวณ",
+    jp: "ログインして始める",
+    ch: "登录后开始",
+    ko: "로그인하여 시작",
+  },
+  showPassword: {
+    en: "Show password",
+    th: "แสดงรหัสผ่าน",
+    jp: "パスワードを表示",
+    ch: "显示密码",
+    ko: "비밀번호 표시",
+  },
+  hidePassword: {
+    en: "Hide password",
+    th: "ซ่อนรหัสผ่าน",
+    jp: "パスワードを非表示",
+    ch: "隐藏密码",
+    ko: "비밀번호 숨기기",
   },
   explore: {
     th: 'ออกสำรวจ',
@@ -582,18 +622,18 @@ export const uiTranslations = {
     ko: 'Google로 가입하기',
   },
   signUpSuccessTitle: {
-    th: 'ลงทะเบียนสำเร็จ!',
-    en: 'Registration Successful!',
-    jp: '登録完了！',
-    ch: '注册成功！',
-    ko: '등록 성공!',
+    th: 'รับคำขอแล้ว',
+    en: 'Request received',
+    jp: 'リクエストを受け付けました',
+    ch: '已收到请求',
+    ko: '요청을 접수했습니다',
   },
   signUpSuccessDesc: {
-    th: 'กรุณาตรวจสอบอีเมลของคุณเพื่อยืนยันบัญชี',
-    en: 'Please check your email to verify your account',
-    jp: 'アカウント確認のためメールをご確認ください',
-    ch: '请检查您的电子邮件以验证账户',
-    ko: '계정 확인을 위해 이메일을 확인하세요',
+    th: 'หากอีเมลนี้ต้องยืนยันบัญชี โปรดตรวจสอบกล่องจดหมาย',
+    en: 'If this address needs account verification, check your inbox.',
+    jp: 'アカウントの確認が必要な場合は、受信トレイをご確認ください。',
+    ch: '如果该邮箱需要验证账户，请查看收件箱。',
+    ko: '계정 확인이 필요한 이메일 주소라면 받은편지함을 확인해 주세요.',
   },
   signUpConfirmPasswordLabel: {
     th: 'ยืนยันรหัสผ่าน',
@@ -803,11 +843,11 @@ export const uiTranslations = {
     ko: '재설정 링크 보내기',
   },
   forgotPasswordSent: {
-    th: 'ส่งลิงก์รีเซ็ตไปยังอีเมลของคุณแล้ว',
-    en: 'Reset link sent to your email',
-    jp: 'リセットリンクをメールに送信しました',
-    ch: '重置链接已发送到您的邮箱',
-    ko: '재설정 링크가 이메일로 전송되었습니다',
+    th: 'รับคำขอแล้ว หากอีเมลนี้ใช้รีเซ็ตรหัสผ่านได้ โปรดตรวจสอบกล่องจดหมาย',
+    en: 'Request received. If this address can reset a password, check your inbox.',
+    jp: 'リクエストを受け付けました。パスワードの再設定が可能な場合は、受信トレイをご確認ください。',
+    ch: '已收到请求。如果此邮箱可以重置密码，请查看收件箱。',
+    ko: '요청을 접수했습니다. 이 주소로 비밀번호를 재설정할 수 있다면 받은편지함을 확인해 주세요.',
   },
   forgotPasswordBack: {
     th: 'กลับไปหน้าเข้าสู่ระบบ',

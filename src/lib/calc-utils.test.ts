@@ -52,3 +52,19 @@ describe("formatNum", () => {
     expect(formatNum(Infinity)).toBe("Infinity");
   });
 });
+
+describe("formula field errors", () => {
+  it.each(["", "letters", "1.234,56"])("points to the field for an invalid value %j", (value) => {
+    const result = parseOf("geo_sq", { s: value });
+    expect(result).toMatchObject({ error: ERR.invalidInput, invalidFields: ["s"] });
+  });
+
+  it("points to both operands of a zero difference, but not unrelated inputs", () => {
+    expect(parseOf("biz_breakeven", { fc: "100", p: "5", vc: "5" }))
+      .toMatchObject({ error: ERR.divByZero, invalidFields: ["p", "vc"] });
+  });
+
+  it("accepts a signed decimal with no field error", () => {
+    expect(parseOf("geo_sq", { s: "-2.5" })).toMatchObject({ parsed: { s: -2.5 }, error: null });
+  });
+});

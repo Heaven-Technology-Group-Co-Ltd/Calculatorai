@@ -14,8 +14,8 @@ import {
   YAxis,
 } from "recharts";
 import { SERVICE_META } from "../constants";
-import type { BucketStats, Range } from "../types";
-import { formatBucketLabel } from "../utils";
+import type { Range } from "../types";
+import { statusRanges, statusText, type StatusLanguage } from "../status-language";
 import styles from "../StatusClient.module.css";
 
 const tooltipStyle = {
@@ -33,6 +33,7 @@ interface ChartsProps {
   hasUptime: boolean;
   hasLatency: boolean;
   range: Range;
+  lang: StatusLanguage;
   historyError: string | null;
 }
 
@@ -44,22 +45,24 @@ export function Charts({
   hasLatency,
   range,
   historyError,
+  lang,
 }: ChartsProps) {
+  const t = (th: string, en: string) => statusText(lang, th, en);
   return (
     <div className={styles.charts}>
       {/* Uptime chart */}
       <div className={styles.panel}>
         <div className={styles.chartTitle}>
           <Activity size={16} color="var(--primary)" aria-hidden="true" focusable="false" />
-          Uptime %
+          {t("เวลาที่พร้อมใช้งาน (%)", "Uptime %")}
         </div>
         <p className={styles.chartSubtitle}>
-          {range === "24h" ? "One bucket per hour, local time" : "Daily buckets"} · {range} window
+          {range === "24h" ? t("รายชั่วโมง ตามเวลาท้องถิ่น", "Hourly, local time") : t("รายวัน", "Daily")} · {statusRanges[lang][range]}
         </p>
         {historyError || !hasUptime ? (
           <div className={styles.chartEmpty}>
             <Activity size={20} className={styles.emptyIcon} aria-hidden="true" focusable="false" />
-            {historyError ?? "No uptime data yet — check back after a few checks run."}
+            {historyError ?? t("ยังไม่มีข้อมูลเวลาที่พร้อมใช้งาน", "No uptime data yet")}
           </div>
         ) : (
           <ResponsiveContainer width="100%" height={240}>
@@ -90,12 +93,12 @@ export function Charts({
               <Tooltip
                 contentStyle={tooltipStyle}
                 labelFormatter={(label) => fullLabels.get(label) ?? String(label)}
-                formatter={(value) => [`${value}%`, "Uptime"]}
+                formatter={(value) => [`${value}%`, t("เวลาที่พร้อมใช้งาน", "Uptime")]}
               />
               <Area
                 type="monotone"
                 dataKey="uptime"
-                name="Uptime"
+                name={t("เวลาที่พร้อมใช้งาน", "Uptime")}
                 stroke="#E8B896"
                 strokeWidth={2}
                 fill="url(#uptimeGradient)"
@@ -109,13 +112,13 @@ export function Charts({
       <div className={styles.panel}>
         <div className={styles.chartTitle}>
           <Zap size={16} color="var(--primary)" aria-hidden="true" focusable="false" />
-          Response time
+          {t("เวลาตอบสนอง", "Response time")}
         </div>
-        <p className={styles.chartSubtitle}>Avg latency per service · ms</p>
+        <p className={styles.chartSubtitle}>{t("เวลาตอบสนองเฉลี่ยต่อบริการ · มิลลิวินาที", "Avg latency per service · ms")}</p>
         {historyError || !hasLatency ? (
           <div className={styles.chartEmpty}>
             <Zap size={20} className={styles.emptyIcon} aria-hidden="true" focusable="false" />
-            {historyError ?? "No latency data yet — check back after a few checks run."}
+            {historyError ?? t("ยังไม่มีข้อมูลเวลาตอบสนอง", "No latency data yet")}
           </div>
         ) : (
           <ResponsiveContainer width="100%" height={240}>
@@ -141,7 +144,7 @@ export function Charts({
                 labelFormatter={(label) => fullLabels.get(label) ?? String(label)}
                 formatter={(value, name) => [
                   `${value} ms`,
-                  SERVICE_META.find((m) => m.id === name)?.label ?? String(name),
+                  String(name),
                 ]}
               />
               <Legend wrapperStyle={{ fontSize: 11, color: "var(--text-secondary)" }} iconType="line" />
@@ -150,7 +153,7 @@ export function Charts({
                   key={m.id}
                   type="monotone"
                   dataKey={m.id}
-                  name={m.id}
+                  name={m.id === "nextjs" ? t("เซิร์ฟเวอร์แอป", m.label) : m.label}
                   stroke={m.color}
                   strokeWidth={2}
                   dot={chartPoints.length <= 8}

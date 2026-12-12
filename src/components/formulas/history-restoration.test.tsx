@@ -7,6 +7,7 @@ import type { FormulaResult } from "@/types/formulas";
 const renderState = vi.hoisted(() => ({
   active: null as { slots: unknown[]; index: number; updated: boolean; effects: (() => unknown)[] } | null,
   history: [] as HistoryItem[],
+  clearCurrentHistory: () => {},
 }));
 
 vi.mock("react", async (importOriginal) => {
@@ -30,6 +31,7 @@ vi.mock("react", async (importOriginal) => {
       return (owner.slots[slot] ??= { current: initial });
     },
     useEffect: (effect: () => unknown) => renderState.active!.effects.push(effect),
+    useId: () => "history-test-card",
     useMemo: <T,>(compute: () => T) => compute(),
     useCallback: <T,>(callback: T) => callback,
   };
@@ -41,18 +43,24 @@ vi.mock("@/hooks/useHistory", () => ({
   MAX_HISTORY: 100,
   useHistory: () => ({
     history: renderState.history,
+    source: "tab",
+    canChange: true,
+    changeError: null,
+    loadStatus: "ready",
+    reloadHistory: vi.fn(),
     addToHistory: (result: FormulaResult) => renderState.history.unshift({
       ...result,
       id: String(renderState.history.length + 1),
       ts: renderState.history.length + 1,
     }),
-    clearAll: () => { renderState.history = []; },
+    clearAll: renderState.clearCurrentHistory,
     deleteItem: vi.fn(),
   }),
 }));
 
 import { AppShell } from "@/components/AppShell";
 import { HistorySidebar } from "@/components/features/history/HistorySidebar";
+import { HomeHero } from "@/components/HomeHero";
 import { ConfirmModal } from "@/components/ConfirmModal";
 import { FormulaCard } from "./FormulaCard";
 import { FormulaGrid } from "./FormulaGrid";
@@ -117,12 +125,30 @@ function calculator() {
     expand: () => button((props) => "aria-expanded" in props),
     enter: (value: string) => (input().onChange as (event: { target: { value: string } }) => void)({ target: { value } }),
     value: () => input().value,
-    calculate: () => button((props) => props.className === "p-calc-btn"),
+    calculate: () => {
+      const form = find(renderCard(), (element) => element.type === "form");
+      (form.props.onSubmit as (event: { preventDefault: () => void }) => void)({ preventDefault: vi.fn() });
+    },
     restore: (item: HistoryItem) => {
       const sidebar = find(shell(AppShell), (element) => element.type === HistorySidebar);
       (sidebar.props.onRestore as HistorySidebarProps["onRestore"])(item);
     },
-    clear: () => {
+    hideAndRemount: () => {
+      const hero = find(shell(AppShell), (element) => element.type === HomeHero);
+      const search = hero.props.setSearchQuery as (query: string) => void;
+      search("not-a-formula-987987");
+      const empty = find(shell(AppShell), (element) => element.type === FormulaGrid);
+      expect(empty.props.formulas).toEqual([]);
+      card = hookHost();
+      cardKey = undefined;
+      search("");
+    },
+    confirmation: () => find(shell(AppShell), (element) => element.type === ConfirmModal).props,
+    startClear: () => {
+      const sidebar = find(shell(AppShell), (element) => element.type === HistorySidebar);
+      (sidebar.props.onClearAll as () => void)();
+    },
+    confirmClear: () => {
       const confirm = find(shell(AppShell), (element) => element.type === ConfirmModal);
       (confirm.props.onConfirm as () => void)();
     },
@@ -132,7 +158,8 @@ function calculator() {
 describe("formula history and active inputs", () => {
   beforeEach(() => {
     renderState.history = [];
-    vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    renderState.clearCurrentHistory = () => { renderState.history = []; };
+    vi.stubGlobal("window", { addEventListener: vi.fn(), removeEventListener: vi.fn(), requestAnimationFrame: vi.fn(), cancelAnimationFrame: vi.fn() });
     vi.stubGlobal("document", { body: { style: {} } });
   });
   afterEach(() => vi.unstubAllGlobals());
@@ -167,10 +194,37 @@ describe("formula history and active inputs", () => {
     ui.enter("4");
     expect(ui.value()).toBe("4");
     ui.restore(earlier);
+    expect(ui.confirmation().show).toBe(true);
+    expect(ui.confirmation().message).toContain("Square Area");
+    expect(ui.value()).toBe("4");
+    (ui.confirmation().onClose as () => void)();
+    expect(ui.value()).toBe("4");
+    ui.restore(earlier);
+    (ui.confirmation().onConfirm as () => void)();
     expect(ui.value()).toBe("3");
     ui.enter("6");
-    ui.clear();
+    ui.startClear();
+    ui.confirmClear();
     expect(ui.value()).toBe("6");
     expect(renderState.history).toEqual([]);
+    ui.hideAndRemount();
+    expect(ui.value()).toBe("6");
+  });
+  it("keeps a draft through a search remount without restoring another history entry", () => {
+    const ui = calculator();
+    ui.expand();
+    ui.enter("27.5");
+    ui.hideAndRemount();
+    expect(ui.value()).toBe("27.5");
+    ui.calculate();
+    expect(renderState.history[0]).toMatchObject({ inputs: { s: "27.5" }, result: "756.25" });
+  });
+  it("does not clear a different history scope after a confirmation was opened", () => {
+    const ui = calculator();
+    ui.startClear();
+    const clearDifferentScope = vi.fn();
+    renderState.clearCurrentHistory = clearDifferentScope;
+    ui.confirmClear();
+    expect(clearDifferentScope).not.toHaveBeenCalled();
   });
 });

@@ -1,27 +1,29 @@
 "use client";
 
 import { AlertTriangle, CheckCircle } from "lucide-react";
+import { statusRanges, statusText, type StatusLanguage } from "../status-language";
 import { SERVICE_META } from "../constants";
-import type { Incident } from "../types";
+import type { Incident, Range } from "../types";
 import styles from "../StatusClient.module.css";
 
 interface IncidentTimelineProps {
   incidents: Incident[];
-  range: string;
+  range: Range;
+  lang: StatusLanguage;
 }
 
-export function IncidentTimeline({ incidents, range }: IncidentTimelineProps) {
+export function IncidentTimeline({ incidents, range, lang }: IncidentTimelineProps) {
   return (
     <div className={styles.panel}>
       <div className={styles.chartTitle}>
         <AlertTriangle size={16} color="var(--primary)" aria-hidden="true" focusable="false" />
-        Incident timeline
+        {statusText(lang, "ประวัติเหตุขัดข้อง", "Incident timeline")}
         <span className={styles.incidentCount}>{incidents.length}</span>
       </div>
       {incidents.length === 0 ? (
         <div className={styles.incidentNone}>
           <CheckCircle size={16} aria-hidden="true" focusable="false" />
-          No incidents in the last {range} — smooth sailing.
+          {statusText(lang, `ไม่พบเหตุขัดข้องในช่วง ${statusRanges.th[range]} ที่ผ่านมา`, `No incidents in the last ${range}.`)}
         </div>
       ) : (
         <div className={styles.incidentList}>
@@ -37,16 +39,16 @@ export function IncidentTimeline({ incidents, range }: IncidentTimelineProps) {
                     {SERVICE_META.find((m) => m.id === inc.service)?.label ?? inc.service}
                   </strong>
                   <span className={styles.incidentBadge}>
-                    {inc.kind === "error" ? "Outage" : "Degraded"}
+                    {inc.kind === "error" ? statusText(lang, "ขัดข้อง", "Outage") : statusText(lang, "ทำงานช้าลง", "Degraded")}
                   </span>
                   {inc.id.startsWith("live-") && (
-                    <span className={`${styles.incidentOngoing} ${styles.pulse}`}>ONGOING</span>
+                    <span className={`${styles.incidentOngoing} ${styles.pulse}`}>{statusText(lang, "ยังไม่สิ้นสุด", "ONGOING")}</span>
                   )}
                 </div>
-                <div className={styles.incidentMessage}>{inc.message}</div>
+                <div className={styles.incidentMessage} lang={inc.messageLang}>{inc.message}</div>
               </div>
               <div className={styles.incidentTime}>
-                {new Date(inc.time).toLocaleString(undefined, {
+                {new Date(inc.time).toLocaleString(lang, {
                   month: "numeric",
                   day: "numeric",
                   hour: "2-digit",
