@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useLayoutEffect, useRef } from "react";
 import { authClient } from "@/lib/auth-client";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import { Mail, Lock, LogIn, Loader2, AlertCircle, ArrowLeft, Eye, EyeOff } from "lucide-react";
@@ -12,6 +12,7 @@ import { useLanguage } from "@/lib/LanguageContext";
 import { apiPost, ClientApiError } from "@/lib/api-client";
 import { isValidEmailAddress } from "@/lib/validation/vocabulary";
 import styles from "./Login.module.css";
+import { isCheckoutPlanId } from "@/lib/plans";
 import { FormField } from "@/components/ui/FormField";
 
 /* ─── animation presets ─── */
@@ -32,8 +33,11 @@ export function forgotPasswordError(failure: unknown) {
 
 export function LoginClient() {
   const router = useRouter();
+  const purchasePlan = useSearchParams().get("purchasePlan");
+  // Only allow known plan IDs; never accept a caller-provided return URL.
+  const destination = isCheckoutPlanId(purchasePlan) ? `/purchase?plan=${purchasePlan}` : "/";
   const { data: sessionData, isPending } = authClient.useSession();
-  useEffect(() => { if (!isPending && sessionData) router.replace("/"); }, [router, isPending, sessionData]);
+  useEffect(() => { if (!isPending && sessionData) router.replace(destination); }, [router, isPending, sessionData, destination]);
   const { language: lang, t: tr } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -100,7 +104,7 @@ export function LoginClient() {
       const { error: signInError } = await authClient.signIn.email({
         email: email.trim(),
         password,
-        callbackURL: "/",
+        callbackURL: destination,
       });
 
       if (signInError) {
@@ -118,7 +122,7 @@ export function LoginClient() {
         return;
       }
 
-      router.push("/");
+      router.push(destination);
       router.refresh();
     } catch {
       setError("loginErrorFailed");
@@ -143,7 +147,7 @@ export function LoginClient() {
 
   const handleGoogleSignIn = async () => {
     setGoogleLoading(true);
-    await authClient.signIn.social({ provider: "google", callbackURL: "/" });
+    await authClient.signIn.social({ provider: "google", callbackURL: destination });
   };
 
   const handleForgotSubmit = async (e: React.FormEvent<HTMLFormElement>) => {

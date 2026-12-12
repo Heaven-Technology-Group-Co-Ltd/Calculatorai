@@ -1,12 +1,11 @@
 "use client";
 
 import React, { useState, useCallback } from "react";
+import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { motion } from "framer-motion";
 import {
   BookOpen,
-  GraduationCap,
-  Building2,
   Check,
   Sparkles,
   Loader2,
@@ -18,7 +17,7 @@ import {
 import { PageLanguageNotice } from "@/components/features/language/PageLanguageNotice";
 import { useLanguage } from "@/lib/LanguageContext";
 import { authClient } from "@/lib/auth-client";
-import { canPurchasePlan, type CheckoutPlanId } from "@/lib/plans";
+import { canPurchasePlan, getCheckoutPlan, isCheckoutPlanId, type CheckoutPlanId } from "@/lib/plans";
 import { formulas } from "@/lib/formulas/registry";
 import { apiPost, ClientApiError } from "@/lib/api-client";
 import styles from "./Purchase.module.css";
@@ -27,8 +26,6 @@ const plans = [
   {
     id: "monthly",
     name: { en: "Monthly Pro", th: "รายเดือนโปร" },
-    price: 9.99,
-    period: { en: "/month", th: "/เดือน" },
     description: { en: "Full access to all calculators and formulas", th: "เข้าถึงเครื่องคิดเลขและสูตรทั้งหมด" },
     features: [
       { en: `${formulas.length}+ formulas & calculators`, th: `${formulas.length}+ สูตรและเครื่องคิดเลข` },
@@ -36,15 +33,12 @@ const plans = [
       { en: "Multi-language support", th: "รองรับหลายภาษา" },
       { en: "Calculation history", th: "ประวัติการคำนวณ" },
     ],
-    priceId: "price_monthly",
     highlighted: false,
     icon: BookOpen,
   },
   {
     id: "yearly",
     name: { en: "Yearly Premium", th: "รายปีพรีเมียม" },
-    price: 79.99,
-    period: { en: "/year", th: "/ปี" },
     description: { en: "Everything in Pro + priority features", th: "ทุกอย่างในโปร + ฟีเจอร์เพิ่มเติม" },
     features: [
       { en: "Everything in Monthly Pro", th: "ทุกอย่างในรายเดือนโปร" },
@@ -52,15 +46,12 @@ const plans = [
       { en: "Priority support", th: "การสนับสนุนแบบเร่งด่วน" },
       { en: "Save 33% vs monthly", th: "ประหยัด 33% เทียบรายเดือน" },
     ],
-    priceId: "price_yearly",
     highlighted: true,
     icon: Zap,
   },
   {
     id: "lifetime",
     name: { en: "Lifetime Access", th: "ตลอดชีพ" },
-    price: 199,
-    period: { en: " once", th: "ครั้งเดียว" },
     description: { en: "One-time payment, lifetime access", th: "จ่ายครั้งเดียวใช้ได้ตลอดชีพ" },
     features: [
       { en: "Everything in Yearly Premium", th: "ทุกอย่างในรายปีพรีเมียม" },
@@ -68,11 +59,10 @@ const plans = [
       { en: "Export & sharing", th: "ส่งออกและแชร์" },
       { en: "Commercial license", th: "ใบอนุญาตเชิงพาณิชย์" },
     ],
-    priceId: "price_lifetime",
     highlighted: false,
     icon: Shield,
   },
-];
+] as const;
 
 export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBilling = false }: { initialSelectedPlan?: string; recurringBilling?: boolean } = {}) {
   const router = useRouter();
@@ -86,12 +76,16 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
+  const requiresSignIn = recurringBilling && !session?.user;
   const [portalLoading, setPortalLoading] = useState(false);
   const currentPlan = session?.user?.plan ?? "free";
-  const isPurchasable = (planId: string) => canPurchasePlan(currentPlan, planId as CheckoutPlanId);
+  const isPurchasable = (planId: string) => isCheckoutPlanId(planId) && canPurchasePlan(currentPlan, planId);
   const currentPlanLabel = plans.find((p) => p.id === currentPlan)?.name[lang] ?? null;
-  const [selectedPlan, setSelectedPlan] = useState<string>(initialSelectedPlan);
+  const requestedPlan = searchParams.get("plan");
+  const [selectedPlan, setSelectedPlan] = useState<string>(() =>
+    isCheckoutPlanId(requestedPlan) ? requestedPlan : initialSelectedPlan,
+  );
   // The session resolves after mount, so a stored selection can be locked by
   // then; derive the effective one instead of syncing it back into state.
   const effectiveSelectedPlan = isPurchasable(selectedPlan)
@@ -102,10 +96,10 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<{ kind: "checkout" | "billing"; detail?: string } | null>(null);
 
-  const handlePurchase = useCallback(async (planId: string) => {
-    if (!canPurchasePlan(currentPlan, planId as CheckoutPlanId)) return;
-    if (recurringBilling && !session?.user) {
-      router.push("/login");
+  const handlePurchase = useCallback(async (planId: CheckoutPlanId) => {
+    if (isPending || !canPurchasePlan(currentPlan, planId)) return;
+    if (requiresSignIn) {
+      router.push(`/login?purchasePlan=${planId}`);
       return;
     }
     setSelectedPlan(planId);
@@ -113,9 +107,6 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
     setError(null);
 
     try {
-      const plan = plans.find(p => p.id === planId);
-      if (!plan) throw new Error("Invalid plan");
-
       const origin = window.location.origin;
 
       const checkout = await apiPost<{ url?: string }>("/api/payments/create-checkout-session", {
@@ -129,7 +120,7 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
 
       setLoading(false);
     }
-  }, [currentPlan, recurringBilling, router, session?.user]);
+  }, [currentPlan, isPending, requiresSignIn, router]);
 
   const manageBilling = async () => {
     setError(null);
@@ -147,13 +138,10 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
     <div className={styles.container} lang={lang}>
       <PageLanguageNotice language={language} />
       {/* ── Back Button ── */}
-      <button
-        onClick={() => router.back()}
-        className={styles.backBtn}
-      >
-        <ArrowLeft size={14} />
-        {lang === "th" ? "ย้อนกลับ" : "Back"}
-      </button>
+      <Link href="/" className={styles.backBtn}>
+        <ArrowLeft size={14} aria-hidden="true" />
+        {lang === "th" ? "กลับหน้าเครื่องคิดเลข" : "Back to calculator"}
+      </Link>
 
       {/* ── Canceled Banner ── */}
       {isCanceled && (
@@ -186,7 +174,9 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
       )}
 
       {/* ── Plans Grid ── */}
-      <div className={styles.planGrid}>
+      <fieldset className={styles.planPicker}>
+        <legend>{lang === "th" ? "เลือกแพ็กเกจ" : "Choose a plan"}</legend>
+        <div className={styles.planGrid}>
         {plans.map(pkg => {
           const Icon = pkg.icon;
           const isCurrent = pkg.id === currentPlan;
@@ -195,27 +185,33 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
           const isActive = !locked && effectiveSelectedPlan === pkg.id;
           const planName = pkg.name[lang];
           const planDesc = pkg.description[lang];
-          const planPeriod = pkg.period[lang];
+          const billing = getCheckoutPlan(pkg.id);
+          const renews = recurringBilling && billing.interval !== "lifetime";
+          const monthly = billing.interval === "month";
+          const planPeriod = renews
+            ? (lang === "th" ? (monthly ? " / เดือน" : " / ปี") : (monthly ? " / month" : " / year"))
+            : (lang === "th" ? " จ่ายครั้งเดียว" : " one-time");
 
           return (
             <div
               key={pkg.id}
-              role="button"
-              aria-disabled={locked}
-              tabIndex={locked ? -1 : 0}
-              onClick={() => { if (!locked) setSelectedPlan(pkg.id); }}
-              onKeyDown={(e) => {
-                if (locked) return;
-                if (e.key === "Enter" || e.key === " ") {
-                  e.preventDefault();
-                  setSelectedPlan(pkg.id);
-                }
-              }}
               className={`${styles.planCard} ${pkg.highlighted ? styles.active : ""} ${loading || locked ? styles.planCardDisabled : ""} ${isActive ? styles.planCardActive : ""}`}
               style={{
                 transform: isActive ? "scale(0.97)" : "scale(1)",
               }}
             >
+              <input
+                type="radio"
+                id={`purchase-plan-${pkg.id}`}
+                name="purchase-plan"
+                value={pkg.id}
+                className={styles.planRadio}
+                checked={isActive}
+                disabled={locked || loading}
+                onChange={() => setSelectedPlan(pkg.id)}
+                aria-label={planName}
+                aria-describedby={`purchase-price-${pkg.id} purchase-access-${pkg.id}`}
+              />
               {/* ── Current Plan Badge ── */}
               {isCurrent && (
                 <span className={styles.currentPlanBadge}>
@@ -266,13 +262,13 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
               </div>
 
               {/* ── Price ── */}
-              <div className={styles.planPrice}>
-                {priceFormatter.format(pkg.price)}
+              <div className={styles.planPrice} id={`purchase-price-${pkg.id}`}>
+                {priceFormatter.format(billing.amountCents / 100)}
                 <small>{planPeriod}</small>
               </div>
 
               {/* ── Description ── */}
-              <div className={styles.planDesc}>
+              <div className={styles.planDesc} id={`purchase-access-${pkg.id}`}>
                 {planDesc}
               </div>
 
@@ -287,8 +283,8 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
               </ul>
 
               {/* ── Select Card CTA (F-21) ── */}
-              <span
-                aria-hidden="true"
+              <label
+                htmlFor={`purchase-plan-${pkg.id}`}
                 className={`${styles.selectCardBtn} ${isActive ? styles.selectedCardBtn : ""}`}
               >
                 {isCurrent ? (
@@ -306,17 +302,21 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
                 ) : (
                   lang === "th" ? `เลือก ${planName}` : `Select ${planName}`
                 )}
-              </span>
+              </label>
             </div>
           );
         })}
-      </div>
+        </div>
+      </fieldset>
 
       {/* ── Single Checkout CTA (F-21) ── */}
       {(() => {
         const activePlan = plans.find((p) => p.id === effectiveSelectedPlan);
         const aName = activePlan ? activePlan.name[lang] : "";
-        const aPrice = activePlan ? priceFormatter.format(activePlan.price) : "";
+        const billing = activePlan ? getCheckoutPlan(activePlan.id) : null;
+        const aPrice = billing ? priceFormatter.format(billing.amountCents / 100) : "";
+        const renews = recurringBilling && billing?.interval !== "lifetime";
+        const monthly = billing?.interval === "month";
         const noUpgrade = !activePlan;
         return (
           <div className={styles.checkoutActionWrap}>
@@ -326,10 +326,37 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
                 <strong>{currentPlanLabel}</strong>
               </p>
             )}
+            {activePlan && billing && (
+              <section className={styles.checkoutSummary} aria-labelledby="purchase-summary-title">
+                <h2 id="purchase-summary-title">{lang === "th" ? "สรุปก่อนชำระเงิน" : "Before you pay"}</h2>
+                <dl>
+                  <dt>{lang === "th" ? "ยอดชำระวันนี้" : "Due today"}</dt>
+                  <dd>{aName} · {aPrice} USD</dd>
+                  <dt>{lang === "th" ? "รอบถัดไป" : "Next charge"}</dt>
+                  <dd>{renews
+                    ? (lang === "th"
+                      ? `${aPrice} USD ทุก${monthly ? "เดือน" : "ปี"} หากไม่ยกเลิกการต่ออายุ`
+                      : `${aPrice} USD every ${monthly ? "month" : "year"} unless you cancel renewal`)
+                    : (lang === "th" ? "ไม่มีการเรียกเก็บอัตโนมัติ" : "No automatic charges")}</dd>
+                  <dt>{lang === "th" ? "ระยะเวลาที่ใช้สิทธิ์" : "Access period"}</dt>
+                  <dd>{renews
+                    ? (lang === "th" ? "ใช้สิทธิ์ถึงสิ้นรอบที่จ่ายแล้ว" : "Access continues through the paid billing period")
+                    : billing.durationDays === null
+                      ? (lang === "th" ? "ไม่มีกำหนดหมดอายุ" : "No expiry")
+                      : (lang === "th" ? `${billing.durationDays} วัน` : `${billing.durationDays} days`)}</dd>
+                  {renews && <>
+                    <dt>{lang === "th" ? "วิธียกเลิกการต่ออายุ" : "How to cancel renewal"}</dt>
+                    <dd>{lang === "th"
+                      ? "หลังสมัคร ให้ลงชื่อเข้าใช้แล้วเลือก “จัดการแพ็กเกจ / ยกเลิกต่ออายุ” ในหน้านี้"
+                      : "After subscribing, sign in and choose “Manage billing / cancel renewal” on this page."}</dd>
+                  </>}
+                </dl>
+              </section>
+            )}
             <button
               type="button"
               className={styles.checkoutSubmitBtn}
-              disabled={loading || noUpgrade}
+              disabled={loading || noUpgrade || isPending}
               onClick={() => { if (activePlan) void handlePurchase(activePlan.id); }}
             >
               {loading ? (
@@ -345,9 +372,11 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
               ) : (
                 <>
                   <Sparkles size={18} />
-                  {lang === "th"
-                    ? `ดำเนินการชำระเงิน (${aName} • ${aPrice})`
-                    : `Proceed to Checkout (${aName} • ${aPrice})`}
+                  {requiresSignIn
+                    ? (lang === "th" ? "ลงชื่อเข้าใช้เพื่อไปต่อ" : "Sign in to continue")
+                    : (lang === "th"
+                      ? `ดำเนินการชำระเงิน (${aName} • ${aPrice})`
+                      : `Proceed to Checkout (${aName} • ${aPrice})`)}
                 </>
               )}
             </button>

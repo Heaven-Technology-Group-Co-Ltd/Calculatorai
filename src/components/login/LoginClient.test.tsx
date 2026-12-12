@@ -7,7 +7,7 @@ import { SignUpClient } from "@/components/signup/SignUpClient";
 import { forgotPasswordError, LoginClient } from "./LoginClient";
 
 const mockLocale = vi.hoisted(() => ({ lang: "en" as "en" | "th" }));
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/auth-client", () => ({ authClient: { useSession: () => ({ data: null, isPending: false }) } }));
 vi.mock("@/lib/LanguageContext", async () => {
   const { uiTranslations } = await import("@/lib/translations");
