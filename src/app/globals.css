@@ -1014,7 +1014,11 @@ dialog.m-info-container[open] {
   background: var(--surface-hover);
   border-color: var(--border-hover);
 }
-/* ── Mobile Bottom Nav ── */
+/* One obstruction height for the fixed bar, content and browser focus scrolling. */
+:root:has(.mobileBottomNav) {
+  --mobile-safe-area-bottom: env(safe-area-inset-bottom, 0px);
+  --mobile-nav-height: calc(4.5rem + var(--mobile-safe-area-bottom));
+}
 .mobileBottomNav {
   display: none;
   position: fixed;
@@ -1024,16 +1028,21 @@ dialog.m-info-container[open] {
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   border-top: 1px solid var(--border-gold);
-  padding: 6px 4px calc(6px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
+  block-size: var(--mobile-nav-height);
+  padding: 6px 4px calc(6px + var(--mobile-safe-area-bottom));
 }
 @media (max-width: 900px) {
+  :root:has(.mobileBottomNav) {
+    scroll-padding-bottom: calc(var(--mobile-nav-height) + var(--space-8));
+  }
   .mobileBottomNav {
     display: flex;
     align-items: center;
     justify-content: space-around;
   }
-  .app-wrapper {
-    padding-bottom: 84px;
+  :root:has(.mobileBottomNav) .app-wrapper {
+    padding-bottom: calc(var(--mobile-nav-height) + var(--space-12));
   }
 }
 .mb-item {
@@ -1042,9 +1051,12 @@ dialog.m-info-container[open] {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  padding: 6px 12px;
+  flex: 1;
+  padding: 4px;
   min-height: 48px;
-  min-width: 64px;
+  min-width: 0;
+  text-align: center;
+  line-height: 1.15;
   font-size: 0.68rem;
   font-weight: 500;
   color: var(--text-secondary);

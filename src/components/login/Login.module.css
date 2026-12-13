@@ -6,6 +6,7 @@
 /* ── Page Shell ── */
 .shell {
   min-height: 100vh;
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -282,12 +283,10 @@
    ══════════════════════════════════════════════════ */
 @media (max-width: 640px) {
   .shell {
-    padding: var(--space-16) var(--space-12);
-    padding-bottom: calc(var(--space-16) + var(--space-80)); /* bottom nav clearance */
+    padding: clamp(var(--space-12), 3.5vw, var(--space-16)) var(--space-12);
   }
 
   .card {
-    max-width: 100%;
     border-radius: 14px;
   }
 
@@ -300,7 +299,7 @@
   }
 
   .body {
-    padding: var(--space-20) var(--space-16) var(--space-16);
+    padding: var(--space-20) clamp(var(--space-12), 3.5vw, var(--space-16)) var(--space-16);
   }
 
   .input {
@@ -405,63 +404,5 @@
   .forgotBtn {
     font-size: var(--fs-2);
     padding: var(--space-12) var(--space-16);
-  }
-}
-
-/* ══════════════════════════════════════════════════
-   Responsive — ≤400px (small phone)
-   ══════════════════════════════════════════════════ */
-@media (max-width: 640px) {
-  .shell {
-    padding: var(--space-12) var(--space-12);
-    padding-bottom: calc(var(--space-12) + var(--space-80));
-  }
-
-  .card {
-    border-radius: 12px;
-  }
-
-  .display {
-    padding: var(--space-12) var(--space-16);
-  }
-
-  .displayStatus {
-    font-size: var(--fs-4);
-  }
-
-  .displayPrompt {
-    font-size: var(--fs-1);
-  }
-
-  .body {
-    padding: var(--space-16) var(--space-12) var(--space-16);
-  }
-
-  .label {
-    font-size: var(--fs-1);
-  }
-
-  .input {
-    padding: var(--space-12) var(--space-12);
-    font-size: var(--fs-2);
-    border-radius: 8px;
-  }
-
-  .submitBtn {
-    padding: var(--space-12);
-    font-size: var(--fs-3);
-    border-radius: 8px;
-    margin-top: var(--space-16);
-  }
-
-  .googleBtn {
-    padding: var(--space-12);
-    font-size: var(--fs-2);
-    border-radius: 8px;
-  }
-
-  .messageBox {
-    font-size: var(--fs-2);
-    padding: var(--space-8) var(--space-12);
   }
 }
