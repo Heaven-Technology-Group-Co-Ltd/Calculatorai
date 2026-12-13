@@ -18,7 +18,7 @@ import { PageLanguageNotice } from "@/components/features/language/PageLanguageN
 import { useLanguage } from "@/lib/LanguageContext";
 import { authClient } from "@/lib/auth-client";
 import { canPurchasePlan, getCheckoutPlan, isCheckoutPlanId, type CheckoutPlanId } from "@/lib/plans";
-import { formulas } from "@/lib/formulas/registry";
+import { MAX_HISTORY } from "@/lib/calculator-history-store";
 import { apiPost, ClientApiError } from "@/lib/api-client";
 import styles from "./Purchase.module.css";
 
@@ -26,39 +26,18 @@ const plans = [
   {
     id: "monthly",
     name: { en: "Monthly Pro", th: "รายเดือนโปร" },
-    description: { en: "Full access to all calculators and formulas", th: "เข้าถึงเครื่องคิดเลขและสูตรทั้งหมด" },
-    features: [
-      { en: `${formulas.length}+ formulas & calculators`, th: `${formulas.length}+ สูตรและเครื่องคิดเลข` },
-      { en: "Step-by-step solutions", th: "แสดงวิธีทำทีละขั้นตอน" },
-      { en: "Multi-language support", th: "รองรับหลายภาษา" },
-      { en: "Calculation history", th: "ประวัติการคำนวณ" },
-    ],
     highlighted: false,
     icon: BookOpen,
   },
   {
     id: "yearly",
     name: { en: "Yearly Premium", th: "รายปีพรีเมียม" },
-    description: { en: "Everything in Pro + priority features", th: "ทุกอย่างในโปร + ฟีเจอร์เพิ่มเติม" },
-    features: [
-      { en: "Everything in Monthly Pro", th: "ทุกอย่างในรายเดือนโปร" },
-      { en: "Advanced engineering tools", th: "เครื่องมือวิศวกรรมขั้นสูง" },
-      { en: "Priority support", th: "การสนับสนุนแบบเร่งด่วน" },
-      { en: "Save 33% vs monthly", th: "ประหยัด 33% เทียบรายเดือน" },
-    ],
     highlighted: true,
     icon: Zap,
   },
   {
     id: "lifetime",
     name: { en: "Lifetime Access", th: "ตลอดชีพ" },
-    description: { en: "One-time payment, lifetime access", th: "จ่ายครั้งเดียวใช้ได้ตลอดชีพ" },
-    features: [
-      { en: "Everything in Yearly Premium", th: "ทุกอย่างในรายปีพรีเมียม" },
-      { en: "All future updates", th: "อัปเดตทั้งหมดในอนาคต" },
-      { en: "Export & sharing", th: "ส่งออกและแชร์" },
-      { en: "Commercial license", th: "ใบอนุญาตเชิงพาณิชย์" },
-    ],
     highlighted: false,
     icon: Shield,
   },
@@ -76,6 +55,8 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
     minimumFractionDigits: 0,
     maximumFractionDigits: 2,
   });
+  const monthlyAnnualCents = getCheckoutPlan("monthly").amountCents * 12;
+  const yearlySavings = Math.floor(100 * (monthlyAnnualCents - getCheckoutPlan("yearly").amountCents) / monthlyAnnualCents);
   const { data: session, isPending } = authClient.useSession();
   const requiresSignIn = recurringBilling && !session?.user;
   const [portalLoading, setPortalLoading] = useState(false);
@@ -156,8 +137,13 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
       )}
 
       <div className={styles.header}>
-        <h1>{lang === "th" ? "อัปเกรดเป็นพรีเมียม" : "Upgrade to Premium"}</h1>
-        <p>{lang === "th" ? "ปลดล็อกขีดจำกัดเครื่องคิดเลขคณิตศาสตร์พรีเมียม" : "Unlock the full power of Premium Math Calculator"}</p>
+        <h1>{lang === "th" ? "แพ็กเกจ Calculatorai" : "Calculatorai plans"}</h1>
+        <p>{lang === "th"
+          ? "ใช้คลังสูตรได้โดยไม่ต้องซื้อแพ็กเกจ เปรียบเทียบราคาและระยะเวลาใช้งานได้ด้านล่าง"
+          : "You do not need a paid plan to use the formula catalog. Compare paid plans by price and access period below."}</p>
+        <p>{lang === "th"
+          ? `บัญชีที่ลงชื่อเข้าใช้ดูประวัติล่าสุดได้ไม่เกิน ${MAX_HISTORY} รายการ ไม่ต้องซื้อแพ็กเกจ`
+          : `Signed-in accounts can view up to ${MAX_HISTORY} recent calculations without buying a plan.`}</p>
       </div>
 
       {recurringBilling && (
@@ -184,13 +170,17 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
           const locked = isCurrent || !purchasable;
           const isActive = !locked && effectiveSelectedPlan === pkg.id;
           const planName = pkg.name[lang];
-          const planDesc = pkg.description[lang];
           const billing = getCheckoutPlan(pkg.id);
           const renews = recurringBilling && billing.interval !== "lifetime";
           const monthly = billing.interval === "month";
           const planPeriod = renews
             ? (lang === "th" ? (monthly ? " / เดือน" : " / ปี") : (monthly ? " / month" : " / year"))
             : (lang === "th" ? " จ่ายครั้งเดียว" : " one-time");
+          const accessTerm = billing.durationDays === null
+            ? (lang === "th" ? "ไม่มีกำหนดหมดอายุ" : "No expiry")
+            : renews
+              ? (lang === "th" ? "ต่ออายุอัตโนมัติ ยกเลิกได้" : "Renews automatically; cancel renewal anytime")
+              : (lang === "th" ? `ระยะเวลา ${billing.durationDays} วัน` : `${billing.durationDays} days of access`);
 
           return (
             <div
@@ -226,18 +216,6 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
                 />
               )}
 
-              {/* ── Best Value Badge ── */}
-              {pkg.highlighted && (
-                <motion.div
-                  initial={{ opacity: 0, scale: 0.8 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  className={styles.bestValueBadge}
-                >
-                  <Sparkles size={16} aria-hidden="true" focusable="false" />
-                  {lang === "th" ? "คุ้มค่าที่สุด" : "Best Value"}
-                </motion.div>
-              )}
-
               {/* ── Loading Indicator ── */}
               {isActive && loading && (
                 <motion.div
@@ -269,18 +247,13 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
 
               {/* ── Description ── */}
               <div className={styles.planDesc} id={`purchase-access-${pkg.id}`}>
-                {planDesc}
+                {accessTerm}
+                {renews && pkg.id === "yearly" && yearlySavings > 0 && (
+                  <p>{lang === "th"
+                    ? `ราคาต่ำกว่าการจ่ายรายเดือน 12 ครั้ง ${yearlySavings}%`
+                    : `${yearlySavings}% less than 12 monthly charges`}</p>
+                )}
               </div>
-
-              {/* ── Features ── */}
-              <ul className={styles.planFeatures}>
-                {pkg.features.map((f, i) => {
-                  const featureText = f[lang];
-                  return (
-                    <li key={i}><Check size={16} />{featureText}</li>
-                  );
-                })}
-              </ul>
 
               {/* ── Select Card CTA (F-21) ── */}
               <label
@@ -298,7 +271,7 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
                     {lang === "th" ? "เลือกแพ็กเกจนี้แล้ว" : "Selected"}
                   </>
                 ) : locked ? (
-                  lang === "th" ? "มีแพ็กเกจสูงกว่าอยู่แล้ว" : "Included in your plan"
+                  lang === "th" ? "เลือกไม่ได้กับแพ็กเกจปัจจุบัน" : "Not available with your current plan"
                 ) : (
                   lang === "th" ? `เลือก ${planName}` : `Select ${planName}`
                 )}
@@ -383,8 +356,8 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
             <p className={styles.checkoutNote}>
               <Shield size={14} />
               {lang === "th"
-                ? "ชำระเงินอย่างปลอดภัยด้วย Stripe • เข้ารหัส 256-bit"
-                : "Secure checkout powered by Stripe • 256-bit encryption"}
+                ? "หน้าชำระเงินดำเนินการโดย Stripe"
+                : "Checkout is handled by Stripe"}
             </p>
           </div>
         );

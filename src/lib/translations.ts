@@ -553,7 +553,7 @@ export const uiTranslations = {
   },
   signUpSubtitle: {
     th: 'เริ่มต้นใช้งานเครื่องคิดเลขคณิตศาสตร์พรีเมียม',
-    en: 'Get started with Premium Math Calculator',
+    en: 'Get started with Calculatorai',
     jp: 'プレミアム数学計算機を始めましょう',
     ch: '开始使用高级数学计算器',
     ko: '프리미엄 수학 계산기 시작하기',

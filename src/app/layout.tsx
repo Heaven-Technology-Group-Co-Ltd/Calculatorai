@@ -24,8 +24,8 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Premium Math Calculator",
-  description: "Advanced mathematics calculator for all levels",
+  title: "Calculatorai",
+  description: "Math and science formula calculator",
 };
 
 export default function RootLayout({

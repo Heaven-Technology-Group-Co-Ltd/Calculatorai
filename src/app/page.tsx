@@ -3,8 +3,8 @@ import { AppShell } from "@/components/AppShell";
 import { SplashGate } from "@/components/SplashGate";
 
 export const metadata: Metadata = {
-  title: "Premium Math Calculator | เครื่องคิดเลขคณิตศาสตร์ & วิทยาศาสตร์",
-  description: "เครื่องคำนวณคณิตศาสตร์และวิทยาศาสตร์ขั้นสูงสำหรับทุกระดับชั้น พร้อมสูตร คำอธิบาย และวิธีคิดแบบละเอียด",
+  title: "Calculatorai | เครื่องคิดเลขคณิตศาสตร์ & วิทยาศาสตร์",
+  description: "ค้นหาสูตรคณิตศาสตร์และวิทยาศาสตร์ แล้วคำนวณจากค่าที่คุณกรอก",
 };
 
 export default function Home() {

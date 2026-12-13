@@ -2,14 +2,15 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ plan: { value: undefined as string | undefined }, query: "", guest: false }));
+const mocks = vi.hoisted(() => ({ plan: { value: undefined as string | undefined }, query: "", guest: false, language: "en" }));
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ back: vi.fn() }), useSearchParams: () => new URLSearchParams(mocks.query) }));
-vi.mock("@/lib/LanguageContext", () => ({ useLanguage: () => ({ language: "en" }) }));
+vi.mock("@/lib/LanguageContext", () => ({ useLanguage: () => ({ language: mocks.language }) }));
 vi.mock("@/lib/auth-client", () => ({
   authClient: { useSession: () => ({ data: mocks.guest ? null : { user: { id: "u1", plan: mocks.plan.value } } }) },
 }));
 
+import { MAX_HISTORY } from "@/lib/calculator-history-store";
 import { PurchaseClient } from "./PurchaseClient";
 
 const render = () => renderToStaticMarkup(<PurchaseClient />);
@@ -19,6 +20,7 @@ describe("purchase current plan", () => {
     mocks.plan.value = undefined;
     mocks.query = "";
     mocks.guest = false;
+    mocks.language = "en";
   });
 
   it("offers every plan to a user without one", () => {
@@ -32,7 +34,7 @@ describe("purchase current plan", () => {
     const markup = render();
     expect(markup).toContain("Current Plan");
     expect(markup).toContain("Current Plan: ");
-    expect(markup).toContain("Included in your plan");
+    expect(markup).toContain("Not available with your current plan");
     expect(markup).toContain("Proceed to Checkout (Lifetime Access • $199)");
   });
 
@@ -83,4 +85,28 @@ describe("purchase current plan", () => {
     expect(html).not.toContain("How to cancel renewal");
   });
 
+});
+
+describe("purchase claims", () => {
+  it.each([
+    ["en", `Signed-in accounts can view up to ${MAX_HISTORY} recent calculations`, "No expiry"],
+    ["th", `บัญชีที่ลงชื่อเข้าใช้ดูประวัติล่าสุดได้ไม่เกิน ${MAX_HISTORY} รายการ`, "ไม่มีกำหนดหมดอายุ"],
+  ] as const)("states the formula and signed-in history features separately from paid terms in %s", (lang, historyCopy, noExpiry) => {
+    mocks.language = lang;
+    mocks.guest = true;
+    mocks.query = "plan=lifetime";
+    const html = render();
+    expect(html).toContain(historyCopy);
+    expect(html).not.toMatch(/without signing in|ไม่ต้องลงชื่อเข้าใช้/);
+    expect(html).toContain(noExpiry);
+    expect(html).not.toMatch(/priority support|commercial license|export &amp; sharing|ประวัติไม่จำกัด|ใบอนุญาตเชิงพาณิชย์/i);
+  });
+
+  it("only compares yearly pricing to 12 monthly charges when those charges recur", () => {
+    mocks.language = "en";
+    mocks.guest = true;
+    mocks.query = "plan=yearly";
+    expect(render()).not.toMatch(/33%|Best Value/);
+    expect(renderToStaticMarkup(<PurchaseClient recurringBilling />)).toContain("33% less than 12 monthly charges");
+  });
 });

@@ -47,13 +47,13 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
     <section className="hero">
       <h1>
         {isThai
-          ? "เครื่องคิดเลขคณิตศาสตร์"
-          : "Premium Math Calculator"}
+          ? "Calculatorai เครื่องคิดเลขคณิตศาสตร์"
+          : "Calculatorai Math Calculator"}
       </h1>
       <p>
         {isThai
-          ? "เครื่องมือคำนวณคณิตศาสตร์ครอบคลุมทุกหัวข้อ"
-          : "Comprehensive mathematics calculator for every topic"}
+          ? "ค้นหาสูตรคณิตศาสตร์และวิทยาศาสตร์ แล้วคำนวณจากค่าของคุณ"
+          : "Find a math or science formula and calculate with your own values."}
       </p>
       <div
         className="search-row"
@@ -108,8 +108,8 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
           {isThai ? "ระดับชั้น" : "Levels"}
         </div>
         <div className="hero-stat">
-          <strong>99.9%</strong>{" "}
-          {isThai ? "ความแม่นยำ" : "Accuracy"}
+          <strong>{formulas.length}</strong>{" "}
+          {isThai ? "สูตรในคลัง" : "formulas in the catalog"}
         </div>
       </div>
     </section>

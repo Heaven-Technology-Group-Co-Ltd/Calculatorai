@@ -1,6 +1,7 @@
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { formulas } from "@/lib/formulas/registry";
 import { HomeHero } from "./HomeHero";
 import { FormulaGrid } from "./formulas/FormulaGrid";
 
@@ -16,6 +17,8 @@ describe("calculator search recovery", () => {
     />);
     expect(markup.match(/role="status"/g)).toHaveLength(1);
     expect(markup).toContain(count);
+    expect(markup).toContain(`<strong>${formulas.length}</strong> ${lang === "th" ? "สูตรในคลัง" : "formulas in the catalog"}`);
+    expect(markup).not.toContain("99.9%");
     for (const name of [label, filter, clear]) expect(markup).toContain(`aria-label="${name}"`);
     expect(markup).not.toContain("Search formulas, levels");
   });

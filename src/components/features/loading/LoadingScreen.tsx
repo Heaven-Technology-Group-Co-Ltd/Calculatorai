@@ -17,8 +17,8 @@ export function LoadingScreen({ mode, onEnter, lang }: LoadingScreenProps) {
       <div className={styles.center}>
         <div className={styles.brandWrap}>
           <h1 id="calculator-intro-title" className={styles.brand} lang="en">
-            PREMIUM MATH <span className={styles.brandDot} aria-hidden="true">·</span>
-            <span className={styles.brandSub}> CALCULATOR</span>
+            Calculatorai <span className={styles.brandDot} aria-hidden="true">·</span>
+            <span className={styles.brandSub}> MATH CALCULATOR</span>
           </h1>
           <div className={styles.accentRule} aria-hidden="true" />
         </div>

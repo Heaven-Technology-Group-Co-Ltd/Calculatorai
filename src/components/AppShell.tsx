@@ -291,7 +291,7 @@ export function AppShell() {
             <>
               <div className={styles.brandRow}>
                 <Calculator size={18} color="var(--primary)" />
-                <span className="topbar-mobile-title">MathCalc</span>
+                <span className="topbar-mobile-title">Calculatorai</span>
               </div>
               <div className="topbar-right">
                 <LanguageDropdown

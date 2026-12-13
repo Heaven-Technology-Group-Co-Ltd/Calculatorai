@@ -4,7 +4,7 @@ import { LoginClient } from "@/components/login/LoginClient";
 
 export const metadata: Metadata = {
   title: "เข้าสู่ระบบ | Sign In",
-  description: "เข้าสู่ระบบ Premium Math Calculator เพื่อบันทึกประวัติการคำนวณและใช้งานฟีเจอร์พรีเมียม",
+  description: "เข้าสู่ระบบ Calculatorai เพื่อดูและบันทึกประวัติการคำนวณ",
 };
 
 export default function LoginPage() {
