@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
@@ -55,6 +55,7 @@ function PaymentReturn({ sessionId }: { sessionId: string | null }) {
   const lang = language === "th" ? "th" : "en";
   const labels = copy[lang];
   const reduceMotion = useReducedMotion();
+  const statusHeading = useRef<HTMLHeadingElement>(null);
   const [attempt, setAttempt] = useState(0);
   const [verification, setVerification] = useState<Verification>({ kind: sessionId ? "checking" : "missing" });
 
@@ -68,6 +69,9 @@ function PaymentReturn({ sessionId }: { sessionId: string | null }) {
   }, [attempt, sessionId]);
 
   function recheck() {
+    // Retry unmounts the button. Move focus to the stable result before that
+    // happens; a later response must not steal focus after the user moves on.
+    statusHeading.current?.focus();
     setVerification({ kind: "checking" });
     setAttempt((value) => value + 1);
   }
@@ -91,7 +95,7 @@ function PaymentReturn({ sessionId }: { sessionId: string | null }) {
       <motion.div initial={reduceMotion ? false : { opacity: 0 }} animate={{ opacity: 1 }} className={styles.stateWrap}>
         <div className={iconClass} aria-hidden="true">{icon}</div>
         <div role="status" aria-live="polite">
-          <h1 className={checking ? styles.titleSmall : styles.title}>{title}</h1>
+          <h1 ref={statusHeading} tabIndex={-1} className={checking ? styles.titleSmall : styles.title}>{title}</h1>
           <p className={styles.desc}>{description}</p>
         </div>
         {amount && (

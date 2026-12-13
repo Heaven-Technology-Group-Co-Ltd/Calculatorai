@@ -9,6 +9,7 @@ const fixture = vi.hoisted(() => ({
   status: { kind: "pending" } as Verification,
   attempts: [] as unknown[],
   index: 0,
+  focus: vi.fn(),
 }));
 vi.mock("next/navigation", () => ({ useSearchParams: () => ({ get: () => fixture.sessionId }) }));
 vi.mock("@/lib/LanguageContext", () => ({ useLanguage: () => ({ language: fixture.lang }) }));
@@ -19,6 +20,7 @@ vi.mock("react", async (original) => ({
     return [index === 1 ? fixture.status : initial, (value: unknown) => fixture.attempts.push(value)];
   },
   useEffect() {},
+  useRef: () => ({ current: { focus: fixture.focus } }),
 }));
 vi.mock("framer-motion", () => ({
   motion: { div: ({ children }: { children: React.ReactNode }) => <div>{children}</div> },
@@ -53,6 +55,7 @@ describe("payment return UI", () => {
     expect(metadata.title).toBe("สถานะการชำระเงิน | Payment Status");
     const markup = renderToStaticMarkup(paymentReturn());
     expect(markup).toContain("Payment not yet confirmed");
+    expect(markup).toMatch(/<h1[^>]*tabindex="-1"/i);
     expect(markup).toContain("don&#x27;t pay again");
     expect(markup).not.toContain('href="/purchase"');
   });
@@ -61,6 +64,7 @@ describe("payment return UI", () => {
     const button = locate(paymentReturn(), "button");
     expect(button).toBeDefined();
     button?.props.onClick?.();
+    expect(fixture.focus).toHaveBeenCalledOnce();
     expect(fixture.attempts[0]).toEqual({ kind: "checking" });
     expect((fixture.attempts[1] as (n: number) => number)(0)).toBe(1);
   });
