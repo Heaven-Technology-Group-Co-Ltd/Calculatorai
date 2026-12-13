@@ -106,19 +106,21 @@ function summarizeService(service: ServiceKey, status: StatusData | undefined, h
   return { service, check: status?.checks[service], uptimePct: historyStats?.uptimePct ?? getLiveUptime(status, service, range) };
 }
 
-function deriveBanner(status: StatusData | undefined, failing: ServiceKey[]): "maintenance" | "operational" | "outage" | "degraded" {
-  if (status?.maintenanceMode) return "maintenance";
+function deriveBanner(status: StatusData | undefined, failing: ServiceKey[]): "unknown" | "maintenance" | "operational" | "outage" | "degraded" {
+  if (!status) return "unknown";
+  if (status.maintenanceMode) return "maintenance";
   if (failing.length === 0) return "operational";
   return failing.some((service) => status?.checks[service]?.status === "error") ? "outage" : "degraded";
 }
 
 export function deriveStatusModel(status: StatusData | undefined, history: HistoryData | undefined, range: Range, lang: "th" | "en" = "en") {
+  const selectedHistory = history?.range === range ? history : undefined;
   const chartPoints: ChartPoint[] = [];
   const fullLabels = new Map<string, string>();
   const incidents = liveIncidents(status, lang);
-  const serviceSummaries = SERVICES.map((service) => summarizeService(service, status, history, range));
+  const serviceSummaries = SERVICES.map((service) => summarizeService(service, status, selectedHistory, range));
   const failing = serviceSummaries.filter(({ check }) => check?.status !== "ok").map(({ service }) => service);
-  for (const bucket of history?.series ?? []) {
+  for (const bucket of selectedHistory?.series ?? []) {
     const point = historyPoint(bucket.start, bucket.services, range, lang);
     chartPoints.push(point);
     const date = new Date(bucket.start);

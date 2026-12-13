@@ -43,23 +43,42 @@ export function StatusClient() {
   const {
     data: history,
     error: historyFetchError,
+    isValidating: historyValidating,
     mutate: refreshHistory,
   } = useSWR<HistoryData>(`/api/status/history?range=${range}`, fetcher, {
     refreshInterval: REFRESH_INTERVAL_MS,
     keepPreviousData: true,
   });
 
-  const loading = isLoading && !status;
-  const refreshing = isValidating && !isLoading;
-  const statusError = Boolean(statusFetchError);
-  const historyError = historyFetchError ? t("โหลดประวัติสถานะไม่สำเร็จ", "Could not load status history") : null;
-  const lastUpdated = status ? new Date(status.timestamp) : null;
-  const time = lastUpdated?.toLocaleTimeString(lang);
-  const announcement = statusError
-    ? t("อัปเดตสถานะไม่สำเร็จ", "Status refresh failed")
-    : lastUpdated
-      ? t(`อัปเดตสถานะเมื่อ ${time}`, `Status refreshed at ${time}`)
+  const currentHistory = history?.range === range ? history : undefined;
+  const historyHasSamples = currentHistory?.series.some(({ services }) =>
+    Object.values(services).some(sample => (sample?.checks ?? 0) > 0),
+  ) ?? false;
+  const refreshing = isValidating || historyValidating;
+  // The API timestamp is response time, not the age of the underlying probes.
+  const responseTimestamp = status?.timestamp;
+  const receivedDate = responseTimestamp ? new Date(responseTimestamp) : null;
+  const time = receivedDate && Number.isFinite(receivedDate.getTime())
+    ? receivedDate.toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" })
+      + " · " + new Intl.DateTimeFormat().resolvedOptions().timeZone
+    : null;
+  const liveNotice = statusFetchError
+    ? status
+      ? t("รีเฟรชสถานะล่าสุดไม่สำเร็จ กำลังแสดงข้อมูลที่ได้รับก่อนหน้า", "Live refresh failed. Showing the previous snapshot.")
+      : t("โหลดสถานะล่าสุดไม่สำเร็จ ยังไม่ทราบสถานะระบบ", "Could not load live status. System status is unknown.")
+    : isLoading && !status
+      ? t("กำลังโหลดสถานะล่าสุด…", "Loading live status…")
       : null;
+  const historyNotice = historyFetchError
+    ? currentHistory
+      ? t("รีเฟรชประวัติไม่สำเร็จ กำลังแสดงประวัติเดิมของช่วงนี้", "History refresh failed. Showing previous data for this range.")
+      : t("โหลดประวัติช่วงที่เลือกไม่สำเร็จ", "Could not load history for the selected range.")
+    : !currentHistory && historyValidating
+      ? t("กำลังโหลดประวัติช่วงที่เลือก…", "Loading history for the selected range…")
+      : !currentHistory
+        ? t("ยังไม่มีประวัติของช่วงที่เลือก", "History is unavailable for the selected range.")
+        : null;
+  const announcement = [liveNotice, historyNotice].filter(Boolean).join(" ") || null;
 
   const refresh = useCallback(() => {
     void refreshStatus();
@@ -68,42 +87,12 @@ export function StatusClient() {
 
   const overall = status?.stats[range];
 
-  const { chartPoints, fullLabels, incidents, failing, healthyCount, banner: bannerState, hasUptime, hasLatency, uptimeDomain } = useMemo(
+  const { chartPoints, fullLabels, incidents, serviceSummaries, failing, healthyCount, banner: bannerState, hasUptime, hasLatency, uptimeDomain } = useMemo(
     () => deriveStatusModel(status, history, range, lang), [status, history, range, lang],
   );
 
-  // ── Loading state ──
-  if (loading && !status) {
-    return (
-      <div className={styles.container} lang={lang}>
-        <PageLanguageNotice language={language} />
-        <LiveRegion message={announcement} />
-        <div className={`${styles.panel} ${styles.centerState}`}>
-          <div className={styles.spinner} />
-          <p className={styles.stateText}>{t("กำลังโหลดสถานะ…", "Loading status…")}</p>
-        </div>
-      </div>
-    );
-  }
-
-  // ── Error state ──
-  if (statusError && !status) {
-    return (
-      <div className={styles.container} lang={lang}>
-        <PageLanguageNotice language={language} />
-        <LiveRegion message={announcement} />
-        <div className={`${styles.panel} ${styles.centerState}`}>
-          <AlertTriangle size={20} color="var(--error)" aria-hidden="true" focusable="false" />
-          <h2 className={styles.stateText}>{t("โหลดสถานะระบบไม่สำเร็จ", "Unable to fetch status")}</h2>
-          <button className={styles.retryBtn} onClick={refresh}>
-            <RefreshCw size={16} aria-hidden="true" focusable="false" /> {t("ลองอีกครั้ง", "Retry")}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   const banners = {
+    unknown: { color: "var(--text-secondary)", surface: "transparent", border: "var(--warning-border)", title: t("ยังไม่ทราบสถานะระบบ", "System status unknown"), icon: Clock },
     maintenance: { color: "var(--warning)", surface: "var(--warning-bg)", border: "var(--warning-border)", title: t("ปิดปรับปรุงระบบ", "Maintenance Mode"), icon: Wrench },
     operational: { color: "var(--success)", surface: "var(--success-bg)", border: "var(--success-border)", title: t("ทุกระบบทำงานตามปกติ", "All Systems Operational"), icon: CheckCircle },
     outage: { color: "var(--error)", surface: "var(--error-bg)", border: "var(--error-border)", title: t("บางบริการขัดข้อง", "Partial Outage"), icon: AlertTriangle },
@@ -131,7 +120,9 @@ export function StatusClient() {
           <h1 className={styles.title}>{t("สถานะระบบ", "System Status")}</h1>
           <p className={styles.subtitle}>
             <Clock size={16} aria-hidden="true" focusable="false" />
-            {t("อัปเดตเมื่อ", "Updated")} {time ?? "—"}
+            {time ? (
+              <span>{t("เวลาตอบกลับล่าสุด", "Last status response at")} <time dateTime={responseTimestamp}>{time}</time></span>
+            ) : t("ยังไม่ได้รับข้อมูลสถานะ", "No status response received yet")}
             {refreshing ? t(" · กำลังอัปเดต…", " · refreshing…") : t(" · อัปเดตอัตโนมัติทุกชั่วโมง", " · auto-refresh 1h")}
           </p>
         </div>
@@ -139,7 +130,6 @@ export function StatusClient() {
           <div
             className={styles.tabs}
             role="tablist"
-            tabIndex={0}
             aria-label={t("ช่วงเวลา", "Time range")}
             onKeyDown={(e) => {
               if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
@@ -169,15 +159,17 @@ export function StatusClient() {
           </div>
           <button
             className={styles.refreshBtn}
-            onClick={refresh}
-            disabled={refreshing}
+            onClick={() => { if (!refreshing) refresh(); }}
+            aria-disabled={refreshing}
             aria-label={t("อัปเดตสถานะ", "Refresh status")}
           >
             <RefreshCw size={16} className={refreshing ? styles.spin : ""} aria-hidden="true" focusable="false" />
-            {t("อัปเดต", "Refresh")}
+            {liveNotice || historyFetchError ? t("ลองอีกครั้ง", "Retry") : t("อัปเดต", "Refresh")}
           </button>
         </div>
       </div>
+
+      {liveNotice && <p className={styles.dataNotice}>{liveNotice}</p>}
 
       {/* Maintenance notice */}
       {status?.maintenanceMode && status.maintenanceMessage && (
@@ -205,10 +197,14 @@ export function StatusClient() {
         </span>
         <div className={styles.bannerText}>
           <h2 className={styles.bannerTitle}>
-            {banner.title}
+            {status && statusFetchError ? t(`ข้อมูลก่อนหน้า: ${banner.title}`, `Previous snapshot: ${banner.title}`) : banner.title}
           </h2>
           <p className={styles.bannerSubtitle}>
-            {failing.length === 0
+            {!status
+              ? t("สถานะรายบริการยังไม่ยืนยัน", "Service health has not been verified")
+              : statusFetchError
+                ? t("สถานะจากข้อมูลที่ได้รับก่อนหน้า", "Health reported by the previous snapshot")
+                : failing.length === 0
               ? t(`${healthyCount} บริการทำงานปกติ · ตรวจใน ${status?.totalLatencyMs ?? 0} มิลลิวินาที`, `${healthyCount} services healthy · checked in ${status?.totalLatencyMs ?? 0}ms`)
               : t(`${failing.length} บริการได้รับผลกระทบ: ${failing.join(", ")}`, `${failing.length} service${failing.length > 1 ? "s" : ""} affected: ${failing.join(", ")}`)}
           </p>
@@ -224,7 +220,7 @@ export function StatusClient() {
       </div>
 
       {/* KPI row */}
-      {overall && <KPIBar lang={lang} stats={overall} incidentCount={incidents.length} />}
+      {overall && <KPIBar lang={lang} stats={overall} incidentCount={historyHasSamples ? incidents.length : null} />}
 
       {/* Service cards */}
       <section className={styles.fade}>
@@ -236,7 +232,7 @@ export function StatusClient() {
               lang={lang}
               id={m.id}
               check={status?.checks[m.id]}
-              uptimePct={history?.summary[m.id]?.uptimePct ?? overall?.services[m.id]?.uptimePct ?? null}
+              uptimePct={serviceSummaries.find(service => service.service === m.id)?.uptimePct ?? null}
             />
           ))}
         </div>
@@ -250,7 +246,14 @@ export function StatusClient() {
         aria-labelledby={`status-range-tab-${range}`}
         tabIndex={0}
       >
-        <Charts
+        {historyNotice && <p className={styles.dataNotice}>{historyNotice}</p>}
+        {currentHistory && <p className={styles.historySummary}>
+          {historyHasSamples
+            ? t(`ช่วง ${statusRanges.th[range]}: ${incidents.length} รายการในไทม์ไลน์`,
+                `${statusRanges.en[range]}: ${incidents.length} timeline entries`)
+            : t("ยังไม่มีผลตรวจในช่วงที่เลือก", "No check samples in the selected range.")}
+        </p>}
+        {currentHistory && <Charts
           lang={lang}
           chartPoints={chartPoints}
           fullLabels={fullLabels}
@@ -258,13 +261,12 @@ export function StatusClient() {
           hasUptime={hasUptime}
           hasLatency={hasLatency}
           range={range}
-          historyError={historyError}
-        />
+        />}
       </div>
 
       {/* Incidents + system info */}
       <div className={`${styles.bottom} ${styles.fade}`}>
-        <IncidentTimeline lang={lang} incidents={incidents} range={range} />
+        <IncidentTimeline lang={lang} incidents={incidents} range={range} hasHistory={historyHasSamples} />
         {status && <SystemInfo lang={lang} status={status} />}
       </div>
     </div>

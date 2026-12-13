@@ -10,20 +10,21 @@ interface IncidentTimelineProps {
   incidents: Incident[];
   range: Range;
   lang: StatusLanguage;
+  hasHistory: boolean;
 }
 
-export function IncidentTimeline({ incidents, range, lang }: IncidentTimelineProps) {
+export function IncidentTimeline({ incidents, range, lang, hasHistory }: IncidentTimelineProps) {
   return (
     <div className={styles.panel}>
       <div className={styles.chartTitle}>
         <AlertTriangle size={16} color="var(--primary)" aria-hidden="true" focusable="false" />
         {statusText(lang, "ประวัติเหตุขัดข้อง", "Incident timeline")}
-        <span className={styles.incidentCount}>{incidents.length}</span>
+        <span className={styles.incidentCount}>{hasHistory || incidents.length > 0 ? incidents.length : "—"}</span>
       </div>
       {incidents.length === 0 ? (
         <div className={styles.incidentNone}>
-          <CheckCircle size={16} aria-hidden="true" focusable="false" />
-          {statusText(lang, `ไม่พบเหตุขัดข้องในช่วง ${statusRanges.th[range]} ที่ผ่านมา`, `No incidents in the last ${range}.`)}
+          {hasHistory && <CheckCircle size={16} aria-hidden="true" focusable="false" /> }
+          {hasHistory ? statusText(lang, `ไม่พบเหตุขัดข้องในช่วง ${statusRanges.th[range]} ที่ผ่านมา`, `No incidents in the last ${range}.`) : statusText(lang, "ไม่มีข้อมูลเพียงพอที่จะสรุปเหตุขัดข้อง", "Not enough history to determine incidents.")}
         </div>
       ) : (
         <div className={styles.incidentList}>

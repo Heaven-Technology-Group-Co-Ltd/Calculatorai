@@ -8,7 +8,7 @@ import styles from "../StatusClient.module.css";
 interface KPIBarProps {
   lang?: StatusLanguage;
   stats: RangeStats;
-  incidentCount: number;
+  incidentCount: number | null;
 }
 
 export function KPIBar({ stats, incidentCount, lang = "en" }: KPIBarProps) {
@@ -23,8 +23,8 @@ export function KPIBar({ stats, incidentCount, lang = "en" }: KPIBarProps) {
     {
       icon: AlertTriangle,
       label: statusText(lang, "เหตุขัดข้อง", "Incidents"),
-      value: String(incidentCount),
-      color: incidentCount > 0 ? "var(--error)" : "var(--text-secondary)",
+      value: incidentCount === null ? statusText(lang, "ไม่มีข้อมูล", "No data") : String(incidentCount),
+      color: incidentCount !== null && incidentCount > 0 ? "var(--error)" : "var(--text-secondary)",
     },
   ];
 

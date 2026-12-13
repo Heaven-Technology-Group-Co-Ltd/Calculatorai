@@ -34,7 +34,6 @@ interface ChartsProps {
   hasLatency: boolean;
   range: Range;
   lang: StatusLanguage;
-  historyError: string | null;
 }
 
 export function Charts({
@@ -44,7 +43,6 @@ export function Charts({
   hasUptime,
   hasLatency,
   range,
-  historyError,
   lang,
 }: ChartsProps) {
   const t = (th: string, en: string) => statusText(lang, th, en);
@@ -59,10 +57,10 @@ export function Charts({
         <p className={styles.chartSubtitle}>
           {range === "24h" ? t("รายชั่วโมง ตามเวลาท้องถิ่น", "Hourly, local time") : t("รายวัน", "Daily")} · {statusRanges[lang][range]}
         </p>
-        {historyError || !hasUptime ? (
+        {!hasUptime ? (
           <div className={styles.chartEmpty}>
             <Activity size={20} className={styles.emptyIcon} aria-hidden="true" focusable="false" />
-            {historyError ?? t("ยังไม่มีข้อมูลเวลาที่พร้อมใช้งาน", "No uptime data yet")}
+            {t("ยังไม่มีข้อมูลเวลาที่พร้อมใช้งาน", "No uptime data yet")}
           </div>
         ) : (
           <ResponsiveContainer width="100%" height={240}>
@@ -115,10 +113,10 @@ export function Charts({
           {t("เวลาตอบสนอง", "Response time")}
         </div>
         <p className={styles.chartSubtitle}>{t("เวลาตอบสนองเฉลี่ยต่อบริการ · มิลลิวินาที", "Avg latency per service · ms")}</p>
-        {historyError || !hasLatency ? (
+        {!hasLatency ? (
           <div className={styles.chartEmpty}>
             <Zap size={20} className={styles.emptyIcon} aria-hidden="true" focusable="false" />
-            {historyError ?? t("ยังไม่มีข้อมูลเวลาตอบสนอง", "No latency data yet")}
+            {t("ยังไม่มีข้อมูลเวลาตอบสนอง", "No latency data yet")}
           </div>
         ) : (
           <ResponsiveContainer width="100%" height={240}>

@@ -42,3 +42,17 @@ it("builds Thai summaries without treating the service's English diagnostics as 
   }, undefined, "24h", "th");
   expect(diagnostic.incidents[0]).toMatchObject({ message: "Stripe unreachable", messageLang: "en" });
 });
+
+it("does not present a previous range as the selected range", () => {
+  const stripe = { checks: 2, uptimePct: 50, avgLatencyMs: 30, incidents: 1 };
+  const history: HistoryData = { service: "all", range: "24h", bucket: "hour", summary: { stripe }, series: [{ start: status.timestamp, services: { stripe } }] };
+  const different = deriveStatusModel(status, history, "7d");
+  expect(different.chartPoints).toEqual([]);
+  expect(different.incidents).toEqual([]);
+  expect(different.serviceSummaries.find(x => x.service === "stripe")?.uptimePct).toBeNull();
+  expect(deriveStatusModel(status, history, "24h").chartPoints).toHaveLength(1);
+});
+
+it("does not classify system health without a live snapshot", () => {
+  expect(deriveStatusModel(undefined, undefined, "24h").banner).toBe("unknown");
+});
