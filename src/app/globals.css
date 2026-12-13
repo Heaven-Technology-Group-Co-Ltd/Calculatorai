@@ -895,6 +895,7 @@ dialog.m-info-container[open] {
 }
 .search-row input {
   flex: 1;
+  min-inline-size: 0;
   background: none;
   border: none;
   color: var(--text);

@@ -210,6 +210,14 @@
 | Build | TypeScript, scoped ESLint, diff check และ production-shaped Cloudflare Vite build ผ่าน |
 | ขอบเขต | งานนี้แก้ข้อความ/การจัดการ์ดเท่านั้น ไม่เปลี่ยนราคา กฎอนุญาตซื้อ สิทธิ์ auth หรือ billing flag. ยังรอ staging, อุปกรณ์จริง, Safari, screen reader และ Stripe sandbox ตามเช็กลิสต์; ไม่เปิด localhost ไม่ merge/deploy |
 
+## รอบปิดงานเบื้องต้น · 13 ธ.ค. 2026 · หน้าแรก → ค้นหา → คำนวณ → ประวัติ
+
+- **พบซ้ำก่อนแก้:** `b6e121a` เปิดคอมโพเนนต์ `SplashGate → AppShell → HomeHero` ใน Chromium offline ด้วย session จำลอง; ที่ 320/360px ทั้ง TH/EN ป้ายคีย์ลัดล้นกล่องค้นหา ขณะที่ 390/768/1280px ไม่ล้น. สาเหตุคือ flex input มีขนาดขั้นต่ำอัตโนมัติและแย่งพื้นที่ป้าย. งานนี้แก้ด้วย `min-inline-size: 0` ที่ช่องกรอก ไม่ซ่อนคีย์ลัด ไม่เปลี่ยน breakpoint หรือธีม.
+- **เช็กซ้ำ:** 10/10 เฟรม (TH/EN ที่ 320/360/390/768/1280px) เปิด Intro ได้, Ctrl+K โฟกัสช่องค้นหา, คำค้นไม่พบแสดง 0 และล้างแล้วคืนโฟกัส; ที่ 320/360/390/768px เปิดและปิด History แล้วโฟกัสกลับปุ่ม. ทดลองสูตรพื้นที่สี่เหลี่ยมจัตุรัส: ส่งค่าว่างแล้วช่องมีสถานะผิด, ใส่ 7 ได้ 49 ใน live region ครบทั้ง 10 เฟรม. จำลองบัญชีและ API ประวัติ ไม่ใช่หลักฐานบันทึกจริงหรือ screen reader.
+- **ผลถดถอย:** 430/430 เทสต์ (85 ไฟล์), TypeScript และ production-shaped Cloudflare Vite build ผ่าน. ไม่มี localhost, merge หรือ deploy.
+- **รอบปิดงานถัดไป:** ตรวจรวมหน้า /login, /signup, /verify, /reset-password, /status, /purchase, /purchase/success และ /dashboard ด้วย fixture ที่ทำได้ต่อที่ HEAD ล่าสุด ก่อนชี้ว่าขาดสิทธิ์หรืออุปกรณ์จริง. ไม่ถือผล Chromium จำลองแทน Safari/iPhone/Android, NVDA/VoiceOver หรือการยืนยันจากบริการภายนอก.
+- **เกณฑ์ก่อนพร้อม merge:** staging ที่ตรงกับ PR และบัญชีทดสอบผู้ใช้/แอดมินสำหรับ session, ประวัติ, OAuth/อีเมล; Stripe sandbox สำหรับ paid/delayed/cancel, ตรวจสิทธิ์และการต่ออายุ; มือถือจริงและเทคโนโลยีช่วยการเข้าถึงเพื่อยืนยันโฟกัสและประกาศผล. ไม่ใช้ production เป็นทางลัด ไม่อ้างผ่าน WCAG.
+
 ## เช็กลิสต์ปิดงาน UX-01–16
 
 | รายการ | สถานะล่าสุด |
