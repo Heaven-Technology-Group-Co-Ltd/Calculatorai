@@ -131,27 +131,26 @@ export function StatusClient() {
             className={styles.tabs}
             role="tablist"
             aria-label={t("ช่วงเวลา", "Time range")}
-            onKeyDown={(e) => {
-              if (e.key !== "ArrowRight" && e.key !== "ArrowLeft") return;
-              e.preventDefault();
-              const idx = RANGES.findIndex((r) => r.id === range);
-              const next = e.key === "ArrowRight"
-                ? (idx + 1) % RANGES.length
-                : (idx - 1 + RANGES.length) % RANGES.length;
-              setRange(RANGES[next].id);
-              document.getElementById(`status-range-tab-${RANGES[next].id}`)?.focus();
-            }}
           >
-            {RANGES.map((r) => (
+            {RANGES.map((r, index) => (
               <button
                 key={r.id}
                 id={`status-range-tab-${r.id}`}
+                type="button"
                 role="tab"
                 aria-selected={range === r.id}
                 aria-controls="status-range-panel"
                 tabIndex={range === r.id ? 0 : -1}
                 className={`${styles.tab} ${range === r.id ? styles.tabActive : ""}`}
                 onClick={() => setRange(r.id)}
+                onKeyDown={(event) => {
+                  if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+                  event.preventDefault();
+                  const direction = event.key === "ArrowRight" ? 1 : -1;
+                  const nextRange = RANGES[(index + direction + RANGES.length) % RANGES.length].id;
+                  setRange(nextRange);
+                  document.getElementById(`status-range-tab-${nextRange}`)?.focus();
+                }}
               >
                 {statusRanges[lang][r.id]}
               </button>

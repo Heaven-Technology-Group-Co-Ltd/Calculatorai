@@ -69,8 +69,8 @@ function LanguageDropdownInner({
     }
   }, [showLangMenu, handleClickOutside]);
 
-  const handleMenuKeyDown = useCallback(
-    (e: React.KeyboardEvent) => {
+  const handleOptionKeyDown = useCallback(
+    (e: React.KeyboardEvent<HTMLButtonElement>) => {
       if (e.key === "Escape") {
         e.preventDefault();
         setShowLangMenu(false);
@@ -83,7 +83,7 @@ function LanguageDropdownInner({
         ? Array.from(menuRef.current.querySelectorAll<HTMLButtonElement>('[role="option"]'))
         : [];
       if (options.length === 0) return;
-      const current = options.indexOf(document.activeElement as HTMLButtonElement);
+      const current = options.indexOf(e.currentTarget);
       if (e.key === "Home" || e.key === "End") {
         options[e.key === "Home" ? 0 : options.length - 1].focus();
         return;
@@ -127,7 +127,6 @@ function LanguageDropdownInner({
           id={menuId}
           role="listbox"
           aria-label={currentLanguage.label}
-          onKeyDown={handleMenuKeyDown}
           className="lang-dropdown-menu"
         >
           {ALL_LANGS.map(l => (
@@ -135,6 +134,7 @@ function LanguageDropdownInner({
               key={l}
               type="button"
               role="option"
+              onKeyDown={handleOptionKeyDown}
               aria-selected={lang === l}
               tabIndex={-1}
               lang={langInfo[l].tag}
