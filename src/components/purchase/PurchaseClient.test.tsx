@@ -13,7 +13,7 @@ vi.mock("@/lib/auth-client", () => ({
 import { MAX_HISTORY } from "@/lib/calculator-history-store";
 import { PurchaseClient } from "./PurchaseClient";
 
-const render = () => renderToStaticMarkup(<PurchaseClient />);
+const render = () => renderToStaticMarkup(<PurchaseClient checkoutEnabled />);
 
 describe("purchase current plan", () => {
   beforeEach(() => {
@@ -21,6 +21,14 @@ describe("purchase current plan", () => {
     mocks.query = "";
     mocks.guest = false;
     mocks.language = "en";
+  });
+
+  it("shows the plan catalog without purchase controls when checkout is closed", () => {
+    const markup = renderToStaticMarkup(<PurchaseClient />);
+    for (const copy of ["Coming soon", "Payments are not available yet.", "Monthly Pro", "Yearly Premium", "Lifetime Access"]) {
+      expect(markup).toContain(copy);
+    }
+    expect(markup).not.toMatch(/Proceed to Checkout|Due today|type="radio"/);
   });
 
   it("offers every plan to a user without one", () => {
@@ -40,7 +48,7 @@ describe("purchase current plan", () => {
 
   it("falls back to the first upgradable plan when the stored selection is locked", () => {
     mocks.plan.value = "yearly";
-    const markup = renderToStaticMarkup(<PurchaseClient initialSelectedPlan="monthly" />);
+    const markup = renderToStaticMarkup(<PurchaseClient checkoutEnabled initialSelectedPlan="monthly" />);
     expect(markup).toContain("Proceed to Checkout (Lifetime Access • $199)");
   });
 
@@ -71,7 +79,7 @@ describe("purchase current plan", () => {
   it("explains renewal and offers sign-in before checkout when required", () => {
     mocks.guest = true;
     mocks.query = "plan=yearly";
-    const html = renderToStaticMarkup(<PurchaseClient recurringBilling />);
+    const html = renderToStaticMarkup(<PurchaseClient checkoutEnabled recurringBilling />);
     expect(html).toContain("Sign in to continue");
     expect(html).toContain("$79.99 USD every year unless you cancel renewal");
     expect(html).toContain("How to cancel renewal");
@@ -79,7 +87,7 @@ describe("purchase current plan", () => {
 
   it("keeps lifetime one-time even with recurring enabled", () => {
     mocks.query = "plan=lifetime";
-    const html = renderToStaticMarkup(<PurchaseClient recurringBilling />);
+    const html = renderToStaticMarkup(<PurchaseClient checkoutEnabled recurringBilling />);
     expect(html).toContain("No automatic charges");
     expect(html).toContain("No expiry");
     expect(html).not.toContain("How to cancel renewal");
@@ -107,6 +115,6 @@ describe("purchase claims", () => {
     mocks.guest = true;
     mocks.query = "plan=yearly";
     expect(render()).not.toMatch(/33%|Best Value/);
-    expect(renderToStaticMarkup(<PurchaseClient recurringBilling />)).toContain("33% less than 12 monthly charges");
+    expect(renderToStaticMarkup(<PurchaseClient checkoutEnabled recurringBilling />)).toContain("33% less than 12 monthly charges");
   });
 });

@@ -22,6 +22,7 @@ import { getSupabaseAdmin } from "@/lib/supabase-client";
 import { z } from "zod";
 import { createManagedCheckout, createManagedPortal, effectivePlan, readBilling, recurringEnabled } from "@/lib/recurring-billing";
 import { getStripe } from "@/lib/stripe";
+import { newCheckoutEnabled } from "@/lib/payment-checkout-availability";
 
 import { CHECKOUT_PLAN_IDS, canPurchasePlan, getCheckoutPlan,  } from "@/lib/plans";
 import { successResponse, badRequestResponse, badGatewayResponse, serverErrorResponse, unauthorizedResponse, forbiddenResponse, notFoundResponse,  } from "@/lib/api-response";
@@ -75,6 +76,12 @@ export async function POST(request: NextRequest) {
       const portal = await createManagedPortal(session.user.id, origin);
       if (!portal) return notFoundResponse("No billing account");
       return successResponse({ url: portal.url });
+    }
+    if (!newCheckoutEnabled()) {
+      return NextResponse.json(
+        { success: false, error: "Paid plans are not available yet." },
+        { status: 503 },
+      );
     }
     if ((await readMaintenanceState()).maintenanceMode) {
       return MaintenanceResponse.json({ success: false, error: "System is currently under maintenance" }, { status: 503 });

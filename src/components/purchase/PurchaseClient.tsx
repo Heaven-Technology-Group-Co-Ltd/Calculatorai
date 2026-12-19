@@ -43,7 +43,11 @@ const plans = [
   },
 ] as const;
 
-export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBilling = false }: { initialSelectedPlan?: string; recurringBilling?: boolean } = {}) {
+export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBilling = false, checkoutEnabled = false }: {
+  initialSelectedPlan?: string;
+  recurringBilling?: boolean;
+  checkoutEnabled?: boolean;
+} = {}) {
   const router = useRouter();
   const searchParams = useSearchParams();
   const isCanceled = searchParams.get("canceled") === "true";
@@ -78,7 +82,7 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
   const [error, setError] = useState<{ kind: "checkout" | "billing"; detail?: string } | null>(null);
 
   const handlePurchase = useCallback(async (planId: CheckoutPlanId) => {
-    if (isPending || !canPurchasePlan(currentPlan, planId)) return;
+    if (!checkoutEnabled || isPending || !canPurchasePlan(currentPlan, planId)) return;
     if (requiresSignIn) {
       router.push(`/login?purchasePlan=${planId}`);
       return;
@@ -101,7 +105,7 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
 
       setLoading(false);
     }
-  }, [currentPlan, isPending, requiresSignIn, router]);
+  }, [checkoutEnabled, currentPlan, isPending, requiresSignIn, router]);
 
   const manageBilling = async () => {
     setError(null);
@@ -125,7 +129,7 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
       </Link>
 
       {/* ── Canceled Banner ── */}
-      {isCanceled && (
+      {checkoutEnabled && isCanceled && (
         <div className={styles.canceledBanner} role="status">
           <AlertCircle size={18} className={styles.canceledIcon} />
           <span>
@@ -146,6 +150,16 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
           : `Signed-in accounts can view up to ${MAX_HISTORY} recent calculations without buying a plan.`}</p>
       </div>
 
+      {!checkoutEnabled && (
+        <div className={styles.canceledBanner} role="status">
+          <span>
+            <strong>{lang === "th" ? "เร็ว ๆ นี้" : "Coming soon"}</strong>
+            {" · "}
+            {lang === "th" ? "ยังไม่เปิดรับชำระเงิน" : "Payments are not available yet."}
+          </span>
+        </div>
+      )}
+
       {recurringBilling && (
         <div className={styles.header}>
           <p>{lang === "th"
@@ -161,14 +175,17 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
 
       {/* ── Plans Grid ── */}
       <fieldset className={styles.planPicker}>
-        <legend>{lang === "th" ? "เลือกแพ็กเกจ" : "Choose a plan"}</legend>
+        <legend>{checkoutEnabled
+          ? (lang === "th" ? "เลือกแพ็กเกจ" : "Choose a plan")
+          : (lang === "th" ? "เปรียบเทียบแพ็กเกจ" : "Compare plans")
+        }</legend>
         <div className={styles.planGrid}>
         {plans.map(pkg => {
           const Icon = pkg.icon;
           const isCurrent = pkg.id === currentPlan;
           const purchasable = isPurchasable(pkg.id);
           const locked = isCurrent || !purchasable;
-          const isActive = !locked && effectiveSelectedPlan === pkg.id;
+          const isActive = checkoutEnabled && !locked && effectiveSelectedPlan === pkg.id;
           const planName = pkg.name[lang];
           const billing = getCheckoutPlan(pkg.id);
           const renews = recurringBilling && billing.interval !== "lifetime";
@@ -190,7 +207,7 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
                 transform: isActive ? "scale(0.97)" : "scale(1)",
               }}
             >
-              <input
+              {checkoutEnabled && <input
                 type="radio"
                 id={`purchase-plan-${pkg.id}`}
                 name="purchase-plan"
@@ -201,7 +218,7 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
                 onChange={() => setSelectedPlan(pkg.id)}
                 aria-label={planName}
                 aria-describedby={`purchase-price-${pkg.id} purchase-access-${pkg.id}`}
-              />
+              />}
               {/* ── Current Plan Badge ── */}
               {isCurrent && (
                 <span className={styles.currentPlanBadge}>
@@ -256,7 +273,7 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
               </div>
 
               {/* ── Select Card CTA (F-21) ── */}
-              <label
+              {checkoutEnabled && <label
                 htmlFor={`purchase-plan-${pkg.id}`}
                 className={`${styles.selectCardBtn} ${isActive ? styles.selectedCardBtn : ""}`}
               >
@@ -275,7 +292,7 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
                 ) : (
                   lang === "th" ? `เลือก ${planName}` : `Select ${planName}`
                 )}
-              </label>
+              </label>}
             </div>
           );
         })}
@@ -283,7 +300,7 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
       </fieldset>
 
       {/* ── Single Checkout CTA (F-21) ── */}
-      {(() => {
+      {checkoutEnabled && (() => {
         const activePlan = plans.find((p) => p.id === effectiveSelectedPlan);
         const aName = activePlan ? activePlan.name[lang] : "";
         const billing = activePlan ? getCheckoutPlan(activePlan.id) : null;

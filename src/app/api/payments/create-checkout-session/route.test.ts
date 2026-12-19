@@ -46,10 +46,20 @@ describe("POST /api/payments/create-checkout-session", () => {
     mocks.getSessionFromRequest.mockResolvedValue(null);
     mocks.userPlan.value = null;
     process.env.NEXT_PUBLIC_APP_URL = "https://app.example";
+    vi.stubEnv("CALCULATORAI_NEW_CHECKOUT_ENABLED", "true");
   });
 
   afterEach(() => {
     delete process.env.NEXT_PUBLIC_APP_URL;
+    vi.unstubAllEnvs();
+  });
+
+  it.each([undefined, "false", "TRUE"])("never starts Stripe when the checkout switch is %s", async (value) => {
+    vi.stubEnv("CALCULATORAI_NEW_CHECKOUT_ENABLED", value);
+    const response = await POST(post("app.example", "https://app.example/paid", "https://app.example/cancel"));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ success: false, error: "Paid plans are not available yet." });
+    expect(mocks.getStripe).not.toHaveBeenCalled();
   });
 
   it("rejects checkout during maintenance", async () => {
@@ -120,9 +130,10 @@ describe("owned-plan guard", () => {
     mocks.quota.mockResolvedValue({ allowed: true, remaining: 19, retryAfter: 0 });
     mocks.getSessionFromRequest.mockResolvedValue(signedIn);
     process.env.NEXT_PUBLIC_APP_URL = "https://app.example";
+    vi.stubEnv("CALCULATORAI_NEW_CHECKOUT_ENABLED", "true");
   });
 
-  afterEach(() => vi.clearAllMocks());
+  afterEach(() => { vi.clearAllMocks(); vi.unstubAllEnvs(); });
 
   it("rejects re-buying the owned plan with 409", async () => {
     mocks.userPlan.value = "lifetime";
@@ -151,6 +162,7 @@ describe("managed billing route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("STRIPE_RECURRING_ENABLED", "true");
+    vi.stubEnv("CALCULATORAI_NEW_CHECKOUT_ENABLED", "true");
     vi.stubEnv("NEXT_PUBLIC_APP_URL", "https://app.example");
     mocks.maintenance.mockResolvedValue({ maintenanceMode: false });
     mocks.quota.mockResolvedValue({ allowed: true, remaining: 19, retryAfter: 0 });
@@ -168,6 +180,13 @@ describe("managed billing route", () => {
 
   it("requires account ownership for recurring checkout and portal", async () => {
     expect((await POST(post("app.example", "https://app.example/paid", "https://app.example/cancel"))).status).toBe(401);
+    expect((await POST(manage("https://app.example"))).status).toBe(401);
+    expect(mocks.create).not.toHaveBeenCalled();
+  });
+
+  it("closes recurring checkout without changing the billing portal authorization", async () => {
+    vi.stubEnv("CALCULATORAI_NEW_CHECKOUT_ENABLED", undefined);
+    expect((await POST(post("app.example", "https://app.example/paid", "https://app.example/cancel"))).status).toBe(503);
     expect((await POST(manage("https://app.example"))).status).toBe(401);
     expect(mocks.create).not.toHaveBeenCalled();
   });
