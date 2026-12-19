@@ -14,9 +14,10 @@ interface ConfirmModalProps {
   lang: Lang;
   title?: string;
   message?: string;
+  confirmLabel?: string;
 }
 
-export function ConfirmModal({ show, onClose, onConfirm, lang, title, message }: ConfirmModalProps) {
+export function ConfirmModal({ show, onClose, onConfirm, lang, title, message, confirmLabel }: ConfirmModalProps) {
 
   const { dialogRef, dialogProps } = useDialog({ open: show, onClose });
 
@@ -49,7 +50,7 @@ return (
             {lang === "th" ? "ยกเลิก" : "Cancel"}
           </button>
           <button type="button" className="confirm-btn-p" onClick={onConfirm}>
-            {uiTranslations.clearAll[lang]}
+            {confirmLabel ?? uiTranslations.clearAll[lang]}
           </button>
         </div>
       </div>

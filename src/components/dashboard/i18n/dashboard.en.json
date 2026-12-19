@@ -66,6 +66,7 @@
   "dashboard.finance.refunds.title": "Recent Refunds",
   "dashboard.finance.refunds.empty": "No refunds",
 
+  "dashboard.filter.dateRange": "Date range",
   "dashboard.filter.last7days": "7 days",
   "dashboard.filter.last30days": "30 days",
   "dashboard.filter.last90days": "90 days",

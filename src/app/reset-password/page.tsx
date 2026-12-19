@@ -3,7 +3,7 @@ import ResetPasswordClient from "@/components/ResetPasswordClient";
 
 export const metadata: Metadata = {
   title: "ตั้งรหัสผ่านใหม่ | Reset Password",
-  description: "ตั้งค่ารหัสผ่านใหม่สำหรับบัญชี Premium Math Calculator ของคุณ",
+  description: "ตั้งค่ารหัสผ่านใหม่สำหรับบัญชี Calculatorai ของคุณ",
 };
 
 export default function ResetPasswordPage() {

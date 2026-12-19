@@ -56,6 +56,7 @@ describe("GET /api/payments/status", () => {
       status: "complete",
       paymentStatus: "paid",
       amountTotal: 999,
+      currency: "usd",
     });
     expect(JSON.stringify(body)).not.toContain("buyer@example.com");
   });

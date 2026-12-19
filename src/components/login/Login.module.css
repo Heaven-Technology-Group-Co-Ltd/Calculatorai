@@ -6,6 +6,7 @@
 /* ── Page Shell ── */
 .shell {
   min-height: 100vh;
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -45,7 +46,7 @@
   font-size: var(--fs-6);
   font-weight: 700;
   color: var(--primary);
-  margin-top: 2px;
+  margin: 2px 0 0;
   letter-spacing: 0.02em;
 }
 
@@ -73,11 +74,13 @@
 .field {
   margin-bottom: var(--space-20);
 }
-.forgotLink { color: var(--primary); cursor: pointer; font-size: var(--fs-1); padding: 0; }
+.forgotLink { display: inline-flex; align-items: center; min-height: var(--tap-target-mobile); color: var(--primary); cursor: pointer; font-size: var(--fs-1); padding: 0; }
 .passwordToggle { display: flex; align-items: center; color: var(--text-secondary); cursor: pointer; padding: var(--space-4); }
 .forgotForm { display: flex; flex-direction: column; gap: var(--space-12); }
 .messageActions { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; }
 .resendWrap { margin-top: var(--space-4); }
+.resendError { color: var(--error); font-weight: 500; }
+.resendButton[aria-disabled="true"] { opacity: 0.7; cursor: default; }
 .resendStatus { color: var(--success); font-weight: 500; }
 .resendButton { background: none; border: none; color: var(--primary); cursor: pointer; text-decoration: underline; padding: 0; font-size: var(--fs-1); font-weight: 600; }
 .forgotSentWrap { display: flex; flex-direction: column; gap: var(--space-16); }
@@ -108,7 +111,7 @@
 
 .input::placeholder {
   color: var(--text-secondary);
-  opacity: 0.5;
+  opacity: 1;
 }
 
 .input:focus {
@@ -280,12 +283,10 @@
    ══════════════════════════════════════════════════ */
 @media (max-width: 640px) {
   .shell {
-    padding: var(--space-16) var(--space-12);
-    padding-bottom: calc(var(--space-16) + var(--space-80)); /* bottom nav clearance */
+    padding: clamp(var(--space-12), 3.5vw, var(--space-16)) var(--space-12);
   }
 
   .card {
-    max-width: 100%;
     border-radius: 14px;
   }
 
@@ -298,7 +299,7 @@
   }
 
   .body {
-    padding: var(--space-20) var(--space-16) var(--space-16);
+    padding: var(--space-20) clamp(var(--space-12), 3.5vw, var(--space-16)) var(--space-16);
   }
 
   .input {
@@ -403,63 +404,5 @@
   .forgotBtn {
     font-size: var(--fs-2);
     padding: var(--space-12) var(--space-16);
-  }
-}
-
-/* ══════════════════════════════════════════════════
-   Responsive — ≤400px (small phone)
-   ══════════════════════════════════════════════════ */
-@media (max-width: 640px) {
-  .shell {
-    padding: var(--space-12) var(--space-12);
-    padding-bottom: calc(var(--space-12) + var(--space-80));
-  }
-
-  .card {
-    border-radius: 12px;
-  }
-
-  .display {
-    padding: var(--space-12) var(--space-16);
-  }
-
-  .displayStatus {
-    font-size: var(--fs-4);
-  }
-
-  .displayPrompt {
-    font-size: var(--fs-1);
-  }
-
-  .body {
-    padding: var(--space-16) var(--space-12) var(--space-16);
-  }
-
-  .label {
-    font-size: var(--fs-1);
-  }
-
-  .input {
-    padding: var(--space-12) var(--space-12);
-    font-size: var(--fs-2);
-    border-radius: 8px;
-  }
-
-  .submitBtn {
-    padding: var(--space-12);
-    font-size: var(--fs-3);
-    border-radius: 8px;
-    margin-top: var(--space-16);
-  }
-
-  .googleBtn {
-    padding: var(--space-12);
-    font-size: var(--fs-2);
-    border-radius: 8px;
-  }
-
-  .messageBox {
-    font-size: var(--fs-2);
-    padding: var(--space-8) var(--space-12);
   }
 }

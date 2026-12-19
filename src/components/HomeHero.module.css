@@ -1,1 +1,27 @@
 .searchIcon { flex-shrink: 0; opacity: 0.35; }
+
+.activeFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
+}
+.filterButton {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  max-width: 100%;
+  min-height: var(--tap-target-mobile);
+  padding: var(--space-4) var(--space-12);
+  border: 1px solid var(--ursa-primary-alpha-20);
+  border-radius: var(--radius-sm);
+  background: var(--ursa-primary-alpha-06);
+  color: var(--text);
+  font-size: var(--fs-2);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.filterButton svg { flex-shrink: 0; }
+.filterButton:hover { background: var(--ursa-primary-alpha-12); }
+.filterButton:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
