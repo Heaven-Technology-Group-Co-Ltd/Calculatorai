@@ -25,16 +25,15 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     const { data: user, error } = await supabase.from("users").select(USER_SAFE_SELECT_COLUMNS).eq("id", id).single();
     if (error) throw new Error(error.message);
 
-    const { data: sub } = await supabase.from("subscriptions").select("plan, status, amount_monthly").eq("user_id", id).eq("status", "active").limit(1).single();
-
-    const { count: totalCalcs } = await supabase.from("formula_usage").select("*", { count: "exact", head: true }).eq("user_id", id);
-
-    const { data: formulas } = await supabase.from("formula_usage").select("formula_id").eq("user_id", id);
+    // These reads only depend on the verified target ID, not on each other.
+    const [{ data: sub }, { count: totalCalcs }, { data: formulas }] = await Promise.all([
+      supabase.from("subscriptions").select("plan, status, amount_monthly").eq("user_id", id).eq("status", "active").limit(1).single(),
+      supabase.from("formula_usage").select("*", { count: "exact", head: true }).eq("user_id", id),
+      supabase.from("formula_usage").select("formula_id").eq("user_id", id),
+    ]);
     const fc: Record<string, number> = {};
     for (const r of formulas ?? []) fc[r.formula_id] = (fc[r.formula_id] || 0) + 1;
     const topFormula = Object.entries(fc).sort((a, b) => b[1] - a[1])[0];
-
-
 
     return successResponse({
       ...user,
