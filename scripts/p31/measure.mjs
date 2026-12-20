@@ -34,13 +34,14 @@ async function location() {
 }
 
 async function verifyIsolation(host) {
-  const { code, body } = await request(host, "/__staging/isolation");
+  const { code, body, headers } = await request(host, "/__staging/isolation");
   const gate = JSON.parse(body);
   const allowed = host === candidate ? gate.mode === "qa-reader" :
     gate.mode === "restricted" && gate.stripe === "test";
   if (code !== 200 || gate.isolated !== true || !allowed) {
     throw new Error("Staging isolation failed");
   }
+  return headers["cf-ray"]?.split("-").at(-1);
 }
 
 function cacheStatus(header = "") {
@@ -87,9 +88,24 @@ async function run() {
   const save = () => writeFileSync("na-samples.json", JSON.stringify(record));
   save();
   if (!["US", "CA", "MX"].includes(start.country)) return;
-  await Promise.all([verifyIsolation(control), verifyIsolation(candidate)]);
+  const [, edge] = await Promise.all([verifyIsolation(control), verifyIsolation(candidate)]);
+  const rounds = process.env.P31_COVERAGE === "1" ? coverage(edge) : 510;
+  record.preflightEdge = edge;
+  save();
+  await collect(rounds, save);
+  record.end = await location();
+  save();
+  if (record.end.country !== start.country) throw new Error("Runner geography changed");
+}
+
+function coverage(edge) {
+  if (edge === "ORD") return 510;
+  return ["MSP", "ATL"].includes(edge) ? 1020 : 0;
+}
+
+async function collect(rounds, save) {
   let next = performance.now();
-  for (let round = 0; round < 510; round++) {
+  for (let round = 0; round < rounds; round++) {
     if (round) await sleep(Math.max(0, next - performance.now()));
     next = performance.now() + 2300;
     const pair = await Promise.all([measure(control), measure(candidate)]);
@@ -98,9 +114,6 @@ async function run() {
     if (pair.some(sample => unsafe(sample) || sample.code === 429)) throw new Error("Stop gate triggered");
     if (samples.slice(-10).filter(s => s.code !== 200).length >= 3) throw new Error("Repeated failures");
   }
-  record.end = await location();
-  save();
-  if (record.end.country !== start.country) throw new Error("Runner geography changed");
 }
 
 run().catch(error => {
