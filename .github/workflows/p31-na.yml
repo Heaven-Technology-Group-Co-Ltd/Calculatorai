@@ -1,0 +1,36 @@
+name: P3.1 paired staging probe
+on:
+  push:
+    branches: [perf/p3-1-edge-cache]
+    paths: [".github/workflows/p31-na.yml", "scripts/p31/measure.mjs"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p31-na-staging
+  cancel-in-progress: false
+
+jobs:
+  sample:
+    if: github.ref == 'refs/heads/perf/p3-1-edge-cache'
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        probe: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Measure the isolated staging endpoint
+        run: node scripts/p31/measure.mjs
+      - uses: actions/upload-artifact@v6
+        if: always()
+        with:
+          name: staging-na-${{ matrix.probe }}
+          path: na-samples.json
+          retention-days: 7
+          if-no-files-found: error

@@ -1,0 +1,10 @@
+name = "calculatorai-staging-p31"
+main = "src/p31.ts"
+compatibility_date = "2026-12-02"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+preview_urls = false
+
+[vars]
+STATUS_TIMING = "1"
+QA_ORIGIN = "https://bbsqdzlzusljoglencmn.supabase.co"
