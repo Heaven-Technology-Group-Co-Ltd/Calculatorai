@@ -87,9 +87,11 @@ async function run() {
   const record = { start, samples };
   const save = () => writeFileSync("na-samples.json", JSON.stringify(record));
   save();
-  if (!["US", "CA", "MX"].includes(start.country)) return;
+  const bangkok = process.argv.includes("--bkk");
+  const allowed = bangkok ? ["TH"] : ["US", "CA", "MX"];
+  if (!allowed.includes(start.country)) throw new Error("Probe outside requested region");
   const [, edge] = await Promise.all([verifyIsolation(control), verifyIsolation(candidate)]);
-  const rounds = process.env.P31_COVERAGE === "1" ? coverage(edge) : 510;
+  const rounds = bangkok ? 1020 : plannedRounds(edge);
   record.preflightEdge = edge;
   save();
   await collect(rounds, save);
@@ -98,7 +100,8 @@ async function run() {
   if (record.end.country !== start.country) throw new Error("Runner geography changed");
 }
 
-function coverage(edge) {
+function plannedRounds(edge) {
+  if (process.env.P31_COVERAGE !== "1") return 510;
   if (edge === "ORD") return 510;
   return ["MSP", "ATL"].includes(edge) ? 1020 : 0;
 }

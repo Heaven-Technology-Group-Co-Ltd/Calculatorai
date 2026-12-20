@@ -6,6 +6,7 @@ const geo = z.object({ country: z.enum(["US", "CA", "MX", "TH"]), colo: z.string
 const plans = {
   edge: { probes: 12, rounds: 510 },
   shared: { probes: 20, rounds: 510 },
+  coverage: { probes: 24 },
   bkk: { probes: 1, rounds: 1020 },
 };
 const duration = z.number().nonnegative();
@@ -19,11 +20,17 @@ const row = z.object({
 });
 const batch = z.object({ start: geo, end: geo, samples: z.array(row) });
 
+function expectedRounds(mode, edge) {
+  if (mode !== "coverage") return plans[mode].rounds;
+  if (edge === "ORD") return 510;
+  return ["MSP", "ATL"].includes(edge) ? 1020 : 0;
+}
+
 function parseRunner(root, probe, mode) {
   const raw = JSON.parse(readFileSync(join(root, probe, "na-samples.json"), "utf8"));
   const { start, end, samples } = batch.parse(raw);
   if ((start.country === "TH") !== (mode === "bkk")) throw new Error("Unexpected geography");
-  if (samples.length !== 2 * plans[mode].rounds) throw new Error("Incomplete runner");
+  if (samples.length !== 2 * expectedRounds(mode, raw.preflightEdge)) throw new Error("Incomplete runner");
   if (start.country !== end.country) throw new Error("Location changed");
   return samples.map((s, i) => {
     const expected = i % 2 ? "p31" : "p3";
@@ -82,11 +89,15 @@ function compare(samples) {
   return { p3: summarize(control), p31: summarize(candidate) };
 }
 
-function analyze(mode) {
+function records(mode) {
   const root = join(".wrangler/p31", mode);
   const probes = readdirSync(root).filter(name => /^staging-na-\d+$/.test(name));
   if (probes.length !== plans[mode].probes) throw new Error("Missing runner");
-  const samples = probes.flatMap(name => parseRunner(root, name, mode));
+  return probes.flatMap(name => parseRunner(root, name, mode));
+}
+
+function analyze(mode) {
+  const samples = mode === "combined" ? [...records("shared"), ...records("coverage")] : records(mode);
   const first = samples.map(s => s.utc).sort();
   const mismatched = samples.filter((s, i) => i % 2 && s.edge !== samples[i - 1].edge);
   const groups = Object.groupBy(samples, s => s.edge ?? "unknown");
@@ -97,5 +108,5 @@ function analyze(mode) {
   };
 }
 
-const mode = z.enum(["edge", "shared", "bkk"]).parse(process.argv[2]);
+const mode = z.enum(["edge", "shared", "bkk", "coverage", "combined"]).parse(process.argv[2]);
 process.stdout.write(JSON.stringify(analyze(mode), null, 2) + "\n");
