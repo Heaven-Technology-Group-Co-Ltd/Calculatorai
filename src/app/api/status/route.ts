@@ -11,7 +11,8 @@ import { readMaintenanceState } from "@/lib/admin/state";
 import { successResponse, serverErrorResponse } from "@/lib/api-response";
 import { getClientIpFromHeaders } from "@/lib/client-ip";
 import { createBurstLimiter } from "@/lib/burst-limiter";
-import { getRuntimeHealth } from "@/lib/runtime-health";
+import { collectChecks } from "@/lib/status/probes";
+import { snapshotResponse } from "@/lib/status/snapshot-reader";
 import { StatusTiming } from "@/lib/status/status-timing";
 import { SERVICES, type ServiceKey as Service, type ServiceCheck, type ServiceRangeStats, type RangeStats } from "@/lib/status/status-model";
 
@@ -24,92 +25,6 @@ const RANGE_MS = {
 } as const;
 
 const round1 = (n: number) => Math.round(n * 10) / 10;
-
-// Static, service-specific messages only — upstream error text (PostgREST,
-// Stripe SDK, socket errors) must not reach the public status page; details stay in server logs.
-function fail(start: number, err: unknown, message: string): ServiceCheck {
-  console.error("[Status] Check failed:", err);
-  return {
-    status: "error",
-    latencyMs: Date.now() - start,
-    message,
-  };
-}
-
-function withTimeout<T>(promise: Promise<T> | PromiseLike<T>, ms: number, message: string): Promise<T> {
-  return Promise.race([
-    Promise.resolve(promise),
-    new Promise<T>((_, reject) => setTimeout(() => reject(new Error(message)), ms)),
-  ]);
-}
-
-let emailProbeCache: { check: ServiceCheck; at: number } | null = null;
-const EMAIL_PROBE_TTL = 60_000;
-let stripeCache: { result: ServiceCheck; at: number } | null = null;
-const STRIPE_TTL = 60_000;
-
-async function checkSupabase(db: SupabaseClient): Promise<ServiceCheck> {
-  const start = Date.now();
-  try {
-    const { error } = await withTimeout(
-      db.from("health_checks").select("id").limit(1),
-      3_000,
-      "Supabase timeout",
-    );
-    if (error) throw error;
-    return { status: "ok", latencyMs: Date.now() - start };
-  } catch (err) {
-    return fail(start, err, "Database connection failed");
-  }
-}
-
-async function checkStripe(timing: StatusTiming): Promise<ServiceCheck> {
-  if (stripeCache && Date.now() - stripeCache.at < STRIPE_TTL) {
-    timing.mark("stripe_hit");
-    return stripeCache.result;
-  }
-  const start = Date.now();
-  let result: ServiceCheck;
-  try {
-    const { getStripe } = await import("@/lib/stripe");
-    await withTimeout(getStripe().balance.retrieve(), 3_000, "Stripe timeout");
-    result = { status: "ok", latencyMs: Date.now() - start };
-  } catch (err) {
-    result = fail(start, err, "Stripe API unreachable");
-  }
-  stripeCache = { result, at: Date.now() };
-  return result;
-}
-
-async function checkEmail(timing: StatusTiming): Promise<ServiceCheck> {
-  if (emailProbeCache && Date.now() - emailProbeCache.at < EMAIL_PROBE_TTL) {
-    timing.mark("email_hit");
-    return emailProbeCache.check;
-  }
-  const start = Date.now();
-  let check: ServiceCheck;
-  try {
-    if (!process.env.EMAIL_API_KEY?.trim()) return { status: "error", latencyMs: 0, message: "Email API not configured" };
-    const response = await fetch("https://api.resend.com", { signal: AbortSignal.timeout(3_000) });
-    if (!response.ok) throw new Error(`Email API returned ${response.status}`);
-    check = { status: "ok", latencyMs: Date.now() - start, message: "API reachable; email delivery not verified" };
-  } catch (err) {
-    check = fail(start, err, "Email API unreachable");
-  }
-  emailProbeCache = { check, at: Date.now() };
-  return check;
-}
-
-// In-process runtime probe. A serverless function must not call its own HTTP
-// endpoint: the nested invocation added a cold-start hop and read a stale env
-// name (NEXT_PUBLIC_URL), so the check reported "unreachable" on a healthy app.
-function checkNextjs(): ServiceCheck {
-  const start = Date.now();
-  const { ok } = getRuntimeHealth();
-  return ok
-    ? { status: "ok", latencyMs: Date.now() - start }
-    : { status: "error", latencyMs: Date.now() - start, message: "Runtime uptime unavailable" };
-}
 
 function summarize(
   rows: { service: string; status: string; latency_ms: number }[],
@@ -190,23 +105,6 @@ const STATUS_TTL = 30_000;
 // it exists to protect, and it would add the round trip it is meant to save.
 const takeStatusSlot = createBurstLimiter({ max: 30, windowMs: 60_000, maxClients: 5_000 });
 
-async function collectChecks(db: SupabaseClient, timing: StatusTiming): Promise<Record<Service, ServiceCheck>> {
-  const [supabaseCheck, stripeCheck, smtpCheck] = await Promise.all([
-    timing.measure("db", () => checkSupabase(db)),
-    timing.measure("stripe", () => checkStripe(timing)),
-    timing.measure("email", () => checkEmail(timing)),
-  ]);
-  const stopRuntime = timing.start("runtime");
-  const nextjs = checkNextjs();
-  stopRuntime();
-  return {
-    supabase: supabaseCheck,
-    stripe: stripeCheck,
-    smtp: smtpCheck,
-    nextjs,
-  };
-}
-
 let lastPruneAt = 0;
 
 async function pruneIfDue(db: SupabaseClient, timing: StatusTiming, start: number) {
@@ -266,6 +164,7 @@ export async function GET(request: Request) {
     const stopClient = timing.start("client");
     const db = getSupabaseAdmin();
     stopClient();
+    if (process.env.STATUS_SOURCE === "scheduled") return await snapshotResponse(db, timing, start);
     const state = await timing.measure("maintenance", () =>
       readMaintenanceState((marker) => timing.mark(marker)));
     const snapshot = await readSnapshot(db, timing, start);

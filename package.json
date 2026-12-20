@@ -20,7 +20,7 @@
     "guardrails": "vitest run src/lib/quality-gates.test.ts",
     "dev:vinext": "vite dev --port 3001",
     "build:vinext": "cross-env NODE_ENV=production vite build",
-    "deploy:staging": "pnpm build:vinext && wrangler deploy --config dist/server/wrangler.json",
+    "deploy:staging": "cross-env CF_WORKER_CONFIG=wrangler.staging.toml pnpm build:vinext && wrangler deploy --name calculatorai-staging --config dist/server/wrangler.json",
     "build:cloudflare-production": "cross-env CF_WORKER_CONFIG=wrangler.production.toml NODE_ENV=production vite build",
     "start:vinext": "vite preview",
     "deploy:vinext": "vinext-cloudflare deploy",

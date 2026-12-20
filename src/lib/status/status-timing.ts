@@ -1,4 +1,4 @@
-type Stage = "guard" | "client" | "maintenance" | "prune" | "probes" | "db" |
+type Stage = "snapshot_read" | "guard" | "client" | "maintenance" | "prune" | "probes" | "db" |
   "stripe" | "email" | "runtime" | "insert" | "stats_read" | "stats_compute" | "json";
 type Marker = "first_request" | "snapshot_hit" | "snapshot_miss" | "maintenance_hit" |
   "stripe_hit" | "email_hit" | "stats_hit" | "stats_error" | "insert_error" | "prune_error" |
