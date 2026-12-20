@@ -12,6 +12,7 @@ import { successResponse, serverErrorResponse } from "@/lib/api-response";
 import { getClientIpFromHeaders } from "@/lib/client-ip";
 import { createBurstLimiter } from "@/lib/burst-limiter";
 import { getRuntimeHealth } from "@/lib/runtime-health";
+import { StatusTiming } from "@/lib/status/status-timing";
 import { SERVICES, type ServiceKey as Service, type ServiceCheck, type ServiceRangeStats, type RangeStats } from "@/lib/status/status-model";
 
 export const dynamic = "force-dynamic";
@@ -47,7 +48,7 @@ const EMAIL_PROBE_TTL = 60_000;
 let stripeCache: { result: ServiceCheck; at: number } | null = null;
 const STRIPE_TTL = 60_000;
 
-async function checkSupabase(db: SupabaseClient<any>): Promise<ServiceCheck> {
+async function checkSupabase(db: SupabaseClient): Promise<ServiceCheck> {
   const start = Date.now();
   try {
     const { error } = await withTimeout(
@@ -62,8 +63,11 @@ async function checkSupabase(db: SupabaseClient<any>): Promise<ServiceCheck> {
   }
 }
 
-async function checkStripe(): Promise<ServiceCheck> {
-  if (stripeCache && Date.now() - stripeCache.at < STRIPE_TTL) return stripeCache.result;
+async function checkStripe(timing: StatusTiming): Promise<ServiceCheck> {
+  if (stripeCache && Date.now() - stripeCache.at < STRIPE_TTL) {
+    timing.mark("stripe_hit");
+    return stripeCache.result;
+  }
   const start = Date.now();
   let result: ServiceCheck;
   try {
@@ -77,8 +81,11 @@ async function checkStripe(): Promise<ServiceCheck> {
   return result;
 }
 
-async function checkEmail(): Promise<ServiceCheck> {
-  if (emailProbeCache && Date.now() - emailProbeCache.at < EMAIL_PROBE_TTL) return emailProbeCache.check;
+async function checkEmail(timing: StatusTiming): Promise<ServiceCheck> {
+  if (emailProbeCache && Date.now() - emailProbeCache.at < EMAIL_PROBE_TTL) {
+    timing.mark("email_hit");
+    return emailProbeCache.check;
+  }
   const start = Date.now();
   let check: ServiceCheck;
   try {
@@ -136,27 +143,32 @@ function summarize(
 }
 
 async function buildStats(
-  db: SupabaseClient<any>,
+  timing: StatusTiming,
+  db: SupabaseClient,
 ): Promise<Record<keyof typeof RANGE_MS, RangeStats>> {
   let rows: { service: string; status: string; latency_ms: number; created_at: string }[] = [];
   try {
-    const { data } = await db
+    const { data: history, error } = await timing.measure("stats_read", () => db
       .from("health_checks")
       .select("service,status,latency_ms,created_at")
       .gte("created_at", new Date(Date.now() - RANGE_MS["30d"]).toISOString())
       .order("created_at", { ascending: false })
       // ponytail: capped scan fine at status-page traffic; move to SQL rpc when volume grows.
-      .limit(10_000);
-    rows = data ?? [];
+      .limit(10_000));
+    if (error) timing.mark("stats_error");
+    rows = history ?? [];
   } catch (err) {
+    timing.mark("stats_error");
     console.error("[Status] Stats query failed:", err);
   }
 
+  const stopCompute = timing.start("stats_compute");
   const out = {} as Record<keyof typeof RANGE_MS, RangeStats>;
   for (const [range, ms] of Object.entries(RANGE_MS) as [keyof typeof RANGE_MS, number][]) {
     const cutoff = Date.now() - ms;
     out[range] = summarize(rows.filter((r) => new Date(r.created_at).getTime() >= cutoff));
   }
+  stopCompute();
   return out;
 }
 
@@ -178,70 +190,90 @@ const STATUS_TTL = 30_000;
 // it exists to protect, and it would add the round trip it is meant to save.
 const takeStatusSlot = createBurstLimiter({ max: 30, windowMs: 60_000, maxClients: 5_000 });
 
-async function collectChecks(db: SupabaseClient<any>): Promise<Record<Service, ServiceCheck>> {
+async function collectChecks(db: SupabaseClient, timing: StatusTiming): Promise<Record<Service, ServiceCheck>> {
   const [supabaseCheck, stripeCheck, smtpCheck] = await Promise.all([
-    checkSupabase(db),
-    checkStripe(),
-    checkEmail(),
+    timing.measure("db", () => checkSupabase(db)),
+    timing.measure("stripe", () => checkStripe(timing)),
+    timing.measure("email", () => checkEmail(timing)),
   ]);
+  const stopRuntime = timing.start("runtime");
+  const nextjs = checkNextjs();
+  stopRuntime();
   return {
     supabase: supabaseCheck,
     stripe: stripeCheck,
     smtp: smtpCheck,
-    nextjs: checkNextjs(),
+    nextjs,
   };
 }
 
 let lastPruneAt = 0;
 
+async function pruneIfDue(db: SupabaseClient, timing: StatusTiming, start: number) {
+  if (start - lastPruneAt < 3_600_000) return;
+  lastPruneAt = start;
+  const { error } = await timing.measure("prune", () => db.rpc("prune_old_health_checks"));
+  if (!error) return;
+  timing.mark("prune_error");
+  if (error.code !== "PGRST202" && error.code !== "42883") console.error("[Status] Prune failed:", error);
+}
+
+async function readSnapshot(db: SupabaseClient, timing: StatusTiming, start: number) {
+  if (probesCache && start - probesCache.at < STATUS_TTL) {
+    timing.mark("snapshot_hit");
+    return probesCache;
+  }
+  timing.mark("snapshot_miss");
+  await pruneIfDue(db, timing, start);
+  const checks = await timing.measure("probes", () => collectChecks(db, timing));
+  const { error } = await timing.measure("insert", () => db.from("health_checks").insert(
+    (Object.entries(checks) as [Service, ServiceCheck][]).map(([service, check]) => ({
+      service,
+      status: check.status,
+      latency_ms: check.latencyMs,
+      details: check.message ? { message: check.message } : {},
+    })),
+  ));
+  if (error) {
+    timing.mark("insert_error");
+    console.error("[Status] Persist failed:", error);
+  }
+
+  const statsAt = Date.now();
+  if (!statsCache || statsAt - statsCache.at > STATS_TTL) {
+    statsCache = { data: await buildStats(timing, db), at: statsAt };
+  } else {
+    timing.mark("stats_hit");
+  }
+  probesCache = { checks, stats: statsCache.data, at: statsAt };
+  return probesCache;
+}
+
 export async function GET(request: Request) {
   const start = Date.now();
+  const timing = new StatusTiming();
+  const stopGuard = timing.start("guard");
   const slot = takeStatusSlot(getClientIpFromHeaders(request.headers), start);
+  stopGuard();
   if (!slot.allowed) {
-    return NextResponse.json(
+    return timing.finish(NextResponse.json(
       { success: false, error: "Too many requests" },
       { status: 429, headers: { "Retry-After": String(slot.retryAfter) } },
-    );
+    ));
   }
 
   try {
-    const supabase = getSupabaseAdmin();
-    // ponytail: untyped until `health_checks` lands in database.types.ts regen; then drop cast.
-    const db = supabase as unknown as SupabaseClient<any>;
-    const state = await readMaintenanceState();
-
-    let snapshot = probesCache && start - probesCache.at < STATUS_TTL ? probesCache : null;
-
-    if (!snapshot) {
-      if (start - lastPruneAt >= 3_600_000) {
-        lastPruneAt = start;
-        const { error: pruneError } = await db.rpc("prune_old_health_checks");
-        if (pruneError && pruneError.code !== "PGRST202" && pruneError.code !== "42883") console.error("[Status] Prune failed:", pruneError);
-      }
-      const checks = await collectChecks(db);
-
-      const { error: persistErr } = await db.from("health_checks").insert(
-        (Object.entries(checks) as [Service, ServiceCheck][]).map(([service, c]) => ({
-          service,
-          status: c.status,
-          latency_ms: c.latencyMs,
-          details: c.message ? { message: c.message } : {},
-        })),
-      );
-      if (persistErr) console.error("[Status] Persist failed:", persistErr);
-
-      const statsAt = Date.now();
-      if (!statsCache || statsAt - statsCache.at > STATS_TTL) {
-        statsCache = { data: await buildStats(db), at: statsAt };
-      }
-      snapshot = { checks, stats: statsCache.data, at: statsAt };
-      probesCache = snapshot;
-    }
+    const stopClient = timing.start("client");
+    const db = getSupabaseAdmin();
+    stopClient();
+    const state = await timing.measure("maintenance", () =>
+      readMaintenanceState((marker) => timing.mark(marker)));
+    const snapshot = await readSnapshot(db, timing, start);
 
     const allOk =
       SERVICES.every((s) => snapshot.checks[s].status === "ok") && !state.maintenanceMode;
 
-    const data = {
+    const statusReport = {
       status: allOk ? ("operational" as const) : ("degraded" as const),
       maintenanceMode: state.maintenanceMode,
       maintenanceMessage: state.maintenanceMessage,
@@ -253,9 +285,12 @@ export async function GET(request: Request) {
 
     // Always 200: data.status distinguishes operational/degraded. A 503 here
     // reads as whole-endpoint outage to external monitors and skews the stats.
-    return successResponse(data);
+    const stopJson = timing.start("json");
+    const response = successResponse(statusReport);
+    stopJson();
+    return timing.finish(response);
   } catch (err) {
     console.error("[Status] Error:", err);
-    return serverErrorResponse();
+    return timing.finish(serverErrorResponse());
   }
 }
