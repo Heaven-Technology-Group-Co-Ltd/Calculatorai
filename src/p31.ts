@@ -119,7 +119,7 @@ async function status(request: Request, env: Bindings, ctx: Context) {
   }
 }
 
-export default {
+const qaWorker = {
   fetch(request: Request, env: Bindings, ctx: Context) {
     if (!isolated(env)) return new Response(null, { status: 503 });
     if (request.method !== "GET") return new Response(null, { status: 405 });
@@ -129,3 +129,5 @@ export default {
     return status(request, env, ctx);
   },
 };
+
+export default qaWorker;
