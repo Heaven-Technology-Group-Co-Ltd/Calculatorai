@@ -1,0 +1,17 @@
+name = "calculatorai-staging-p32"
+main = "src/p32/index.ts"
+compatibility_date = "2026-12-02"
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
+workers_dev = true
+preview_urls = false
+
+[vars]
+QA_ORIGIN = "https://bbsqdzlzusljoglencmn.supabase.co"
+
+[[durable_objects.bindings]]
+name = "LAB"
+class_name = "ColdLab"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ColdLab"]
