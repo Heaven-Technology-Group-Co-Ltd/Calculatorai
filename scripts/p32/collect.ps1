@@ -23,3 +23,5 @@ foreach ($station in $stations) {
 }
 node (Join-Path $PSScriptRoot 'report.mjs')
 if ($LASTEXITCODE -ne 0) { throw 'P3.2 report failed' }
+node (Join-Path $PSScriptRoot 'export.mjs')
+if ($LASTEXITCODE -ne 0) { throw 'P3.2 export failed' }

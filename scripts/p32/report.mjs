@@ -54,9 +54,20 @@ function group(rows) {
 
 function evaluate(measurement) {
   if (measurement.p32.notFresh || measurement.delayed) return "HOLD";
-  if (measurement.received !== slots || Date.now() < start + week) return "PENDING";
+  if (Date.now() < start + week) return "PENDING";
+  if (measurement.received !== slots) return "HOLD";
   if (measurement.pairedCold.p32.n < 1000 || measurement.p32.cold.p95 >= 500) return "HOLD";
   return measurement.pairedCold.p32.p95 < 500 ? "PASS" : "HOLD";
+}
+
+function gaps(rows, first) {
+  const seen = new Set(rows.map(row => row.due));
+  const last = Date.now() >= start + week ? first + week - interval : Math.max(...seen);
+  const missing = [];
+  for (let due = first; due <= last; due += interval) {
+    if (!seen.has(due)) missing.push(new Date(due).toISOString());
+  }
+  return missing;
 }
 
 const stations = {};
@@ -65,13 +76,15 @@ for (const region of regions) {
   const history = read(region + ".json");
   const rows = Object.values(history.slots);
   const metrics = comparison(rows);
-  stations[region] = { ...metrics, next: history.next, verdict: evaluate(metrics), edges: Object.keys(group(rows)) };
+  const missing = gaps(rows, start + regions.indexOf(region) * 33000);
+  stations[region] = { ...metrics, missing, next: history.next, verdict: evaluate(metrics), edges: Object.keys(group(rows)) };
   cloud.push(...rows);
 }
 if (existsSync(root + "bangkok")) {
   const external = readdirSync(root + "bangkok").filter(path => /^\d+\.json$/.test(path)).map(path => read("bangkok/" + path));
   const metrics = comparison(external);
-  stations.local = { ...metrics, verdict: evaluate(metrics), edges: Object.keys(group(external)) };
+  const missing = gaps(external, start + 270000);
+  stations.local = { ...metrics, missing, verdict: evaluate(metrics), edges: Object.keys(group(external)) };
 }
 const writes = Object.values(read("publisher.json").slots);
 const report = {
@@ -81,7 +94,7 @@ const report = {
 };
 writeFileSync(root + "summary.json", JSON.stringify(report, null, 2));
 const overview = Object.entries(stations).map(([name, s]) => ({
-  name, edges: s.edges.join(","), n: s.received, paired: s.pairedCold.p32.n,
+  name, edges: s.edges.join(","), n: s.received, gaps: s.missing.length, paired: s.pairedCold.p32.n,
   p31: s.p31.cold.p95, p32: s.p32.cold.p95, errors: s.p32.failures,
   notFresh: s.p32.notFresh, verdict: s.verdict,
 }));
