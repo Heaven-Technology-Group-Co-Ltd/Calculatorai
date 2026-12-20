@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: p31-na-staging
+  group: p31-na-shared
   cancel-in-progress: false
 
 jobs:
@@ -20,7 +20,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        probe: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        probe: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20]
     steps:
       - uses: actions/checkout@v5
         with:

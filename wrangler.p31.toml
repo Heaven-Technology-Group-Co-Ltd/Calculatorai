@@ -1,4 +1,4 @@
-name = "calculatorai-staging-p31"
+name = "calculatorai-staging-p31-shared"
 main = "src/p31.ts"
 compatibility_date = "2026-12-02"
 compatibility_flags = ["nodejs_compat"]
@@ -6,5 +6,12 @@ workers_dev = true
 preview_urls = false
 
 [vars]
-STATUS_TIMING = "1"
 QA_ORIGIN = "https://bbsqdzlzusljoglencmn.supabase.co"
+
+[[durable_objects.bindings]]
+name = "SHIELD"
+class_name = "QaSnapshot"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["QaSnapshot"]

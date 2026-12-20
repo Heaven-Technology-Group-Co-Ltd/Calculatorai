@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { snapshot } from "./snapshot-contract";
 
-export const cacheKey = "https://calculatorai-staging-p31.fzaza555gg.workers.dev/__internal/qa/snapshot/v1";
+export const cacheKey = "https://calculatorai-staging-p31-shared.fzaza555gg.workers.dev/__internal/qa/snapshot/v1";
 const entry = z.object({
   report: snapshot,
   readAt: z.number().int().nonnegative(),
@@ -9,13 +9,15 @@ const entry = z.object({
   sampleId: z.uuid(),
 });
 type Entry = z.infer<typeof entry>;
+export const origin = entry.extend({ report: snapshot.nullable(), waited: z.boolean() });
+export type Origin = z.infer<typeof origin>;
 export interface EdgeScope {
   cache: Pick<Cache, "match" | "put">;
-  read: () => Promise<unknown>;
+  read: () => Promise<Origin>;
   waitUntil: (work: Promise<void>) => void;
 }
 
-function usable(record: Entry, now: number) {
+export function usable(record: Entry, now: number) {
   const age = now - Date.parse(record.report.observedAt);
   const elapsed = now - record.readAt;
   return elapsed >= 0 && elapsed < 18_000 && age >= -5000 && age <= 120_000;
@@ -44,15 +46,13 @@ async function store(scope: EdgeScope, record: Entry) {
 
 async function refresh(scope: EdgeScope) {
   const started = performance.now();
-  const raw = await scope.read();
-  const rpcMs = performance.now() - started;
-  const report = raw === null ? null : snapshot.parse(raw);
-  const record = { report, readAt: Date.now(), rpcMs, sampleId: crypto.randomUUID() };
-  if (report) {
-    const candidate = { ...record, report };
+  const record = await scope.read();
+  const shieldMs = performance.now() - started;
+  if (record.report) {
+    const candidate = entry.parse(record);
     if (usable(candidate, Date.now())) await store(scope, candidate);
   }
-  return record;
+  return { ...record, shieldMs };
 }
 
 async function background(scope: EdgeScope) {
@@ -70,5 +70,5 @@ export async function edgeSnapshot(scope: EdgeScope) {
   if (!stored) return { ...await refresh(scope), lookupMs, mode: "miss" };
   const renew = Date.now() - stored.readAt >= 8000;
   if (renew) scope.waitUntil(background(scope));
-  return { ...stored, lookupMs, mode: renew ? "refresh" : "hit" };
+  return { ...stored, waited: false, shieldMs: null, lookupMs, mode: renew ? "refresh" : "hit" };
 }

@@ -3,7 +3,7 @@ import { writeFileSync } from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { performance } from "node:perf_hooks";
 
-const candidate = "calculatorai-staging-p31.fzaza555gg.workers.dev";
+const candidate = "calculatorai-staging-p31-shared.fzaza555gg.workers.dev";
 const control = "calculatorai-staging.fzaza555gg.workers.dev";
 const samples = [];
 
@@ -68,7 +68,7 @@ async function measure(host) {
     return { utc, code, ms, edge, cache, age, stale: report.stale,
       status: report.status, observedAt: report.observedAt,
       handler: duration(timing, "handler"), rpc: duration(timing, "snapshot_read"),
-      lookup: duration(timing, "edge_lookup"), storedRpc: duration(timing, "stored_rpc"),
+      lookup: duration(timing, "edge_lookup"), shield: duration(timing, "shield"), storedRpc: duration(timing, "stored_rpc"),
       sampleId: headers["x-qa-sample"] };
   } catch (error) {
     return { utc, code: 0, ms: Math.round(performance.now() - start), error: error.name };
@@ -88,8 +88,10 @@ async function run() {
   save();
   if (!["US", "CA", "MX"].includes(start.country)) return;
   await Promise.all([verifyIsolation(control), verifyIsolation(candidate)]);
+  let next = performance.now();
   for (let round = 0; round < 510; round++) {
-    if (round) await sleep(2500);
+    if (round) await sleep(Math.max(0, next - performance.now()));
+    next = performance.now() + 2300;
     const pair = await Promise.all([measure(control), measure(candidate)]);
     samples.push(...pair.map((sample, index) => ({ ...sample, round, arm: index ? "p31" : "p3" })));
     save();
