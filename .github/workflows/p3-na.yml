@@ -1,0 +1,36 @@
+name: P3 North America staging probe
+on:
+  push:
+    branches: [perf/p3-na-canary]
+    paths: [".github/workflows/p3-na.yml", "scripts/p3/measure.mjs"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: p3-na-staging
+  cancel-in-progress: false
+
+jobs:
+  sample:
+    if: github.ref == 'refs/heads/perf/p3-na-canary'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        probe: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Measure the isolated staging endpoint
+        run: node scripts/p3/measure.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: staging-na-${{ matrix.probe }}
+          path: na-samples.json
+          retention-days: 7
+          if-no-files-found: error
