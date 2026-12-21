@@ -1,0 +1,119 @@
+{
+  "maintenanceMode": false,
+  "checks": {
+    "supabase": {
+      "latencyMs": 7,
+      "status": "ok"
+    },
+    "stripe": {
+      "latencyMs": 7,
+      "status": "ok"
+    },
+    "smtp": {
+      "latencyMs": 7,
+      "status": "ok"
+    },
+    "nextjs": {
+      "latencyMs": 7,
+      "status": "ok"
+    }
+  },
+  "stats": {
+    "24h": {
+      "checks": 1,
+      "incidents": 0,
+      "avgLatencyMs": 7,
+      "uptimePct": 100,
+      "services": {
+        "supabase": {
+          "checks": 1,
+          "incidents": 0,
+          "avgLatencyMs": 7,
+          "uptimePct": 100
+        },
+        "stripe": {
+          "checks": 1,
+          "incidents": 0,
+          "avgLatencyMs": 7,
+          "uptimePct": 100
+        },
+        "smtp": {
+          "checks": 1,
+          "incidents": 0,
+          "avgLatencyMs": 7,
+          "uptimePct": 100
+        },
+        "nextjs": {
+          "checks": 1,
+          "incidents": 0,
+          "avgLatencyMs": 7,
+          "uptimePct": 100
+        }
+      }
+    },
+    "7d": {
+      "checks": 1,
+      "incidents": 0,
+      "avgLatencyMs": 7,
+      "uptimePct": 100,
+      "services": {
+        "supabase": {
+          "checks": 1,
+          "incidents": 0,
+          "avgLatencyMs": 7,
+          "uptimePct": 100
+        },
+        "stripe": {
+          "checks": 1,
+          "incidents": 0,
+          "avgLatencyMs": 7,
+          "uptimePct": 100
+        },
+        "smtp": {
+          "checks": 1,
+          "incidents": 0,
+          "avgLatencyMs": 7,
+          "uptimePct": 100
+        },
+        "nextjs": {
+          "checks": 1,
+          "incidents": 0,
+          "avgLatencyMs": 7,
+          "uptimePct": 100
+        }
+      }
+    },
+    "30d": {
+      "checks": 1,
+      "incidents": 0,
+      "avgLatencyMs": 7,
+      "uptimePct": 100,
+      "services": {
+        "supabase": {
+          "checks": 1,
+          "incidents": 0,
+          "avgLatencyMs": 7,
+          "uptimePct": 100
+        },
+        "stripe": {
+          "checks": 1,
+          "incidents": 0,
+          "avgLatencyMs": 7,
+          "uptimePct": 100
+        },
+        "smtp": {
+          "checks": 1,
+          "incidents": 0,
+          "avgLatencyMs": 7,
+          "uptimePct": 100
+        },
+        "nextjs": {
+          "checks": 1,
+          "incidents": 0,
+          "avgLatencyMs": 7,
+          "uptimePct": 100
+        }
+      }
+    }
+  }
+}
