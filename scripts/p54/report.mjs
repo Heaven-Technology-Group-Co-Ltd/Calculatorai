@@ -2,7 +2,15 @@ import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 
 const file = process.argv.includes("--small") ? "small" : "benchmark";
-const rows = JSON.parse(readFileSync(".wrangler/p54/"+file+".json","utf8"));
+const phase = process.argv.includes("--p55-wire") ? "p55-wire" : "p54";
+const rows = JSON.parse(readFileSync(".wrangler/"+phase+"/"+file+".json","utf8"));
+if (phase==="p55-wire" && process.argv.includes("--append-report")) {
+  assert.ok(rows.every(row=>row.route!=="report"));
+  const report = JSON.parse(readFileSync(".wrangler/p55-wire/report-only.json","utf8"));
+  assert.equal(report.length,126);
+  assert.ok(report.every(row=>row.route==="report"));
+  rows.push(...report);
+}
 assert.equal(rows.length,504,"Incomplete benchmark");
 const key = row=>[row.route,row.trial,row.index].join("/");
 const excluded = new Set(rows.filter(row=>row.failure).map(key));

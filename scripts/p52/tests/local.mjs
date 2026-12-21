@@ -70,8 +70,10 @@ const ctl = join(bin,"pg_ctl");
 run(ctl,["-D",cluster,"-l",join(cluster,"server.log"),"-o","-h 127.0.0.1 -p "+port+" -c shared_buffers=32MB -c jit=off","-w","start"],{stdio:"ignore"});
 try {
   await prepare();
-  const args = integrated ? ["scripts/p54/measure.mjs"] :
+  const args = integrated && process.argv.includes("--capture-p55") ? ["scripts/p55/fixtures/capture.mjs"] :
+    integrated ? ["scripts/p54/measure.mjs"] :
     ["node_modules/vitest/vitest.mjs","run","--config",scripts+"/vitest.config.mjs"];
+  if (integrated && process.argv.includes("--report-only")) args.push("--report-only");
   run(process.execPath,args,{
     stdio:"inherit",env:{...process.env,TZ:"UTC",P52_LOCAL_PASSWORD:randomServicePassword,P53_BENCH:admin?"1":"0"},
   });

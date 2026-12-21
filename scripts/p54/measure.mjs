@@ -7,9 +7,11 @@ import { answer } from "./fixtures/database.mjs";
 
 const WebSocket = createRequire(resolve(".wrangler/p52/package.json"))("ws");
 const pool = openDatabase();
-const routes = ["formulas","finance","stats","report"];
+const phase = process.env.P55_WIRE === "1" ? "p55-wire" : "p54";
+const reportOnly = phase === "p55-wire" && process.argv.includes("--report-only");
+const routes = reportOnly ? ["report"] : ["formulas","finance","stats","report"];
 const arms = ["before","after"];
-const control = process.env.P54_CONTROL;
+const control = phase === "p54" ? process.env.P54_CONTROL : process.env.P55_CONTROL;
 assert.match(control ?? "",/^[A-F0-9]{64}$/);
 const rounds = process.env.P54_FULL === "1" ? 3 : 0;
 const samples = [];
@@ -18,7 +20,7 @@ const small = process.env.P54_SMALL === "1";
 
 function invoke(arm, route, mode="valid") {
   const probe = {calls:0,bytes:0,authCalls:0,dbMs:0,totalBytes:0,events:[]};
-  const url = "wss://calculatorai-qa-p54-"+arm+".fzaza555gg.workers.dev/"+route+"?"+mode;
+  const url = "wss://calculatorai-qa-"+phase+"-"+arm+".fzaza555gg.workers.dev/"+route+"?"+mode;
   const socket = new WebSocket(url,{headers:{Authorization:"Bearer "+control}, handshakeTimeout:10000});
   const start = performance.now();
   return new Promise((accept,reject)=>{
@@ -102,7 +104,7 @@ try {
   for(const outcome of outcomes) if(outcome.status==="rejected") console.error(String(outcome.reason).slice(0,350));
   assert.ok(outcomes.every(outcome=>outcome.status==="fulfilled"));
 } finally {
-  const filename = !rounds ? "pilot" : small ? "small" : serial ? "benchmark" : "parallel";
-  writeFileSync(".wrangler/p54/"+filename+".json",JSON.stringify(samples));
+  const filename = reportOnly ? "report-only" : !rounds ? "pilot" : small ? "small" : serial ? "benchmark" : "parallel";
+  writeFileSync(".wrangler/"+phase+"/"+filename+".json",JSON.stringify(samples));
   await pool.end();
 }
