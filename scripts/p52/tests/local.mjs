@@ -1,0 +1,65 @@
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, unlinkSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { randomBytes } from "node:crypto";
+import { createRequire } from "node:module";
+import assert from "node:assert/strict";
+
+const root = resolve(".wrangler/p52");
+const { Client } = createRequire(join(root,"package.json"))("pg");
+const bin = process.env.P52_PGBIN ?? "C:/Program Files/PostgreSQL/17/bin";
+const cluster = mkdtempSync(join(root,"cluster-"));
+const password = randomBytes(32).toString("hex");
+const port = 55452;
+
+function run(program,args,options={}) {
+  const child = spawnSync(program,args,{windowsHide:true,encoding:"utf8",...options});
+  if(child.error) throw child.error;
+  if(child.status!==0) throw new Error(child.stderr || "Command failed: " + program);
+  return child.stdout;
+}
+
+async function prepare() {
+  const client = new Client({host:"127.0.0.1",port,user:"p52",password,database:"postgres"});
+  await client.connect();
+  try {
+    const location = await client.query("SHOW data_directory");
+    assert.equal(resolve(location.rows[0].data_directory),cluster);
+    for(const sql of ["scripts/p52/tests/schema.sql","supabase/migrations/015_reporting_rpc.sql","scripts/p52/tests/assertions.sql"]) {
+      await client.query(readFileSync(sql,"utf8"));
+    }
+    await client.query("ALTER ROLE service_role LOGIN PASSWORD '" + randomServicePassword + "'");
+  } finally {
+    await client.end();
+  }
+}
+
+function baseline() {
+  const revision = "2cd541d1b2b893fad88f9a9eab4d2bed1a9c9291";
+  mkdirSync(join(root,"baseline"),{recursive:true});
+  for (const file of ["stats/route","stats/percentages","analytics/report/route","finance/revenue/route"]) {
+    const destination = join(root,"baseline",file+".ts");
+    mkdirSync(resolve(destination,".."),{recursive:true});
+    writeFileSync(destination,run("git",["show",revision+":src/app/api/"+file+".ts"]));
+  }
+}
+
+const randomServicePassword = randomBytes(32).toString("hex");
+baseline();
+const pwFile = cluster+".pw";
+writeFileSync(pwFile,password+"\n",{flag:"wx",mode:0o600});
+try {
+  run(join(bin,"initdb"),["-D",cluster,"-U","p52","-A","scram-sha-256","--pwfile="+pwFile,"--no-sync","-E","UTF8","--locale=C"]);
+} finally {
+  unlinkSync(pwFile);
+}
+const ctl = join(bin,"pg_ctl");
+run(ctl,["-D",cluster,"-l",join(cluster,"server.log"),"-o","-h 127.0.0.1 -p "+port+" -c shared_buffers=32MB -c jit=off","-w","start"],{stdio:"ignore"});
+try {
+  await prepare();
+  run(process.execPath,["node_modules/vitest/vitest.mjs","run","--config","scripts/p52/vitest.config.mjs"],{
+    stdio:"inherit",env:{...process.env,TZ:"UTC",P52_LOCAL_PASSWORD:randomServicePassword},
+  });
+} finally {
+  run(ctl,["-D",cluster,"-m","fast","-w","stop"]);
+}

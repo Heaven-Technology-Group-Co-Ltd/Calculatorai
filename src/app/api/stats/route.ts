@@ -1,3 +1,5 @@
+import { dashboardCounts, paymentMonths, reportingEnabled } from "@/lib/admin/reporting-rpc";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { withAdmin } from "@/lib/admin/with-admin";
 import { loadPaymentRevenue, selectedRevenueDays } from "@/lib/finance/payment-revenue";
 import { computePercentages } from "./percentages";
@@ -21,6 +23,19 @@ function parseDeviceType(ua: string | null): "desktop" | "mobile" | "tablet" {
   return "desktop";
 }
 
+async function readCounts(client: SupabaseClient, users: string, views: string, active: string) {
+  if (reportingEnabled()) return dashboardCounts(client, { users, views, active });
+  const [total, recent, viewsTotal, activeUsers] = await Promise.all([
+    client.from("users").select("id", { count: "exact", head: true }),
+    client.from("users").select("id", { count: "exact", head: true }).gte("created_at", users),
+    client.from("page_views").select("id", { count: "exact", head: true }).gte("created_at", views),
+    client.from("users").select("id", { count: "exact", head: true }).gte("last_active_at", active),
+  ]);
+  if (total.error) throw new Error(`users: ${total.error.message}`);
+  if (activeUsers.error) throw new Error("Failed to load active users");
+  return { totalUsers: total.count, recentUsers: recent.count, views: viewsTotal.count, activeUsers: activeUsers.count };
+}
+
 export async function GET(request: NextRequest) {
   return withAdmin(request, async ({ supabase }) => {
 
@@ -32,22 +47,17 @@ export async function GET(request: NextRequest) {
     chartStart.setHours(0, 0, 0, 0);
     const twelveMonthsAgo = new Date();
     twelveMonthsAgo.setMonth(twelveMonthsAgo.getMonth() - 12);
-    const [users, recent, viewsTotal, viewRows, revenue, signupRows, latest, activeUsers] = await Promise.all([
-      supabase.from("users").select("id", { count: "exact", head: true }),
-      supabase.from("users").select("id", { count: "exact", head: true }).gte("created_at", yesterday),
-      supabase.from("page_views").select("id", { count: "exact", head: true }).gte("created_at", sevenDaysAgo),
+    const days = selectedRevenueDays(new URL(request.url).searchParams);
+    const since = new Date(nowMs - days * 86_400_000).toISOString();
+    const [counts, viewRows, revenue, signupRows, latest] = await Promise.all([
+      readCounts(supabase, yesterday, sevenDaysAgo, since),
       supabase.from("page_views").select("session_id, user_agent, created_at").gte("created_at", sevenDaysAgo < chartStart.toISOString() ? sevenDaysAgo : chartStart.toISOString()).order("created_at", { ascending: false }).limit(10000),
-      loadPaymentRevenue(supabase, selectedRevenueDays(new URL(request.url).searchParams)),
+      reportingEnabled() ? paymentMonths(supabase, since) : loadPaymentRevenue(supabase, days),
       supabase.from("users").select("created_at").gte("created_at", twelveMonthsAgo.toISOString()).order("created_at", { ascending: true }),
       supabase.from("users").select("name, created_at").order("created_at", { ascending: false }).limit(8),
-      supabase.from("users").select("id", { count: "exact", head: true }).gte("last_active_at", new Date(nowMs - selectedRevenueDays(new URL(request.url).searchParams) * 86_400_000).toISOString()),
     ]);
-    if (users.error) throw new Error(`users: ${users.error.message}`);
-    if (activeUsers.error) throw new Error("Failed to load active users");
     if (viewRows.error) throw new Error(`page_views: ${viewRows.error.message}`);
-    const totalUsers = users.count;
-    const recentUsers = recent.count;
-    const totalPageViews7d = viewsTotal.count;
+    const { totalUsers, recentUsers, views: totalPageViews7d, activeUsers } = counts;
     const signups = signupRows.data;
     const latestUsers = latest.data;
     const monthlyRevenue = revenue.total;
@@ -110,7 +120,7 @@ export async function GET(request: NextRequest) {
 
     return successResponse({
       totalUsers: totalUsers || 0,
-      activeUsers: activeUsers.count ?? 0,
+      activeUsers: activeUsers ?? 0,
       recentUsers: recentUsers || 0,
       activeSessions: activeSessions || 0,
       userGrowth,
