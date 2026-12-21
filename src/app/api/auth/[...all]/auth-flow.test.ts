@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { betterAuth } from "better-auth";
 import { admin, customSession } from "better-auth/plugins";
 import bcrypt from "bcryptjs";
+import { withAdminIdentity } from "@/lib/admin/session-scope";
 
 /**
  * End-to-end auth flow over the better-auth HTTP handler.
@@ -142,10 +143,14 @@ describe("auth flow", () => {
     const session = await readSession(auth, cookie);
     expect(session?.user.email).toBe(email);
     expect(session?.user.isAdmin).toBe(false);
+    const identity = () => withAdminIdentity(() => readSession(auth, cookie));
+    expect((await identity())?.user.email).toBe(email);
+    expect(await withAdminIdentity(() => readSession(auth, cookie + "x"))).toBeNull();
 
     const signOut = await handler.POST(request("/api/auth/sign-out", {}, cookie));
     expect(signOut.status).toBe(200);
     expect(await readSession(auth, cookie)).toBeNull();
+    expect(await identity()).toBeNull();
   });
 
   it("rejects the wrong password without issuing a session", async () => {

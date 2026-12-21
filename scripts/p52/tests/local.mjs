@@ -11,6 +11,9 @@ const bin = process.env.P52_PGBIN ?? "C:/Program Files/PostgreSQL/17/bin";
 const cluster = mkdtempSync(join(root,"cluster-"));
 const password = randomBytes(32).toString("hex");
 const port = 55452;
+const admin = process.argv.includes("--admin");
+const scripts = admin ? "scripts/p53" : "scripts/p52";
+const migration = admin ? "016_admin_state" : "015_reporting_rpc";
 
 function run(program,args,options={}) {
   const child = spawnSync(program,args,{windowsHide:true,encoding:"utf8",...options});
@@ -25,7 +28,7 @@ async function prepare() {
   try {
     const location = await client.query("SHOW data_directory");
     assert.equal(resolve(location.rows[0].data_directory),cluster);
-    for(const sql of ["scripts/p52/tests/schema.sql","supabase/migrations/015_reporting_rpc.sql","scripts/p52/tests/assertions.sql"]) {
+    for(const sql of [scripts+"/tests/schema.sql","supabase/migrations/"+migration+".sql",scripts+"/tests/assertions.sql"]) {
       await client.query(readFileSync(sql,"utf8"));
     }
     await client.query("ALTER ROLE service_role LOGIN PASSWORD '" + randomServicePassword + "'");
@@ -35,6 +38,11 @@ async function prepare() {
 }
 
 function baseline() {
+  if (admin) {
+    const source = "f7ae16c2b1f7696be9f7d8672846cc6834c48e8e:src/lib/admin/admin-gate.ts";
+    writeFileSync(join(root,"before-admin.ts"), run("git",["show", source]));
+    return;
+  }
   const revision = "2cd541d1b2b893fad88f9a9eab4d2bed1a9c9291";
   mkdirSync(join(root,"baseline"),{recursive:true});
   for (const file of ["stats/route","stats/percentages","analytics/report/route","finance/revenue/route"]) {
@@ -57,8 +65,8 @@ const ctl = join(bin,"pg_ctl");
 run(ctl,["-D",cluster,"-l",join(cluster,"server.log"),"-o","-h 127.0.0.1 -p "+port+" -c shared_buffers=32MB -c jit=off","-w","start"],{stdio:"ignore"});
 try {
   await prepare();
-  run(process.execPath,["node_modules/vitest/vitest.mjs","run","--config","scripts/p52/vitest.config.mjs"],{
-    stdio:"inherit",env:{...process.env,TZ:"UTC",P52_LOCAL_PASSWORD:randomServicePassword},
+  run(process.execPath,["node_modules/vitest/vitest.mjs","run","--config",scripts+"/vitest.config.mjs"],{
+    stdio:"inherit",env:{...process.env,TZ:"UTC",P52_LOCAL_PASSWORD:randomServicePassword,P53_BENCH:admin?"1":"0"},
   });
 } finally {
   run(ctl,["-D",cluster,"-m","fast","-w","stop"]);

@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
-import { getSupabaseAdmin } from "@/lib/supabase-client";
 import { RATE_LIMIT } from "@/lib/api-constants";
 import { checkRateLimitStrict } from "@/lib/rate-limiter";
-import { isSessionValid } from "@/lib/admin/session-store";
+import { readAdminState } from "./admin-state";
+import { withAdminIdentity } from "./session-scope";
 import { getSessionFromRequest } from "@/lib/auth-session";
 import type { AdminUser } from "@/lib/admin/auth-middleware";
 
@@ -44,26 +44,33 @@ function failure(failure: AdminGateFailure): AdminGateResult {
   return { ok: false, failure };
 }
 
+async function checkQuota(key: string): Promise<AdminGateFailure | null> {
+  try {
+    const limit = await checkRateLimitStrict(key, RATE_LIMIT.ADMIN.limit, RATE_LIMIT.ADMIN.windowMs);
+    return limit.allowed ? null : FAILURES.rateLimited();
+  } catch {
+    return FAILURES.unavailable();
+  }
+}
+
+function snapshotEnabled(key?: string) {
+  return Boolean(key) && process.env.P53_ADMIN_STATE_RPC === "true";
+}
+
 export async function checkAdminGate(
   request: NextRequest,
   options: { rateLimitKey?: string } = {}
 ): Promise<AdminGateResult> {
   if (options.rateLimitKey) {
-    try {
-      const limit = await checkRateLimitStrict(
-        options.rateLimitKey,
-        RATE_LIMIT.ADMIN.limit,
-        RATE_LIMIT.ADMIN.windowMs
-      );
-      if (!limit.allowed) return failure(FAILURES.rateLimited());
-    } catch {
-      return failure(FAILURES.unavailable());
-    }
+    const denied = await checkQuota(options.rateLimitKey);
+    if (denied) return failure(denied);
   }
 
+  const useSnapshot = snapshotEnabled(options.rateLimitKey);
   let session;
   try {
-    session = await getSessionFromRequest(request);
+    const read = () => getSessionFromRequest(request);
+    session = await (useSnapshot ? withAdminIdentity(read) : read());
   } catch {
     return failure(FAILURES.unauthenticated("Authentication required"));
   }
@@ -76,27 +83,14 @@ export async function checkAdminGate(
     return failure(FAILURES.forbidden("Admin privileges disabled during impersonation"));
   }
 
-  const userId = session.user.id;
+  return authorize(session.user.id, session.createdAt, useSnapshot);
+}
 
+async function authorize(userId: string, createdAt: Date, useSnapshot: boolean): Promise<AdminGateResult> {
   let sessionValid: boolean;
   let user: (AdminUser & { is_banned?: boolean }) | null;
   try {
-    const supabase = getSupabaseAdmin();
-    const [isValid, userResult] = await Promise.all([
-      isSessionValid(userId, session.createdAt),
-      supabase
-        .from("users")
-        .select("id, name, email, is_admin, is_banned")
-        .eq("id", userId)
-        .single(),
-    ]);
-
-    // PGRST116 = no row (deleted user); any other query error = dependency failure.
-    if (userResult.error && userResult.error.code !== "PGRST116") {
-      return failure(FAILURES.unavailable());
-    }
-    sessionValid = isValid;
-    user = userResult.data;
+    ({ sessionValid, user } = await readAdminState(userId, createdAt, useSnapshot));
   } catch {
     return failure(FAILURES.unavailable());
   }

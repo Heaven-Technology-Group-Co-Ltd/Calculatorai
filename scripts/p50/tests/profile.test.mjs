@@ -28,6 +28,7 @@ function bulk(table,url) {
 let pending = 0;
 let route = "";
 const diagnostic = process.env.P50_AUTH_CHECK==="1";
+const adminBenchmark = process.env.P53_BENCH==="1";
 const blocked = new Set();
 
 function response(url, options) {
@@ -123,7 +124,17 @@ async function profile(method,handler) {
   return {route,method,cold,codes,traces,delayed,scaled,p50:ordered[14],p95:ordered[28],bytes:samples[0].bytes};
 }
 
-test.runIf(diagnostic)("unverified sign-in must return forbidden",async()=>{
+test.runIf(adminBenchmark)("paired admin gate across protected API methods",async()=>{
+  setup();
+  const { compareAdmin } = await import("../../p53/tests/compare.mjs");
+  await compareAdmin(routes, transport, async (name,method,handler)=>{
+    route=name;
+    return invoke(method,handler,1);
+  });
+  expect(blocked.size).toBe(0);
+});
+
+test.runIf(diagnostic && !adminBenchmark)("unverified sign-in must return forbidden",async()=>{
   setup();
   route="auth/[...all]";
   const {POST}=await import("../../../src/app/api/auth/[...all]/route.ts");
@@ -133,7 +144,7 @@ test.runIf(diagnostic)("unverified sign-in must return forbidden",async()=>{
   expect(sample.code).toBe(403);
 });
 
-test.skipIf(diagnostic)("offline route inventory",async()=>{
+test.skipIf(diagnostic || adminBenchmark)("offline route inventory",async()=>{
   setup();
   const report = [];
   for(const [file,load] of Object.entries(routes)){
