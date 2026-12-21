@@ -12,6 +12,7 @@ const cluster = mkdtempSync(join(root,"cluster-"));
 const password = randomBytes(32).toString("hex");
 const port = 55452;
 const admin = process.argv.includes("--admin");
+const integrated = process.argv.includes("--integrated");
 const scripts = admin ? "scripts/p53" : "scripts/p52";
 const migration = admin ? "016_admin_state" : "015_reporting_rpc";
 
@@ -32,6 +33,10 @@ async function prepare() {
       await client.query(readFileSync(sql,"utf8"));
     }
     await client.query("ALTER ROLE service_role LOGIN PASSWORD '" + randomServicePassword + "'");
+    if (integrated) {
+      const { prepareIntegrated } = await import("../../p54/fixtures/database.mjs");
+      await prepareIntegrated(client);
+    }
   } finally {
     await client.end();
   }
@@ -53,7 +58,7 @@ function baseline() {
 }
 
 const randomServicePassword = randomBytes(32).toString("hex");
-baseline();
+if (!integrated) baseline();
 const pwFile = cluster+".pw";
 writeFileSync(pwFile,password+"\n",{flag:"wx",mode:0o600});
 try {
@@ -65,7 +70,9 @@ const ctl = join(bin,"pg_ctl");
 run(ctl,["-D",cluster,"-l",join(cluster,"server.log"),"-o","-h 127.0.0.1 -p "+port+" -c shared_buffers=32MB -c jit=off","-w","start"],{stdio:"ignore"});
 try {
   await prepare();
-  run(process.execPath,["node_modules/vitest/vitest.mjs","run","--config",scripts+"/vitest.config.mjs"],{
+  const args = integrated ? ["scripts/p54/measure.mjs"] :
+    ["node_modules/vitest/vitest.mjs","run","--config",scripts+"/vitest.config.mjs"];
+  run(process.execPath,args,{
     stdio:"inherit",env:{...process.env,TZ:"UTC",P52_LOCAL_PASSWORD:randomServicePassword,P53_BENCH:admin?"1":"0"},
   });
 } finally {
