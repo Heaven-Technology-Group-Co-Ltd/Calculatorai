@@ -1,6 +1,6 @@
 import { randomUUID } from "crypto";
 import bcrypt from "bcryptjs";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { consumePolicy, RATE_LIMIT_POLICIES } from "@/lib/rate-limit-policies";
 import { getClientIpFromHeaders } from "@/lib/client-ip";
 import { getSupabaseAdmin } from "@/lib/supabase-client";
@@ -31,6 +31,11 @@ async function equalizeTiming(password: string): Promise<void> {
 function tooManyAttempts(): APIError {
   return new APIError("TOO_MANY_REQUESTS", { message: "Too many login attempts. Please try again later." });
 }
+
+export const credentialSignInMiddleware = createAuthMiddleware(async ({ path, body, headers }) => {
+  const decision = await credentialSignInGuard({ path, body, headers });
+  if (decision !== true) throw decision;
+});
 
 /**
  * Runs before better-auth processes [/sign-in/email]. Returns `true` to let the

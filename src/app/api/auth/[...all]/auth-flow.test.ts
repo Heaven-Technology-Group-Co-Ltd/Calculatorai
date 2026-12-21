@@ -33,6 +33,10 @@ vi.mock("@/lib/supabase-client", () => ({
   }),
 }));
 
+vi.mock("@/lib/rate-limiter", () => ({
+  checkRateLimitStrict: async () => ({ allowed: true, remaining: 1, retryAfter: 0 }),
+}));
+const { credentialSignInMiddleware } = await import("@/lib/auth-credentials-guard");
 const { customSessionPayload } = await import("@/lib/auth-config");
 const { getSessionCookieName } = await import("@/lib/session-cookie");
 const { toNextJsHandler } = await import("better-auth/next-js");
@@ -45,6 +49,7 @@ function createFlowAuth() {
     baseURL: APP,
     secret: "flow-test-secret",
     database: null as unknown as undefined,
+    hooks: { before: credentialSignInMiddleware },
     emailAndPassword: {
       enabled: true,
       password: {

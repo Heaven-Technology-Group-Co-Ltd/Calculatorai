@@ -3,7 +3,7 @@ import { admin, customSession } from "better-auth/plugins";
 import { dash } from "@better-auth/infra";
 import bcrypt from "bcryptjs";
 import { supabaseAuthAdapter } from "./auth-adapter";
-import { credentialSignInGuard } from "./auth-credentials-guard";
+import { credentialSignInMiddleware } from "./auth-credentials-guard";
 import { customSessionPayload, sessionFields } from "./auth-config";
 import { getSessionCookieName } from "./session-cookie";
 
@@ -48,18 +48,7 @@ export const auth = betterAuth({
   account: { modelName: "accounts", storeStateStrategy: "cookie" },
   verification: { modelName: "verification_tokens" },
   hooks: {
-    before: async (context) => {
-      const { path, body, headers } = context as unknown as {
-        path: string;
-        body: unknown;
-        headers: HeadersInit | undefined;
-      };
-      return credentialSignInGuard({
-        path,
-        body: body as { email?: unknown; password?: unknown } | undefined,
-        headers: new Headers(headers),
-      });
-    },
+    before: credentialSignInMiddleware,
   },
   advanced: {
     cookies: {

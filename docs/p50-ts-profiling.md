@@ -89,7 +89,17 @@ node scripts/p50/summarize.mjs
 node scripts/p50/tests/cpu.mjs
 ```
 
-ตรวจ sign-in แยก คาดว่าจะพบ test failure จนกว่าแก้สัญญา hook แล้ว
+## P5.0.1 ผลตรวจซ้ำของ sign-in
+
+ที่ฐาน P5.0 (`4ce62e1`) การทดสอบด้านล่างได้ 500 แทน 403 เพราะ hook คืน `APIError` เป็นค่าปกติ Better Auth 1.7.29 จึงอ่าน `result.headers` แล้วเรียก `forEach` ไม่สำเร็จ เส้นทางปฏิเสธด้วย 429 มีอาการเดียวกัน
+
+บน `fix/p5-0-1-better-auth-403` ใช้ `createAuthMiddleware` และโยนข้อผิดพลาดที่ guard คืนมาให้ Better Auth แปลงเป็น HTTP response ผู้ใช้ที่ผ่าน guard ยังต้องตรวจรหัสผ่านตามเดิม ข้อความ `USER_BANNED` และ `EMAIL_UNVERIFIED` ตรงกับที่ LoginClient อ่าน
+
+เดิม unit test ตรวจเพียงค่าที่คืนจาก guard และชุดทดสอบ login แบบ in-memory ไม่ได้ติดตั้ง hook นี้ ตอนนี้ทั้ง flow และ route ทดสอบผ่าน middleware จริง ชุด `credential-http.test.ts` จำลองเฉพาะการติดต่อฐานข้อมูลและตรวจว่าไม่มีการตั้ง cookie เมื่อปฏิเสธคำขอ
+
+ทีม Auth ควรรัน `pnpm exec vitest run credential-http auth-flow auth-credentials-guard` ทุกครั้งที่อัปเกรด Better Auth และตรวจซ้ำบน QA แยกก่อน rollout หากสถานะ ข้อความ หรือ session เปลี่ยนโดยไม่คาดหมายให้ระงับการนำขึ้นระบบ ผลชุดนี้มาจากเครื่องทดสอบเท่านั้น
+
+ใช้คำสั่งเดิมของ P5.0 เพื่อตรวจว่ากรณีอีเมลยังไม่ยืนยันได้ 403
 
 ```powershell
 $env:P50_AUTH_CHECK="1"
