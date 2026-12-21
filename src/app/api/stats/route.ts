@@ -3,6 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { withAdmin } from "@/lib/admin/with-admin";
 import { loadPaymentRevenue, selectedRevenueDays } from "@/lib/finance/payment-revenue";
 import { computePercentages } from "./percentages";
+import { visitorChartFor } from "./visitor-chart";
 /**
  * Stats API — serves real data to the dashboard Overview page.
  *
@@ -107,16 +108,7 @@ export async function GET(request: NextRequest) {
       };
     });
 
-    const visitorChart = Array.from({ length: 7 }, (_, index) => {
-      const dayStart = new Date(chartStart);
-      dayStart.setDate(dayStart.getDate() + index);
-      const dayEnd = new Date(dayStart);
-      dayEnd.setDate(dayEnd.getDate() + 1);
-      const dayViews = views.filter((view) => view.created_at >= dayStart.toISOString() && view.created_at < dayEnd.toISOString());
-      const visitors = new Set(dayViews.filter((view) => view.session_id).map((view) => view.session_id)).size
-        + dayViews.filter((view) => !view.session_id).length;
-      return { day: ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][dayStart.getDay()], date: dayStart.toISOString().slice(0, 10), visitors, pageViews: dayViews.length, views: dayViews.length };
-    });
+    const visitorChart = visitorChartFor(views, chartStart);
 
     return successResponse({
       totalUsers: totalUsers || 0,
