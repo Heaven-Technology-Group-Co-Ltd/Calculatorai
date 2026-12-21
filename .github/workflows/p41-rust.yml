@@ -34,6 +34,10 @@ jobs:
           curl -fsS --retry 5 --retry-connrefused "$base/api/health" | jq -e '.ok == true'
           curl -fsS "$base/api/status" | jq -e '.data.stale and .data.status == "degraded"'
           test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/readyz")" = 503
+          P41_SAMPLES=1000 P41_ROUNDS=1 node bench/run.mjs --container --offline
+          docker stats --no-stream --format '{{json .}}' status-qa > resources.json
+          curl -fsS "$base/metrics" > counters.txt
+          grep -q '^status_refresh_errors_total 0$' counters.txt
           docker stop -t 8 status-qa
           test "$(docker inspect -f '{{.State.ExitCode}}' status-qa)" = 0
       - name: Package verified QA image
@@ -49,5 +53,14 @@ jobs:
           path: |
             backend/status-qa.tar.gz
             backend/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v6
+        with:
+          name: p41-offline-smoke-${{ github.sha }}
+          path: |
+            backend/evidence/*/summary.json
+            backend/resources.json
+            backend/counters.txt
           if-no-files-found: error
           retention-days: 7

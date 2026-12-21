@@ -29,6 +29,8 @@ pub struct App {
     requests: Arc<AtomicU64>,
     errors: Arc<AtomicU64>,
     refresh_errors: Arc<AtomicU64>,
+    refresh_count: Arc<AtomicU64>,
+    handler_us: Arc<AtomicU64>,
 }
 
 impl Default for App {
@@ -40,6 +42,8 @@ impl Default for App {
             requests: Default::default(),
             errors: Default::default(),
             refresh_errors: Default::default(),
+            refresh_count: Default::default(),
+            handler_us: Default::default(),
         }
     }
 }
@@ -62,6 +66,7 @@ impl App {
 
     pub async fn refresh(&self, reader: &qa::Reader) {
         let start = Instant::now();
+        self.refresh_count.fetch_add(1, Relaxed);
         let outcome = match reader.fetch().await {
             Ok(report) => {
                 if self.publish(report).await {
@@ -116,11 +121,24 @@ async fn status(State(app): State<App>) -> Response {
 }
 
 async fn metrics(State(app): State<App>) -> String {
+    let age = app
+        .latest
+        .read()
+        .await
+        .as_ref()
+        .map_or(-1, |s| Utc::now().timestamp_millis() - s.observed_ms());
     format!(
-        "status_http_requests_total {}\nstatus_http_errors_total {}\nstatus_refresh_errors_total {}\n",
+        concat!(
+            "status_http_requests_total {}\nstatus_http_errors_total {}\n",
+            "status_refresh_errors_total {}\nstatus_refresh_total {}\n",
+            "status_handler_seconds_total {}\nstatus_snapshot_age_ms {}\n"
+        ),
         app.requests.load(Relaxed),
         app.errors.load(Relaxed),
-        app.refresh_errors.load(Relaxed)
+        app.refresh_errors.load(Relaxed),
+        app.refresh_count.load(Relaxed),
+        app.handler_us.load(Relaxed) as f64 / 1_000_000.0,
+        age
     )
 }
 
@@ -128,6 +146,7 @@ async fn observe(State(app): State<App>, request: Request, next: Next) -> Respon
     let started = Instant::now();
     let mut response = next.run(request).await;
     let ms = started.elapsed().as_secs_f64() * 1000.0;
+    app.handler_us.fetch_add((ms * 1000.0) as u64, Relaxed);
     let code = response.status().as_u16();
     let count = app.requests.fetch_add(1, Relaxed) + 1;
     if code >= 400 {

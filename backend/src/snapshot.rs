@@ -38,6 +38,7 @@ struct Metrics {
     checks: u64,
     incidents: u64,
     avg_latency_ms: f64,
+    #[serde(deserialize_with = "Option::deserialize")]
     uptime_pct: Option<f64>,
 }
 
