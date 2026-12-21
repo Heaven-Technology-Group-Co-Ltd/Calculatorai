@@ -1,0 +1,53 @@
+name: P4.1 Rust QA delivery
+on:
+  push:
+    branches: [feat/p4-1-rust-foundation]
+    paths: ["backend/**", ".github/workflows/p41-rust.yml"]
+  pull_request:
+    paths: ["backend/**", ".github/workflows/p41-rust.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - name: Format, lint, test and build isolated image
+        run: docker build --pull --tag "status-qa:$GITHUB_SHA" .
+      - name: Deploy to ephemeral runner and verify offline isolation
+        run: |
+          set -euo pipefail
+          docker run -d --name status-qa --read-only --cap-drop=ALL \
+            --security-opt no-new-privileges --memory=128m --cpus=1 \
+            -p 127.0.0.1:18041:8080 "status-qa:$GITHUB_SHA" --offline
+          trap 'docker rm -f status-qa' EXIT
+          base=http://127.0.0.1:18041
+          curl -fsS --retry 5 --retry-connrefused "$base/api/health" | jq -e '.ok == true'
+          curl -fsS "$base/api/status" | jq -e '.data.stale and .data.status == "degraded"'
+          test "$(curl -sS -o /dev/null -w '%{http_code}' "$base/readyz")" = 503
+          docker stop -t 8 status-qa
+          test "$(docker inspect -f '{{.State.ExitCode}}' status-qa)" = 0
+      - name: Package verified QA image
+        if: github.event_name == 'push'
+        run: |
+          set -euo pipefail
+          docker save "status-qa:$GITHUB_SHA" | gzip > status-qa.tar.gz
+          sha256sum status-qa.tar.gz > SHA256SUMS
+      - uses: actions/upload-artifact@v6
+        if: github.event_name == 'push'
+        with:
+          name: p41-qa-${{ github.sha }}
+          path: |
+            backend/status-qa.tar.gz
+            backend/SHA256SUMS
+          if-no-files-found: error
+          retention-days: 7
