@@ -12,6 +12,7 @@ import win32api
 import win32job as job
 import win32con
 import traceback
+from quality import pair_valid
 
 LAB = Path(__file__).resolve().parent
 ROOT = LAB.parents[2]
@@ -45,12 +46,13 @@ def constrain(pid, mib):
     job.AssignProcessToJobObject(limit, win32api.OpenProcess(access, False, pid))
 
 
-def launch(command, core, stdout, mib):
+def launch(command, core, stdout, mib, paced=False):
+    priority = sp.NORMAL_PRIORITY_CLASS if paced else sp.BELOW_NORMAL_PRIORITY_CLASS
     child = sp.Popen(command, stdin=sp.DEVNULL, stdout=stdout, stderr=LOG,
-                     creationflags=sp.CREATE_NO_WINDOW | sp.BELOW_NORMAL_PRIORITY_CLASS)
+                     creationflags=sp.CREATE_NO_WINDOW | priority)
     try:
         constrain(child.pid, mib)
-        psutil.Process(child.pid).cpu_affinity([core])
+        psutil.Process(child.pid).cpu_affinity([core, core+1] if paced else [core])
         return child
     except Exception:
         child.kill()
@@ -84,13 +86,13 @@ def cpu(process):
     return times.user + times.system
 
 
-def capture(path, server, baseline, started, peak):
-    elapsed = time.perf_counter() - started
+def capture(path, server, baseline, peak):
     with path.open() as stream:
         sample = json.loads(stream.readlines()[-1])
     if not sample["ok"]:
         raise RuntimeError("zero valid responses")
     scale = 1e6 / sample["ok"]
+    elapsed = sample["elapsed"]
     used = cpu(server) - baseline
     sample.update(rps=sample["ok"]/sample["elapsed"], cpu_s_M=used*scale,
                   reserved_GiBh_M=elapsed*scale*.25/3600, peak_sample_MiB=peak,
@@ -128,12 +130,15 @@ def stage(servers, label, duration, rate, width, swap):
         bases[name] = cpu(server)
         peaks[name] = 0
         command = ["node", LAB/"load.mjs", str(PORT[name]), str(duration), str(rate), str(width)]
+        if rate:
+            command = [ROOT / "backend/target/release/examples/p42_paced.exe",
+                       str(PORT[name]), str(duration), str(rate)]
         with paths[name].open("w") as stream:
-            clients[name] = launch(command, 8 + 2*offset, stream, 512)
+            clients[name] = launch(command, 8 + 2*offset, stream, 512, paced=bool(rate))
     monitor(clients, servers, peaks, started, duration)
-    pair = {k: capture(paths[k], v, bases[k], started, peaks[k]) for k, v in servers.items()}
+    pair = {k: capture(paths[k], v, bases[k], peaks[k]) for k, v in servers.items()}
     event(end=label, **pair)
-    if any(v["errors"] or v["dropped"] for v in pair.values()):
+    if not pair_valid(pair, duration * rate):
         event(invalid=label)
 
 

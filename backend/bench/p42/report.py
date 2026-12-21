@@ -1,11 +1,7 @@
 import argparse
 import json
 from pathlib import Path
-
-
-def valid(window, count):
-    return (window["ok"] == count and not window["errors"] and not window["dropped"]
-            and window["sent"] == count)
+from quality import pair_valid
 
 
 def describe(window, cpu_price, memory_price):
@@ -30,9 +26,10 @@ def summarize(events, cpu_price, memory_price):
         label = entry["end"]
         profile = stages.pop(label)
         count = profile["duration"] * profile["rate"]
+        mark = "" if pair_valid(entry, count) else " INVALID"
         for reader in ["rust", "ts"]:
             window = entry[reader]
-            mark = "" if valid(window, count or window["sent"]) else " INVALID"
+
             print(f"|{label}{mark}|{reader}|{describe(window, cpu_price, memory_price)}|")
     print("Last event", events[-1]["time"], events[-1].get("finished", "incomplete"))
     if stages:
