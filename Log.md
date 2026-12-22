@@ -1148,3 +1148,6 @@ Backfilled from first-parent Git history through 530ca4c. Timestamps are commit 
 
 [2026-12-22 21:15 ICT] PR26 takeover from 388f629. Users suite 20/20 including six detail tests. Isolated OPT-02B 62/62 reproduces seven resolved-error deliveries and the incorrect Sunday label. Local only.
 [2026-12-22 21:20 ICT] Weekly report now rejects failed or incomplete reads before audit and delivery, distinguishes absent destinations from DB errors and labels the rolling seven-day UTC interval. OPT-02B 82/82 x3 with egress disabled, 357 ordinary tests, tsc and build passed. Two existing test console warnings. No OPT-03 or remote changes.
+
+[2026-12-22 ICT] OPT-03 isolated regression reproduced on 41e1cfb. The 10,001-row and unknown group assertions failed. Access denial still passed. No hosted services.
+[2026-12-22 ICT] OPT-03 on takeover branch only. Frozen 30-day UTC window, streaming UUID pages, unknown country/referrer, exact counts before/after, fail closed at row/page/serialized-byte/deadline limits. Static-set tests only. 31 traffic tests included in 387 passing, 82 isolated report tests passed. Scoped lint, tsc and Next build passed. No migration or deployment.
