@@ -36,6 +36,14 @@ jobs:
       - name: Lint web
         run: pnpm lint
 
+      - name: Install isolated test runner prerequisites
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends bubblewrap libseccomp2
+
+      - name: Run isolated weekly report contract tests
+        run: sudo -n -- env -i "PATH=$(dirname "$(command -v node)"):/usr/bin:/bin" bash scripts/test-opt02b-isolated.sh
+
       - name: Run unit tests
         run: pnpm test
 
