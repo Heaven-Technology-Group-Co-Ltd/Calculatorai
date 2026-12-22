@@ -25,6 +25,19 @@ export async function dashboardCounts(client: SupabaseClient, since: {
   return dashboard.parse(counts);
 }
 
+const weekly = z.object({ newUsers: count, totalUsers: count, pvThisWeek: count, pvLastWeek: count });
+
+export async function weeklyCounts(client: SupabaseClient, period: {
+  start: string; previous: string; cutoff: string;
+}) {
+  const { data: counts, error } = await client.rpc("p52_weekly_counts", {
+    p_start: period.start, p_previous: period.previous, p_cutoff: period.cutoff,
+  });
+  const checked = weekly.safeParse(counts);
+  if (error || !checked.success) throw new Error("Failed to load weekly counts");
+  return checked.data;
+}
+
 function revenueSummary(buckets: z.infer<typeof months>) {
   const cents = buckets.reduce((sum, bucket) => sum + bucket.cents, 0);
   if (!Number.isSafeInteger(cents)) throw new Error("Revenue exceeds safe integer range");
@@ -42,7 +55,8 @@ export async function paymentMonths(client: SupabaseClient, since: string) {
 
 export async function financeMetrics(client: SupabaseClient, since: string) {
   const { data: summary, error } = await client.rpc("p52_finance", { p_since: since });
-  if (error) throw new Error("Failed to load finance metrics");
-  const parsed = finance.parse(summary);
-  return { revenue: revenueSummary(parsed.months), users: parsed.users, refunds: parsed.refunds };
+  const checked = finance.safeParse(summary);
+  if (error || !checked.success) throw new Error("Failed to load finance metrics");
+  const { months: buckets, users, refunds } = checked.data;
+  return { revenue: revenueSummary(buckets), users, refunds };
 }

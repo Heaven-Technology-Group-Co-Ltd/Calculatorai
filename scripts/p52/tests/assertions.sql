@@ -4,6 +4,7 @@ DECLARE
   summary jsonb;
 BEGIN
   FOREACH routine IN ARRAY ARRAY[
+    'public.p52_weekly_counts(timestamptz,timestamptz,timestamptz)'::regprocedure,
     'public.p52_finance(timestamptz)'::regprocedure,
     'public.p52_payment_months(timestamptz)'::regprocedure,
     'public.p52_dashboard_counts(timestamptz,timestamptz,timestamptz,timestamptz)'::regprocedure
@@ -13,6 +14,8 @@ BEGIN
     ASSERT has_function_privilege('service_role',routine,'execute');
   END LOOP;
   SET LOCAL ROLE service_role;
+  ASSERT public.p52_weekly_counts('2026-03-02Z','2026-02-23Z','2026-03-09Z')
+    = '{"newUsers":56,"totalUsers":400,"pvThisWeek":2520,"pvLastWeek":2520}'::jsonb;
   summary := public.p52_finance('2026-03-03Z');
   ASSERT (summary->>'refunds')::int = 1;
   ASSERT (summary->>'users')::int = 400;

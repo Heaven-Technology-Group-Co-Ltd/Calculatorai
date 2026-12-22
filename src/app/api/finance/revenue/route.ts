@@ -12,15 +12,21 @@ import { NextRequest } from "next/server";
 import { loadPaymentRevenue, selectedRevenueDays } from "@/lib/finance/payment-revenue";
 import { successResponse } from "@/lib/api-response";
 
+function exactCount(source: { count: number | null; error: unknown }) {
+  if (source.error || source.count === null || !Number.isSafeInteger(source.count) || source.count < 0) {
+    throw new Error("Failed to load finance metrics");
+  }
+  return source.count;
+}
+
 async function readMetrics(supabase: SupabaseClient, since: string, days: number) {
   if (reportingEnabled()) return financeMetrics(supabase, since);
   const [revenue, users, refunds] = await Promise.all([
-    loadPaymentRevenue(supabase, days),
+    loadPaymentRevenue(supabase, days, since),
     supabase.from("users").select("id", { count: "exact", head: true }),
     supabase.from("refunds").select("id", { count: "exact", head: true }).eq("status", "processed").gte("created_at", since),
   ]);
-  if (users.error || refunds.error) throw new Error("Failed to load finance metrics");
-  return { revenue, users: users.count, refunds: refunds.count };
+  return { revenue, users: exactCount(users), refunds: exactCount(refunds) };
 }
 
 export async function GET(request: NextRequest) {
@@ -32,7 +38,7 @@ export async function GET(request: NextRequest) {
     return successResponse({
       revenue: revenue.total,
       arpu: users ? revenue.total / users : null,
-      refunds: refunds ?? 0,
+      refunds,
       monthlyRevenue: revenue.months,
     });
   });

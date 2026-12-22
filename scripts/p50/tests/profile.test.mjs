@@ -19,9 +19,26 @@ let waves = [];
 let delay = 0;
 let large = false;
 const rows = Array.from({length:1000},(_,index)=>({created_at:new Date().toISOString(),session_id:"s"+index,formula_id:"f"+index%20,country:"TH",referrer:"",path:"/"}));
-const payments = rows.map(({created_at})=>({amount_cents:100,currency:"usd",created_at}));
+const visits = rows.map((visit,index)=>({
+  ...visit, id:"00000000-0000-4000-8000-"+String(index+1).padStart(12,"0"),
+}));
+const payments = Array.from({length:3000},(_,index)=>({
+  id:index+1, amount_cents:100, currency:"usd", created_at:rows[index%1000].created_at,
+}));
+
+function scanPage(table,url) {
+  const cursor = url.searchParams.get("id")?.slice(3);
+  if (table==="payments") {
+    const start = Number(cursor ?? 0);
+    const remaining = (large ? payments.length : 1) - start;
+    const page = payments.slice(start,start+Math.min(1000,remaining));
+    return Response.json(page,{headers:{"content-range":"0-"+(page.length-1)+"/"+remaining}});
+  }
+  const sample = large ? visits : visits.slice(0,1);
+  return Response.json(sample.filter(visit=>visit.id > (cursor ?? "")));
+}
+
 function bulk(table,url) {
-  if (table==="payments") return Number(url.searchParams.get("offset"))<3000 ? payments : [];
   if (["formula_usage","page_views"].includes(table)) return rows;
   return [];
 }
@@ -56,8 +73,12 @@ async function transport(target, options={}) {
   if (delay) await new Promise(resolve=>setTimeout(resolve,delay));
   else await tick();
   pending--;
-  const headers = {"content-range":"0-0/1"};
+  if (table==="discord_webhooks" && route==="analytics/report") return Response.json([row]);
+  const traffic = table==="page_views" && route==="analytics/traffic";
+  const count = traffic && large ? visits.length : 1;
+  const headers = {"content-range":"0-0/"+count};
   if (options.method==="HEAD") return new Response(null,{headers});
+  if (traffic || (table==="payments" && url.searchParams.get("order")==="id.asc")) return scanPage(table,url);
   return Response.json(db ? response(url,options) : {},{headers});
 }
 

@@ -1,8 +1,9 @@
+import { financeList } from "../finance-list";
 import { withAdmin } from "@/lib/admin/with-admin";
 /**
  * GET /api/finance/invoices
  *
- * Lists the most recent 100 invoices with user info.
+ * Returns the latest 100 by default. Use page and per_page for exact pagination.
  * Requires admin authentication.
  */
 /**
@@ -16,18 +17,7 @@ import { successResponse } from "@/lib/api-response";
 import { CreateInvoiceSchema } from "@/lib/admin/schemas";
 
 export async function GET(request: NextRequest) {
-  return withAdmin(request, async ({ supabase }) => {
-
-    const { data, error } = await supabase
-      .from("invoices")
-      .select("id, user_id, amount_cents, status, stripe_invoice_id, created_at, paid_at, users(name, email)")
-      .order("created_at", { ascending: false })
-      .limit(100);
-
-    if (error) throw new Error(error.message);
-
-    return successResponse(data ?? []);
-  });
+  return withAdmin(request, ({ supabase }) => financeList(supabase, "invoices", request.nextUrl.searchParams));
 }
 
 export async function POST(request: NextRequest) {

@@ -7,6 +7,7 @@ const tables = new Set(["page_views","users","formula_usage","payments","refunds
 const fields = new Set(["id","created_at","last_active_at","country","user_agent","name","formula_id",
   "session_id","currency","amount_cents","status"]);
 const procedures = {
+  p52_weekly_counts:["p_start","p_previous","p_cutoff"],
   p52_finance:["p_since"],
   p52_payment_months:["p_since"],
   p52_dashboard_counts:["p_users_since","p_views_since","p_previous_since","p_active_since"],
@@ -25,7 +26,7 @@ function filter(name, expression, params) {
     assert.equal(value,"(succeeded,partially_refunded,refunded)");
     return key + " in ('succeeded','partially_refunded','refunded')";
   }
-  const operator = new Map([["lt","<"],["gte",">="],["eq","="]]).get(op);
+  const operator = new Map([["gt",">"],["lt","<"],["gte",">="],["eq","="]]).get(op);
   assert.ok(operator);
   return key + operator + "$" + params.push(value);
 }
@@ -49,10 +50,10 @@ function readQuery(table, search, head) {
   return ["select "+columns+" from public."+table+where+orderBy(search.get("order"))+limit+offset,params];
 }
 
-function encode(rows, probe) {
+function encode(rows, probe, headers = {}) {
   const json = JSON.stringify(rows);
   probe.bytes += Buffer.byteLength(json);
-  return new Response(json, {headers:{"content-type":"application/json"}});
+  return new Response(json, {headers:{"content-type":"application/json", ...headers}});
 }
 
 async function query(pool,url,options,probe) {
@@ -69,7 +70,11 @@ async function query(pool,url,options,probe) {
   const head = options.method==="HEAD";
   const {rows} = await pool.query(...readQuery(name,url.searchParams,head));
   if (head) return new Response(null,{headers:{"content-range":"*/"+rows[0].total}});
-  return encode(rows,probe);
+  if (name !== "payments") return encode(rows,probe);
+  const filters = new URLSearchParams(url.searchParams);
+  for (const key of ["order","offset","limit"]) filters.delete(key);
+  const totals = await pool.query(...readQuery(name,filters,true));
+  return encode(rows,probe,{"content-range":"0-"+(rows.length-1)+"/"+totals.rows[0].total});
 }
 
 export function openDatabase() {

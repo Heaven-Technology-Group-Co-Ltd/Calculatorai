@@ -14,96 +14,51 @@ import { createBurstLimiter } from "@/lib/burst-limiter";
 import { collectChecks } from "@/lib/status/probes";
 import { snapshotResponse } from "@/lib/status/snapshot-reader";
 import { StatusTiming } from "@/lib/status/status-timing";
-import { SERVICES, type ServiceKey as Service, type ServiceCheck, type ServiceRangeStats, type RangeStats } from "@/lib/status/status-model";
+import { SERVICES, type ServiceKey as Service, type ServiceCheck } from "@/lib/status/status-model";
+import { HISTORY_WINDOW, summarizeHistory } from "./history-summary";
 
 export const dynamic = "force-dynamic";
 
-const RANGE_MS = {
-  "24h": 24 * 3_600_000,
-  "7d": 7 * 86_400_000,
-  "30d": 30 * 86_400_000,
-} as const;
-
-const round1 = (n: number) => Math.round(n * 10) / 10;
-
-function summarize(
-  rows: { service: string; status: string; latency_ms: number }[],
-): RangeStats {
-  const activeRows = rows.filter((r) => (SERVICES as readonly string[]).includes(r.service));
-  const services: Record<string, ServiceRangeStats> = {};
-  for (const s of SERVICES) {
-    const rs = activeRows.filter((r) => r.service === s);
-    const ok = rs.filter((r) => r.status === "ok").length;
-    services[s] = {
-      // health_checks rows are written only when the status page is polled;
-      // null means no samples in range, not 100% uptime.
-      uptimePct: rs.length ? round1((ok / rs.length) * 100) : null,
-      avgLatencyMs: rs.length
-        ? Math.round(rs.reduce((sum, r) => sum + (r.latency_ms ?? 0), 0) / rs.length)
-        : 0,
-      checks: rs.length,
-      incidents: rs.length - ok,
-    };
-  }
-  const allOk = activeRows.filter((r) => r.status === "ok").length;
-  return {
-    uptimePct: activeRows.length ? round1((allOk / activeRows.length) * 100) : null,
-    avgLatencyMs: activeRows.length
-      ? Math.round(activeRows.reduce((sum, r) => sum + (r.latency_ms ?? 0), 0) / activeRows.length)
-      : 0,
-    checks: activeRows.length,
-    incidents: activeRows.length - allOk,
-    services,
-  };
+function newer(generation: number, cached: { generation: number } | null) {
+  return !cached || generation > cached.generation;
 }
 
-async function buildStats(
-  timing: StatusTiming,
-  db: SupabaseClient,
-): Promise<Record<keyof typeof RANGE_MS, RangeStats>> {
-  let rows: { service: string; status: string; latency_ms: number; created_at: string }[] = [];
-  try {
-    const { data: history, error } = await timing.measure("stats_read", () => db
-      .from("health_checks")
-      .select("service,status,latency_ms,created_at")
-      .gte("created_at", new Date(Date.now() - RANGE_MS["30d"]).toISOString())
-      .order("created_at", { ascending: false })
-      // ponytail: capped scan fine at status-page traffic; move to SQL rpc when volume grows.
-      .limit(10_000));
-    if (error) timing.mark("stats_error");
-    rows = history ?? [];
-  } catch (err) {
-    timing.mark("stats_error");
-    console.error("[Status] Stats query failed:", err);
-  }
-
-  const stopCompute = timing.start("stats_compute");
-  const out = {} as Record<keyof typeof RANGE_MS, RangeStats>;
-  for (const [range, ms] of Object.entries(RANGE_MS) as [keyof typeof RANGE_MS, number][]) {
-    const cutoff = Date.now() - ms;
-    out[range] = summarize(rows.filter((r) => new Date(r.created_at).getTime() >= cutoff));
-  }
-  stopCompute();
-  return out;
-}
-
-// Stats cache — 60s TTL to avoid 10k-row scan on every request
-let statsCache: { data: Record<keyof typeof RANGE_MS, RangeStats>; at: number } | null = null;
+type HistorySummary = ReturnType<typeof summarizeHistory>;
+type Snapshot = { checks: Record<Service, ServiceCheck>; stats: HistorySummary; at: number; generation: number };
+let statsCache: { stats: HistorySummary; at: number; generation: number } | null = null;
 const STATS_TTL = 60_000;
-
-// Whole-payload cache. proxy.ts forces `Cache-Control: no-store`, so in-process
-// reuse is the only way to keep burst traffic off Supabase/Stripe/SMTP.
-let probesCache: {
-  checks: Record<Service, ServiceCheck>;
-  stats: Record<keyof typeof RANGE_MS, RangeStats>;
-  at: number;
-} | null = null;
+let probesCache: Snapshot | null = null;
+let sequence = 0;
 const STATUS_TTL = 30_000;
 
 // Per-IP burst guard. In-process on purpose: src/lib/rate-limiter.ts is
 // Supabase-backed and fail-open, so it cannot short-circuit before the probes
 // it exists to protect, and it would add the round trip it is meant to save.
 const takeStatusSlot = createBurstLimiter({ max: 30, windowMs: 60_000, maxClients: 5_000 });
+
+async function readStats(db: SupabaseClient, at: number, generation: number, timing: StatusTiming) {
+  if (statsCache && at - statsCache.at <= STATS_TTL) {
+    timing.mark("stats_hit");
+    return statsCache.stats;
+  }
+  try {
+    const { data: history, error } = await timing.measure("stats_read", () => db.from("health_checks")
+      .select("service,status,latency_ms,created_at")
+      .gte("created_at", new Date(at - HISTORY_WINDOW).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(10_000));
+    if (error) throw error;
+    const stopCompute = timing.start("stats_compute");
+    const stats = summarizeHistory(history ?? [], Date.now());
+    stopCompute();
+    if (newer(generation, statsCache)) statsCache = { stats, at, generation };
+    return stats;
+  } catch (error) {
+    timing.mark("stats_error");
+    console.error("[Status] Stats query failed:", error);
+    return summarizeHistory([], at);
+  }
+}
 
 let lastPruneAt = 0;
 
@@ -122,8 +77,11 @@ async function readSnapshot(db: SupabaseClient, timing: StatusTiming, start: num
     return probesCache;
   }
   timing.mark("snapshot_miss");
-  await pruneIfDue(db, timing, start);
-  const checks = await timing.measure("probes", () => collectChecks(db, timing));
+  const generation = ++sequence;
+  const [checks] = await Promise.all([
+    timing.measure("probes", () => collectChecks(db, timing)),
+    pruneIfDue(db, timing, start),
+  ]);
   const { error } = await timing.measure("insert", () => db.from("health_checks").insert(
     (Object.entries(checks) as [Service, ServiceCheck][]).map(([service, check]) => ({
       service,
@@ -137,14 +95,11 @@ async function readSnapshot(db: SupabaseClient, timing: StatusTiming, start: num
     console.error("[Status] Persist failed:", error);
   }
 
-  const statsAt = Date.now();
-  if (!statsCache || statsAt - statsCache.at > STATS_TTL) {
-    statsCache = { data: await buildStats(timing, db), at: statsAt };
-  } else {
-    timing.mark("stats_hit");
-  }
-  probesCache = { checks, stats: statsCache.data, at: statsAt };
-  return probesCache;
+  const at = Date.now();
+  const stats = await readStats(db, at, generation, timing);
+  const snapshot = { checks, stats, at, generation };
+  if (newer(generation, probesCache)) probesCache = snapshot;
+  return snapshot;
 }
 
 export async function GET(request: Request) {

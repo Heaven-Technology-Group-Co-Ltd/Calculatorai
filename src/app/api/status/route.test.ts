@@ -17,6 +17,7 @@ let historyRows: { service: string; status: string; latency_ms: number; created_
 function chain(delays?: { read: number; write: number }) {
   const node: Record<string, unknown> = {};
   node.select = () => node;
+  node.abortSignal = () => node;
   node.eq = () => node;
   node.gte = () => node;
   node.order = () => node;
@@ -114,7 +115,23 @@ describe("GET /api/status", () => {
     expect(partial).not.toMatch(/prune|stats_read/);
   });
 
-  it("attributes a synthetic four seconds to the correct serial and parallel phases", async () => {
+  it("uses abortable snapshot reads and bypasses warm probe caches on scheduled refresh", async () => {
+    const { GET } = await loadRoute();
+    await GET(request());
+    const { collectChecks } = await import("@/lib/status/probes");
+    const { StatusTiming } = await import("@/lib/status/status-timing");
+    const { getSupabaseAdmin } = await import("@/lib/supabase-client");
+    const abortSignal = vi.fn().mockResolvedValue({ error: null });
+    mocks.rpc.mockReturnValueOnce({ abortSignal });
+    const checks = await collectChecks(getSupabaseAdmin(), new StatusTiming(), true);
+    expect(checks.supabase.status).toBe("ok");
+    expect(mocks.rpc).toHaveBeenLastCalledWith("status_p2_read");
+    expect(abortSignal).toHaveBeenCalledWith(expect.any(AbortSignal));
+    expect(mocks.retrieve).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("attributes overlapping prune and probes to the correct serial and parallel phases", async () => {
     vi.stubEnv("STATUS_TIMING", "1");
     const { GET } = await loadRoute();
     vi.useFakeTimers();
@@ -134,11 +151,11 @@ describe("GET /api/status", () => {
     const response = await pending;
     const header = response.headers.get("Server-Timing");
     for (const [stage, ms] of Object.entries({
-      maintenance: 600, prune: 700, probes: 1000, insert: 800, stats_read: 900, handler: 4000,
+      maintenance: 600, prune: 700, probes: 1000, insert: 800, stats_read: 900, handler: 3300,
     })) {
       expect(header).toContain(`${stage};dur=${ms}.00`);
     }
-    expect((await response.json()).data.totalLatencyMs).toBe(4000);
+    expect((await response.json()).data.totalLatencyMs).toBe(3300);
   });
 
   it("isolates overlapping requests and reports failed stages without private details", async () => {

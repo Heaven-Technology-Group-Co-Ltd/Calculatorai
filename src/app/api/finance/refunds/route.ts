@@ -1,8 +1,9 @@
+import { financeList } from "../finance-list";
 import { withAdmin } from "@/lib/admin/with-admin";
 /**
  * GET /api/finance/refunds
  *
- * Lists the most recent 100 refunds.
+ * Returns the latest 100 by default. Use page and per_page for exact pagination.
  * Requires admin authentication.
  */
 /**
@@ -16,18 +17,7 @@ import { successResponse } from "@/lib/api-response";
 import { CreateRefundSchema } from "@/lib/admin/schemas";
 
 export async function GET(request: NextRequest) {
-  return withAdmin(request, async ({ supabase }) => {
-
-    const { data, error } = await supabase
-      .from("refunds")
-      .select("id, invoice_id, amount_cents, reason, status, created_at, processed_at")
-      .order("created_at", { ascending: false })
-      .limit(100);
-
-    if (error) throw new Error(error.message);
-
-    return successResponse(data ?? []);
-  });
+  return withAdmin(request, ({ supabase }) => financeList(supabase, "refunds", request.nextUrl.searchParams));
 }
 
 export async function POST(request: NextRequest) {

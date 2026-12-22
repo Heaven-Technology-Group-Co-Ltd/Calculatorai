@@ -39,14 +39,27 @@ async function measure(handler,enabled,reference) {
   return {calls:reference.calls,bytes:reference.bytes,p50:timings[24],p95:timings[47],p99:timings[49]};
 }
 
+function expectedOutput(name, original) {
+  if (name !== "report") return original;
+  const expected = structuredClone(original);
+  const legacy = "Mar 9-Mar 15, 2026";
+  const range = "2026-03-03 00:00 – 2026-03-10 00:00 UTC";
+  expect(expected.body.data.range).toBe(legacy);
+  expect(expected.message.embeds[0].title).toBe("📊 Weekly Analytics Report — " + legacy);
+  expected.body.data.range = range;
+  expected.message.embeds[0].title = "📊 Weekly Analytics Report — " + range;
+  return expected;
+}
+
 async function benchmark(name,loaders) {
   const [before,after]=await Promise.all(loaders.map(load=>load()));
   const references=[];
   for (const days of [7,90,30]) {
     const base=await sample(before,days,false);
     const candidate=await sample(after,days,true);
-    expect(candidate.output).toEqual(base.output);
-    expect((await sample(after,days,false)).output).toEqual(base.output);
+    const expected = expectedOutput(name, base.output);
+    expect(candidate.output).toEqual(expected);
+    expect((await sample(after,days,false)).output).toEqual(expected);
     expect(candidate.calls).toBe({report:4,stats:5,finance:1}[name]);
     expect(candidate.calls).toBeLessThan(base.calls);
     if(days===30) references.push(base,candidate);

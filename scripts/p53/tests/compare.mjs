@@ -85,7 +85,7 @@ async function run(invoke, method, gate) {
   if (state.failure) throw state.failure;
   assert.equal(state.decision?.ok,true,method.verb+" "+method.path+" "+JSON.stringify(state.decision?.failure));
   assert.equal(state.calls,gate===before ? 3 : 1);
-  assert.ok(sample.code>=200 && sample.code<300);
+  assert.ok(sample.code>=200 && sample.code<300,method.verb+" "+method.path+" "+sample.code+" "+sample.trace);
   return {ms:state.duration, decision:state.decision,code:sample.code,bytes:sample.bytes,handler:sample.duration};
 }
 
