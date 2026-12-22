@@ -10,21 +10,28 @@ import { NextRequest } from "next/server";
 import { loadPaymentRevenue, selectedRevenueDays } from "@/lib/finance/payment-revenue";
 import { successResponse } from "@/lib/api-response";
 
+function exactCount(source: { count: number | null; error: unknown }) {
+  if (source.error || source.count === null || !Number.isSafeInteger(source.count) || source.count < 0) {
+    throw new Error("Failed to load finance metrics");
+  }
+  return source.count;
+}
+
 export async function GET(request: NextRequest) {
   return withAdmin(request, async ({ supabase }) => {
 
     const days = selectedRevenueDays(new URL(request.url).searchParams);
     const since = new Date(Date.now() - days * 86_400_000).toISOString();
     const [revenue, users, refunds] = await Promise.all([
-      loadPaymentRevenue(supabase, days),
+      loadPaymentRevenue(supabase, days, since),
       supabase.from("users").select("id", { count: "exact", head: true }),
       supabase.from("refunds").select("id", { count: "exact", head: true }).eq("status", "processed").gte("created_at", since),
     ]);
-    if (users.error || refunds.error) throw new Error("Failed to load finance metrics");
+    const accounts = exactCount(users);
     return successResponse({
       revenue: revenue.total,
-      arpu: users.count ? revenue.total / users.count : null,
-      refunds: refunds.count ?? 0,
+      arpu: accounts ? revenue.total / accounts : null,
+      refunds: exactCount(refunds),
       monthlyRevenue: revenue.months,
     });
   });
