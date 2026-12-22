@@ -1,3 +1,4 @@
+import { dashboardCounts, reportingEnabled } from "@/lib/admin/reporting-rpc";
 import { isAllowedWebhookUrl } from "@/lib/admin/schemas";
 /**
  * GET /api/analytics/report
@@ -17,30 +18,50 @@ import { withAdmin } from "@/lib/admin/with-admin";
 import { successResponse, badRequestResponse } from "@/lib/api-response";
 import { TriggerReportSchema } from "@/lib/admin/schemas";
 
-/** Gather report data for the past 7 days. */
-async function getReportData() {
+async function reportInputs() {
   const supabase = getSupabaseAdmin();
 
   const oneWeekAgo = new Date(Date.now() - 7 * 86_400_000);
   const twoWeeksAgo = new Date(Date.now() - 14 * 86_400_000);
   const fiveMinutesAgo = new Date(Date.now() - 300_000).toISOString();
 
+  const active = () => supabase.from("page_views").select("session_id").gte("created_at", fiveMinutesAgo).order("created_at", { ascending: false }).limit(10000);
+  const formulas = () => supabase.from("formula_usage").select("formula_id").gte("created_at", oneWeekAgo.toISOString()).order("created_at", { ascending: false }).limit(10000);
+  const countries = () => supabase.from("page_views").select("country").gte("created_at", oneWeekAgo.toISOString()).not("country", "is", null).order("created_at", { ascending: false }).limit(10000);
+  if (reportingEnabled()) {
+    const week = oneWeekAgo.toISOString();
+    const [counts, views, usage, locations] = await Promise.all([
+      dashboardCounts(supabase, { users: week, views: week, previous: twoWeeksAgo.toISOString() }),
+      active(), formulas(), countries(),
+    ]);
+    if (views.error || usage.error || locations.error) throw new Error("Failed to load report samples");
+    return {
+      newUsers: counts.recentUsers, totalUsers: counts.totalUsers,
+      pvThisWeek: counts.views, pvLastWeek: counts.previousViews,
+      activeViews: views.data, formulaData: usage.data, countryData: locations.data,
+    };
+  }
   const { count: newUsers } = await supabase.from("users").select("*", { count: "exact", head: true }).gte("created_at", oneWeekAgo.toISOString());
   const { count: totalUsers } = await supabase.from("users").select("*", { count: "exact", head: true });
-  const { data: activeViews } = await supabase.from("page_views").select("session_id").gte("created_at", fiveMinutesAgo).order("created_at", { ascending: false }).limit(10000);
+  const { data: activeViews } = await active();
+  const { data: formulaData } = await formulas();
+  const { count: pvThisWeek } = await supabase.from("page_views").select("*", { count: "exact", head: true }).gte("created_at", oneWeekAgo.toISOString());
+  const { count: pvLastWeek } = await supabase.from("page_views").select("*", { count: "exact", head: true }).gte("created_at", twoWeeksAgo.toISOString()).lt("created_at", oneWeekAgo.toISOString());
+  const { data: countryData } = await countries();
+  return { newUsers, totalUsers, activeViews, formulaData, pvThisWeek, pvLastWeek, countryData };
+}
+
+async function getReportData() {
+  const { newUsers, totalUsers, activeViews, formulaData, pvThisWeek, pvLastWeek, countryData } = await reportInputs();
   const onlineNow = new Set((activeViews ?? []).filter((view) => view.session_id).map((view) => view.session_id)).size
     + (activeViews ?? []).filter((view) => !view.session_id).length;
 
-  const { data: formulaData } = await supabase.from("formula_usage").select("formula_id").gte("created_at", oneWeekAgo.toISOString()).order("created_at", { ascending: false }).limit(10000);
   const fc: Record<string, number> = {};
   for (const r of formulaData ?? []) fc[r.formula_id] = (fc[r.formula_id] || 0) + 1;
   const topFormula = Object.entries(fc).sort((a, b) => b[1] - a[1])[0];
 
-  const { count: pvThisWeek } = await supabase.from("page_views").select("*", { count: "exact", head: true }).gte("created_at", oneWeekAgo.toISOString());
-  const { count: pvLastWeek } = await supabase.from("page_views").select("*", { count: "exact", head: true }).gte("created_at", twoWeeksAgo.toISOString()).lt("created_at", oneWeekAgo.toISOString());
   const wow = pvLastWeek && pvLastWeek > 0 ? Math.round(((pvThisWeek ?? 0) - pvLastWeek) / pvLastWeek * 100) : 0;
 
-  const { data: countryData } = await supabase.from("page_views").select("country").gte("created_at", oneWeekAgo.toISOString()).not("country", "is", null).order("created_at", { ascending: false }).limit(10000);
   const cc: Record<string, number> = {};
   for (const r of countryData ?? []) { if (r.country) cc[r.country] = (cc[r.country] || 0) + 1; }
   const topCountry = Object.entries(cc).sort((a, b) => b[1] - a[1])[0];

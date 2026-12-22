@@ -24,6 +24,8 @@ export interface RangeStats extends ServiceRangeStats {
 }
 
 export interface StatusData {
+  observedAt?: string | null;
+  stale?: boolean;
   status: "operational" | "degraded";
   maintenanceMode: boolean;
   maintenanceMessage: string | null;

@@ -1,0 +1,18 @@
+query Resources($account: string!, $worker: string!, $start: Time!, $end: Time!) {
+  viewer {
+    accounts(filter: {accountTag: $account}) {
+      workersInvocationsAdaptive(
+        limit: 30
+        filter: {scriptName: $worker, datetime_geq: $start, datetime_lt: $end}
+      ) {
+        dimensions { status }
+        sum { requests errors cpuTimeUs }
+        quantiles {
+          cpuTimeP50 cpuTimeP95 cpuTimeP99
+          memoryUsageBytesP50 memoryUsageBytesP95 memoryUsageBytesP99
+          gcTimeUsP95
+        }
+      }
+    }
+  }
+}

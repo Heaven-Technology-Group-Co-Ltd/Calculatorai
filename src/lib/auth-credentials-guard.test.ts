@@ -20,7 +20,7 @@ vi.mock("@/lib/supabase-client", () => ({
 import { APIError } from "better-auth/api";
 import { credentialSignInGuard } from "./auth-credentials-guard";
 
-/** `hooks.before` returns an APIError to abort; the code lives in body.message. */
+/** The guard returns a refusal that the Better Auth middleware throws. */
 async function refusal(promise: Promise<unknown>): Promise<string> {
   const result = await promise;
   expect(result).toBeInstanceOf(APIError);
