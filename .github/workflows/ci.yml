@@ -42,7 +42,10 @@ jobs:
           sudo apt-get install -y --no-install-recommends bubblewrap libseccomp2
 
       - name: Run isolated weekly report contract tests
-        run: sudo -n -- env -i "PATH=$(dirname "$(command -v node)"):/usr/bin:/bin" bash scripts/test-opt02b-isolated.sh
+        run: |
+          # Keep the Vite mountpoint owned by the runner, not sudo/root.
+          mkdir -p node_modules/.vite-temp
+          sudo -n -- env -i "PATH=$(dirname "$(command -v node)"):/usr/bin:/bin" bash scripts/test-opt02b-isolated.sh
 
       - name: Run unit tests
         run: pnpm test
