@@ -16,6 +16,7 @@ let historyRows: { service: string; status: string; latency_ms: number; created_
 function chain() {
   const node: Record<string, unknown> = {};
   node.select = () => node;
+  node.abortSignal = () => node;
   node.eq = () => node;
   node.gte = () => node;
   node.order = () => node;
