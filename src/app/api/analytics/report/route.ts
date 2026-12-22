@@ -25,22 +25,40 @@ async function getReportData() {
   const twoWeeksAgo = new Date(Date.now() - 14 * 86_400_000);
   const fiveMinutesAgo = new Date(Date.now() - 300_000).toISOString();
 
-  const { count: newUsers } = await supabase.from("users").select("*", { count: "exact", head: true }).gte("created_at", oneWeekAgo.toISOString());
-  const { count: totalUsers } = await supabase.from("users").select("*", { count: "exact", head: true });
-  const { data: activeViews } = await supabase.from("page_views").select("session_id").gte("created_at", fiveMinutesAgo).order("created_at", { ascending: false }).limit(10000);
+  // Drain both reads before starting another pair, including on rejection.
+  // In a double rejection, report the earlier query regardless of settle order.
+  async function readPair<A, B>(first: PromiseLike<A>, second: PromiseLike<B>) {
+    const [left, right] = await Promise.allSettled([first, second] as const);
+    if (left.status === "rejected") throw left.reason;
+    if (right.status === "rejected") throw right.reason;
+    return [left.value, right.value] as const;
+  }
+
+  const [{ count: newUsers }, { count: totalUsers }] = await readPair(
+    supabase.from("users").select("*", { count: "exact", head: true }).gte("created_at", oneWeekAgo.toISOString()),
+    supabase.from("users").select("*", { count: "exact", head: true }),
+  );
+
+  const [{ data: activeViews }, { data: formulaData }] = await readPair(
+    supabase.from("page_views").select("session_id").gte("created_at", fiveMinutesAgo).order("created_at", { ascending: false }).limit(10000),
+    supabase.from("formula_usage").select("formula_id").gte("created_at", oneWeekAgo.toISOString()).order("created_at", { ascending: false }).limit(10000),
+  );
+
+  const [{ count: pvThisWeek }, { count: pvLastWeek }] = await readPair(
+    supabase.from("page_views").select("*", { count: "exact", head: true }).gte("created_at", oneWeekAgo.toISOString()),
+    supabase.from("page_views").select("*", { count: "exact", head: true }).gte("created_at", twoWeeksAgo.toISOString()).lt("created_at", oneWeekAgo.toISOString()),
+  );
+
+  const { data: countryData } = await supabase.from("page_views").select("country").gte("created_at", oneWeekAgo.toISOString()).not("country", "is", null).order("created_at", { ascending: false }).limit(10000);
+
   const onlineNow = new Set((activeViews ?? []).filter((view) => view.session_id).map((view) => view.session_id)).size
     + (activeViews ?? []).filter((view) => !view.session_id).length;
 
-  const { data: formulaData } = await supabase.from("formula_usage").select("formula_id").gte("created_at", oneWeekAgo.toISOString()).order("created_at", { ascending: false }).limit(10000);
   const fc: Record<string, number> = {};
   for (const r of formulaData ?? []) fc[r.formula_id] = (fc[r.formula_id] || 0) + 1;
   const topFormula = Object.entries(fc).sort((a, b) => b[1] - a[1])[0];
 
-  const { count: pvThisWeek } = await supabase.from("page_views").select("*", { count: "exact", head: true }).gte("created_at", oneWeekAgo.toISOString());
-  const { count: pvLastWeek } = await supabase.from("page_views").select("*", { count: "exact", head: true }).gte("created_at", twoWeeksAgo.toISOString()).lt("created_at", oneWeekAgo.toISOString());
   const wow = pvLastWeek && pvLastWeek > 0 ? Math.round(((pvThisWeek ?? 0) - pvLastWeek) / pvLastWeek * 100) : 0;
-
-  const { data: countryData } = await supabase.from("page_views").select("country").gte("created_at", oneWeekAgo.toISOString()).not("country", "is", null).order("created_at", { ascending: false }).limit(10000);
   const cc: Record<string, number> = {};
   for (const r of countryData ?? []) { if (r.country) cc[r.country] = (cc[r.country] || 0) + 1; }
   const topCountry = Object.entries(cc).sort((a, b) => b[1] - a[1])[0];
