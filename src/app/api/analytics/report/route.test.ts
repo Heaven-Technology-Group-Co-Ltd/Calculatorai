@@ -17,21 +17,21 @@ const desc = { ascending: false };
 type Sig = readonly unknown[];
 type Step = { id: string; sig: Sig; reply?: unknown; reject?: boolean | string };
 const sig = (...parts: unknown[]): Sig => parts;
-const lookup = (url: string | null = good): Step => ({ id: 'L', sig: sig('discord_webhooks',['select','url'],['eq','status','active'],['eq','event_type','analytics'],['limit',1],['single']),reply:{data:url ? {url} : null} });
-const byId = (url: string | null): Step => ({id:'ID',sig:sig('discord_webhooks',['select','url'],['eq','id',1],['single']),reply:{data:url?{url}:null}});
+const lookup = (url: string | null = good): Step => ({ id: 'L', sig: sig('discord_webhooks',['select','url'],['eq','status','active'],['eq','event_type','analytics'],['limit',1],['maybeSingle']),reply:{data:url ? {url} : null} });
+const byId = (url: string | null): Step => ({id:'ID',sig:sig('discord_webhooks',['select','url'],['eq','id',1],['maybeSingle']),reply:{data:url?{url}:null}});
 const report = (anchor = now): Step[] => {
   const at=(n:number)=>new Date(+new Date(anchor)-n).toISOString();
   return [
-    {id:'Q1', sig:sig('users',['select','*',counts],['gte','created_at',at(604800000)]),reply:{count:2}},
+    {id:'Q1', sig:sig('users',['select','*',counts],['gte','created_at',at(604800000)],['lt','created_at',anchor]),reply:{count:2}},
     {id:'Q2', sig:sig('users',['select','*',counts]),reply:{count:20}},
-    {id:'Q3', sig:sig('page_views',['select','session_id'],['gte','created_at',at(300000)],['order','created_at',desc],['limit',10000]),reply:{data:[{session_id:'A'},{session_id:'A'},{session_id:null},{}, {session_id:'B'}]}},
-    {id:'Q4', sig:sig('formula_usage',['select','formula_id'],['gte','created_at',at(604800000)],['order','created_at',desc],['limit',10000]),reply:{data:[{formula_id:'circle'},{formula_id:'square'},{formula_id:'circle'}]}},
-    {id:'Q5', sig:sig('page_views',['select','*',counts],['gte','created_at',at(604800000)]),reply:{count:120}},
+    {id:'Q3', sig:sig('page_views',['select','session_id'],['gte','created_at',at(300000)],['lt','created_at',anchor],['order','created_at',desc],['limit',10000]),reply:{data:[{session_id:'A'},{session_id:'A'},{session_id:null},{}, {session_id:'B'}]}},
+    {id:'Q4', sig:sig('formula_usage',['select','formula_id'],['gte','created_at',at(604800000)],['lt','created_at',anchor],['order','created_at',desc],['limit',10000]),reply:{data:[{formula_id:'circle'},{formula_id:'square'},{formula_id:'circle'}]}},
+    {id:'Q5', sig:sig('page_views',['select','*',counts],['gte','created_at',at(604800000)],['lt','created_at',anchor]),reply:{count:120}},
     {id:'Q6', sig:sig('page_views',['select','*',counts],['gte','created_at',at(1209600000)],['lt','created_at',at(604800000)]),reply:{count:100}},
-    {id:'Q7', sig:sig('page_views',['select','country'],['gte','created_at',at(604800000)],['not','country','is',null],['order','created_at',desc],['limit',10000]),reply:{data:[{country:'TH'},{country:'US'},{country:'TH'}]}},
+    {id:'Q7', sig:sig('page_views',['select','country'],['gte','created_at',at(604800000)],['lt','created_at',anchor],['not','country','is',null],['order','created_at',desc],['limit',10000]),reply:{data:[{country:'TH'},{country:'US'},{country:'TH'}]}},
   ];
 };
-const range = 'Dec 28-Jan 3, 2027';
+const range = '2026-12-20 12:00 – 2026-12-27 12:00 UTC';
 const audit = (r=range,reply:unknown={data:{id:71}}):Step=>({id:'A+',sig:sig('admin_audit_log',['insert',{admin_user_id:'fixture-admin',action:'weekly_report_sent',target_type:null,target_id:null,metadata:{range:r}}],['select','id'],['single']),reply});
 const compensate = (reply:unknown={error:null}):Step=>({id:'A-',sig:sig('admin_audit_log',['delete'],['eq','id',71]),reply});
 const defaultFields = ['+2 new · 20 total · 4 online','circle (2 uses)','120 (+20% WoW)',':flag_th: TH (67%)'];
@@ -104,7 +104,7 @@ beforeEach(async ctx=>{
   mock.db.mockReset().mockReturnValue({from(table:string){
     const operations:unknown[]=[table]; let executed=false;
     const builder:Record<string,unknown>={};
-    for(const method of ['select','eq','gte','lt','order','limit','not','single','insert','delete'])
+    for(const method of ['select','eq','gte','lt','order','limit','not','single','maybeSingle','insert','delete'])
       builder[method]=(...args:unknown[])=>{operations.push([method,...args]);return builder};
     builder.then=(ok:(v:unknown)=>unknown, no:(v:unknown)=>unknown)=>{
       const step=queue.shift();
@@ -152,6 +152,26 @@ test.each([401,403])('gate denial %s prevents all side effects',async status=>{
 test.each([{webhook_id:-1},{webhook_id:'1'},{unknown:true}])('invalid schema %j',async body=>{expect((await run([],body)).status).toBe(422);expect(trace).toEqual([]);assertDrained()});
 test('explicit ID skips fallback',async()=>{expect((await run([byId(good),...report(),audit()],{webhook_id:1})).status).toBe(200);assertPayload(deliveries[0]);assertDrained()});
 test('unresolved explicit ID falls back',async()=>{expect((await run([byId(null),lookup(),...report(),audit()],{webhook_id:1})).status).toBe(200);expect(stages().slice(0,2)).toEqual(['ID','L']);assertDrained()});
+test.each([true,false])('webhook lookup failure never selects another destination, explicit=%s', async explicit=>{
+  const step=explicit ? byId(null) : lookup();
+  step.reply={data:explicit ? null : {url:good},error:{message:'database unavailable'}};
+  expect((await run([step],explicit ? {webhook_id:1} : {})).status).toBe(500);
+  expect(stages()).toEqual([step.id]);
+  expect(deliveries).toEqual([]);
+  assertDrained();
+});
+test.each([
+  {reply:{data:[]},status:200,lastSent:null},
+  {reply:{data:[{created_at:now}]},status:200,lastSent:now},
+  {reply:{data:null,error:{message:'unavailable'}},status:500,lastSent:null},
+])('report history distinguishes empty rows from failed reads: $status',async ({reply,status,lastSent})=>{
+  queue.push({id:'history',sig:sig('admin_audit_log',['select','created_at'],['eq','action','weekly_report_sent'],['order','created_at',desc],['limit',1]),reply});
+  const response=await pump(route.GET(new NextRequest('http://fixture.invalid/api/analytics/report')));
+  expect(response.status).toBe(status);
+  if(status===200) expect(await response.json()).toEqual({success:true,data:{lastSent}});
+  expect(deliveries).toEqual([]);
+  assertDrained();
+});
 test.each([null,'https://example.invalid/nope','http://discord.com/api/webhooks/fixture'])('absent/invalid webhook %s',async url=>{expect((await run([lookup(url)])).status).toBe(400);expect(trace).toEqual(['start:L','settle:L']);assertDrained()});
 test('empty report',async()=>{
   const steps=report().map(s=>({...s,reply:{data:[],count:0}}));
@@ -169,18 +189,38 @@ test.each([10000,10001])('ties and limit at %s fixture rows (database limit simu
   assertPayload(deliveries[0],[defaultFields[0],'first (5000 uses)',defaultFields[2],':flag_nz: NZ (50%)']);assertDrained();
 });
 test.each([
-  ['2026-12-27T23:59:59.999Z','Dec 28-Jan 3, 2027'],
-  ['2026-12-28T00:00:00.000Z','Dec 28-Jan 3, 2027'],
-  ['2027-01-04T00:00:00.001Z','Jan 4-Jan 10, 2027'],
-])('rolling filters and displayed label separately at %s',async (t,r)=>{
-  vi.setSystemTime(new Date(t));expect((await run([lookup(),...report(t),audit(r)])).status).toBe(200);
+  ['2026-12-27T23:59:59.999Z','2026-12-20 23:59 – 2026-12-27 23:59 UTC'],
+  ['2026-12-28T00:00:00.000Z','2026-12-21 00:00 – 2026-12-28 00:00 UTC'],
+  ['2027-01-04T00:00:00.001Z','2026-12-28 00:00 – 2027-01-04 00:00 UTC'],
+  ['2028-03-01T08:45:01.000Z','2028-02-23 08:45 – 2028-03-01 08:45 UTC'],
+])('uses the rolling UTC window for query, audit, response and embed at %s',async (t,r)=>{
+  vi.setSystemTime(new Date(t));
+  const reply = await run([lookup(),...report(t),audit(r)]);
+  expect(reply.status).toBe(200);
+  expect(await reply.json()).toEqual({success:true,data:{sent:true,range:r}});
   assertPayload(deliveries[0],defaultFields,r,t);assertDrained();
 });
-test.each([0,1,2,3,4,5,6])('KNOWN DEFECT: resolved Supabase error Q%s permits delivery',async i=>{
-  const s=report(); s[i].reply={data:null,count:null,error:{message:'fixture error'}};
-  expect((await run([lookup(),...s,audit()])).status).toBe(200); expect(deliveries).toHaveLength(1);
-  if(i===4) assertPayload(deliveries[0],[defaultFields[0],defaultFields[1],'0 (-100% WoW)',defaultFields[3]]);
-  assertDrained();
+const invalidReads = [0,1,2,3,4,5,6].flatMap(index =>
+  ['resolved error','missing value','error with partial result'].map(reason => ({index,reason})));
+test.each(invalidReads)('stops after the failing wave at query index $index, $reason',async ({index,reason})=>{
+  const steps=report();
+  const failure={error:{message:'private fixture error'}};
+  const missing={data:null,count:null};
+  steps[index].reply=reason==='missing value' ? missing : {
+    ...(reason==='resolved error' ? missing : steps[index].reply as object), ...failure,
+  };
+  reverse = index%2===1;
+  split = true;
+  const reply=await run([lookup(),...steps,audit()]);
+  expect(reply.status).toBe(500);
+  expect(await reply.text()).not.toContain('private fixture error');
+  const completed=steps.slice(0,Math.min(7,(index|1)+1)).map(step=>step.id);
+  expect(stages()).toEqual(['L',...completed]);
+  expect(queue.at(-1)?.id).toBe('A+');
+  expect(active).toBe(0);
+  expect(pending).toEqual([]);
+  expect(problems).toEqual([]);
+  expect(deliveries).toEqual([]);
 });
 const failures=[
   ...[0,1,2,3,4,5,6].map(i=>[i]),

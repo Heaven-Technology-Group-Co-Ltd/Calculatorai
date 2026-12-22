@@ -1145,3 +1145,6 @@ Backfilled from first-parent Git history through 530ca4c. Timestamps are commit 
 [2026-12-04 02:38] เตรียมรวม PR #21 กับ #22 โดยเก็บ types ของ migration 013/014 และบันทึกครบ — ป้องกันการทับชนิด RPC และรักษาประวัติเมื่อ merge ทีละ PR — src/lib/database.types.ts, Log.md <Mana Assistance>
 
 [2026-12-04 03:02] แสดงเลขบิลด์และ commit บนเว็บอัตโนมัติ พร้อมตรวจเลขจากไฟล์ที่ build ใน CI — ให้คนใช้รู้ว่า Cloudflare กำลังรันโค้ดชุดไหนโดยไม่ต้องแก้เลขรุ่นทุกครั้ง — vite.config.ts, src/components/AppShell.tsx, .github/workflows/verify-cloudflare.yml, docs/cloudflare-auto-deploy.md, Log.md <Mana Assistance>
+
+[2026-12-22 21:15 ICT] PR26 takeover from 388f629. Users suite 20/20 including six detail tests. Isolated OPT-02B 62/62 reproduces seven resolved-error deliveries and the incorrect Sunday label. Local only.
+[2026-12-22 21:20 ICT] Weekly report now rejects failed or incomplete reads before audit and delivery, distinguishes absent destinations from DB errors and labels the rolling seven-day UTC interval. OPT-02B 82/82 x3 with egress disabled, 357 ordinary tests, tsc and build passed. Two existing test console warnings. No OPT-03 or remote changes.
