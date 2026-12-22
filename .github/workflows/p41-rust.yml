@@ -1,7 +1,7 @@
 name: P4.1 Rust QA delivery
 on:
   push:
-    branches: [feat/p4-1-rust-foundation]
+    branches: [integration/p0-p51-backend]
     paths: ["backend/**", ".github/workflows/p41-rust.yml"]
   pull_request:
     paths: ["backend/**", ".github/workflows/p41-rust.yml"]
@@ -12,6 +12,7 @@ permissions:
 
 jobs:
   qa:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/integration/p0-p51-backend'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:

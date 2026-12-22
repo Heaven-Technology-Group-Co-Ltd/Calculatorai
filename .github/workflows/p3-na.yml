@@ -1,8 +1,7 @@
 name: P3 North America staging probe
 on:
   push:
-    branches: [perf/p3-na-canary]
-    paths: [".github/workflows/p3-na.yml", "scripts/p3/measure.mjs"]
+    branches: [integration/p0-p51-backend]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +13,10 @@ concurrency:
 
 jobs:
   sample:
-    if: github.ref == 'refs/heads/perf/p3-na-canary'
+    if: >-
+      github.ref == 'refs/heads/integration/p0-p51-backend' &&
+      (github.event_name == 'workflow_dispatch' ||
+       startsWith(github.event.head_commit.message, '[probe-p3]'))
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
