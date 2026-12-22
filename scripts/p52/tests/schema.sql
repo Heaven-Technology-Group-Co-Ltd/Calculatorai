@@ -1,6 +1,6 @@
 CREATE ROLE anon;
 CREATE ROLE authenticated;
-CREATE ROLE service_role;
+CREATE ROLE service_role BYPASSRLS;
 CREATE TABLE public.users (id integer PRIMARY KEY, name text, created_at timestamptz, last_active_at timestamptz);
 CREATE TABLE public.page_views (id integer PRIMARY KEY, session_id text, user_agent text, country text, created_at timestamptz);
 CREATE TABLE public.formula_usage (formula_id text, created_at timestamptz);

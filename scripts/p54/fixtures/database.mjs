@@ -26,7 +26,6 @@ export async function prepareIntegrated(client) {
     CREATE TABLE rate_limits(identifier text PRIMARY KEY, count integer, reset_at timestamptz);
     ${quota[0]}
   `);
-  await client.query(readFileSync("supabase/migrations/016_admin_state.sql","utf8"));
 }
 
 async function identity(pool, url, frame, denied) {

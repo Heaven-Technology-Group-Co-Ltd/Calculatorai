@@ -32,6 +32,7 @@ END $$;
 RESET ROLE;
 BEGIN;
 INSERT INTO payments VALUES (9001,1,'eur','succeeded','2026-03-09Z');
+SET LOCAL ROLE service_role;
 DO $$ BEGIN
   ASSERT public.p52_payment_months('2026-03-09Z')->0->>'usd'='false';
 END $$;

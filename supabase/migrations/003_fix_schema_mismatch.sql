@@ -189,6 +189,32 @@ CREATE INDEX IF NOT EXISTS idx_sessions_user_id ON public.sessions(user_id);
 CREATE INDEX IF NOT EXISTS idx_calc_history_user_id ON public.calculation_history(user_id);
 CREATE INDEX IF NOT EXISTS idx_calc_history_timestamp ON public.calculation_history(timestamp DESC);
 
+-- Fresh installs need the 010 payment schema before these indexes and policies.
+DO $bootstrap$
+BEGIN
+  IF to_regclass('public.payments') IS NULL THEN
+    CREATE TABLE IF NOT EXISTS public.payments (
+      id BIGSERIAL PRIMARY KEY,
+      user_id UUID REFERENCES public.users(id) ON DELETE SET NULL,
+      stripe_session_id TEXT,
+      stripe_payment_intent_id TEXT,
+      amount_cents INTEGER NOT NULL,
+      currency TEXT NOT NULL DEFAULT 'usd',
+      status TEXT NOT NULL DEFAULT 'pending',
+      customer_email TEXT,
+      product_name TEXT NOT NULL DEFAULT 'Unknown',
+      failure_reason TEXT,
+      metadata JSONB DEFAULT '{}'::jsonb,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+    ALTER TABLE public.payments ENABLE ROW LEVEL SECURITY;
+    EXECUTE format('REVOKE ALL ON SEQUENCE %s FROM PUBLIC, anon, authenticated',
+                   pg_get_serial_sequence('public.payments', 'id')::regclass);
+  END IF;
+END
+$bootstrap$;
+
 -- Payments
 CREATE INDEX IF NOT EXISTS idx_payments_user_id ON public.payments(user_id);
 CREATE INDEX IF NOT EXISTS idx_payments_status ON public.payments(status);

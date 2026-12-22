@@ -29,8 +29,14 @@ async function prepare() {
   try {
     const location = await client.query("SHOW data_directory");
     assert.equal(resolve(location.rows[0].data_directory),cluster);
-    const weekly = admin ? [] : ["supabase/migrations/017_weekly_counts.sql"];
-    for(const sql of [scripts+"/tests/schema.sql","supabase/migrations/"+migration+".sql",...weekly,scripts+"/tests/assertions.sql"]) {
+    const migrations = admin ? [migration] : [migration, "017_weekly_counts"];
+    const setup = [
+      scripts + "/tests/schema.sql",
+      ...migrations.map(name => "supabase/migrations/" + name + ".sql"),
+      "supabase/migrations/018_rpc_visibility.sql",
+      scripts + "/tests/assertions.sql",
+    ];
+    for (const sql of setup) {
       await client.query(readFileSync(sql,"utf8"));
     }
     await client.query("ALTER ROLE service_role LOGIN PASSWORD '" + randomServicePassword + "'");
