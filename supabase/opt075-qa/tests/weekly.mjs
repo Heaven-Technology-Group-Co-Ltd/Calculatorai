@@ -72,30 +72,40 @@ export async function verifyWeekly({ query, port, folder, httpPort, password }) 
   assert.equal(query("-c","SELECT to_regclass('public.stripe_charge_refunds') IS NULL"),"t");
   query("-f","../migrations/021_atomic_stripe.sql");
 
-  console.log("PASS 021 rollback");
+  process.stdout.write("PASS 021 rollback\n");
   const cutover = readFileSync(resolve(folder,"../migrations/022_payment_cutover.sql"),"utf8");
   query("-c",cutover.replace(/COMMIT;\s*$/, "ROLLBACK;"));
   assert.equal(query("-c","SELECT to_regnamespace('stripe_control') IS NULL AND to_regprocedure('stripe_event_transition(text,text,uuid,text)') IS NOT NULL"),"t");
   query("-f","../migrations/022_payment_cutover.sql");
   query("-f","tests/atomic.sql");
   query("-f","tests/rollout.sql");
-  console.log("PASS 022 rollback, rollout, legacy recovery, atomic failure, refund ordering");
+  process.stdout.write("PASS 022 rollback, rollout, legacy recovery, atomic failure, refund ordering\n");
   const server = launch(port, httpPort, secret, folder, password);
   server.stderr.resume();
   try {
     await once(server, "spawn");
     await ready(server,origin);
-    const suite = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs","run","--config",
-      "supabase/opt075-qa/tests/vitest.config.mjs"], {
-      cwd: resolve(folder,"../.."), stdio: "inherit", windowsHide: true, timeout: 60000,
-      env: { ...runtimeEnvironment(), OPT076_ORIGIN: origin, OPT076_TOKEN: serviceToken(secret) },
-    });
-    if (suite.error) throw suite.error;
-    assert.equal(suite.status,0);
+    function runSuite(file) {
+      const suite = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs","run","--config",
+        "supabase/opt075-qa/tests/vitest.config.mjs",file], {
+        cwd: resolve(folder,"../.."), stdio: "inherit", windowsHide: true, timeout: 60000,
+        env: { ...runtimeEnvironment(), OPT076_ORIGIN: origin, OPT076_TOKEN: serviceToken(secret) },
+      });
+      if (suite.error) throw suite.error;
+      assert.equal(suite.status,0);
+    }
+    runSuite("weekly.test.mjs");
     assert.equal(query("-c","SELECT count(*) FROM payments WHERE stripe_session_id='cs_replay'"),"1");
     assert.equal(query("-c","SELECT count(*) FROM subscriptions WHERE status='active'"),"1");
     assert.equal(query("-c","SELECT count(*) FROM stripe_events WHERE event_id='evt_replay' AND processed_at IS NOT NULL AND lease_owner IS NULL"),"1");
     assert.equal(query("-c","SELECT count(*) FROM admin_audit_log WHERE action='weekly_report_sent'"),"12");
+    query("-f","tests/payment.sql");
+    runSuite("payment.test.mjs");
+    assert.equal(query("-c","SELECT count(*) FROM subscriptions WHERE user_id='07900000-0000-4000-8000-000000000001' AND status='active' AND plan='monthly'"),"1");
+    assert.equal(query("-c","SELECT count(*) FROM payments WHERE user_id='07900000-0000-4000-8000-000000000001'"),"2");
+    assert.equal(query("-c","SELECT string_agg(status,',' ORDER BY stripe_session_id) FROM payments WHERE stripe_session_id IN ('cs_first','cs_recovered')"),"refunded,succeeded");
+    assert.equal(query("-c","SELECT count(*) FROM stripe_events WHERE event_id IN ('evt_first','evt_refund','evt_old') AND processed_at IS NOT NULL AND lease_owner IS NULL"),"3");
+    process.stdout.write("PASS 079 ledger, leases and entitlement\n");
   } finally {
     if (server.pid && server.exitCode === null && server.signalCode === null) {
       const stopped = once(server, "exit");
