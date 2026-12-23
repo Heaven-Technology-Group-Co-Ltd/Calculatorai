@@ -29,7 +29,7 @@ const local = Object.fromEntries(Object.entries(process.env).filter(([key]) => !
 const connection = ["-h", "127.0.0.1", "-p", port, "-U", "trial", "-XAtq", "-v", "ON_ERROR_STOP=1"];
 
 function run(tool, args) {
-  const execution = spawnSync(join(bin, tool), args, {
+  const execution = spawnSync(tool === "psql" && process.env.OPT077_PSQL ? process.env.OPT077_PSQL : join(bin, tool), args, {
     windowsHide: true, encoding: "utf8", cwd: folder, timeout: 60000,
     stdio: tool === "pg_ctl" ? "ignore" : "pipe",
     env: { ...local, PGPASSWORD: password, OPT076_DB_PASSWORD: apiPassword, PGCONNECT_TIMEOUT: "4", PGCLIENTENCODING: "UTF8" },
@@ -91,6 +91,8 @@ try {
   const log = query("-f", "tests/recovery.sql");
   assert.match(log, /PASS clean=37 partial=27 recovered=0 restored=27/);
   process.stdout.write(log.split("\n").at(-1) + "\n");
+  const { verifyNames } = await import('./names.mjs');
+  verifyNames(query);
   testDrift();
   if (process.argv.includes("--weekly")) {
     const { verifyWeekly } = await import("./weekly.mjs");

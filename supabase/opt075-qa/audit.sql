@@ -9,7 +9,11 @@ SELECT current_setting('server_version') AS postgres,
        to_regnamespace('opt075_isolated_qa') IS NOT NULL AS qa_marker;
 SELECT 'Webhook settings require discord_webhooks.name' AS application_drift
 WHERE NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid = to_regclass('public.discord_webhooks')
-  AND attname = 'name' AND NOT attisdropped);
+  AND attname = 'name' AND NOT attisdropped AND attnotnull AND attgenerated = '' AND atttypid = 'text'::regtype);
+SELECT 'Webhook settings require discord_webhooks.updated_at' AS application_drift
+WHERE NOT EXISTS (SELECT FROM pg_attribute WHERE attrelid = to_regclass('public.discord_webhooks')
+  AND attname = 'updated_at' AND NOT attisdropped AND attgenerated = ''
+  AND atttypid = 'timestamptz'::regtype AND (NOT attnotnull OR atthasdef));
 SELECT c.relname, has_table_privilege('service_role',c.oid,'SELECT') AS whole_table_read,
        has_table_privilege('service_role',c.oid,'INSERT,UPDATE,DELETE,TRUNCATE') AS table_write
 FROM pg_class c WHERE c.relnamespace='public'::regnamespace AND c.relname IN

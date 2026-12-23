@@ -92,3 +92,26 @@ it.each(variants)("weekly rejection P52=$p52 P53=$p53", async ({ p52, p53 }) => 
   expect(deliveries).toHaveLength(1);
   expect(requests.some(([verb,path]) => verb === "DELETE" && path === "/admin_audit_log")).toBe(true);
 });
+
+it("settings POST and PUT persist masked webhook names via local PostgREST", async () => {
+  const { POST: create } = await import("@/app/api/settings/webhooks/route");
+  const { PUT: edit } = await import("@/app/api/settings/webhooks/[id]/route");
+  const path = "http://localhost/api/settings/webhooks";
+  const url = "https://discord.com/api/webhooks/77/synthetic-token";
+  const created = await create(new NextRequest(path, {
+    method: "POST", body: JSON.stringify({ name: "First", url, event_type: "custom" }),
+  }));
+  expect(created.status).toBe(200);
+  const webhook = (await created.json()).data;
+  expect(webhook.name).toBe("First");
+  expect(webhook.url).not.toContain("synthetic-token");
+  const changed = await edit(new NextRequest(path + "/" + webhook.id, {
+    method: "PUT", body: JSON.stringify({ name: "Second" }),
+  }), { params: Promise.resolve({ id: webhook.id }) });
+  expect(changed.status).toBe(200);
+  const edited = (await changed.json()).data;
+  expect(edited.name).toBe("Second");
+  expect(Date.parse(edited.updated_at)).toBeGreaterThan(0);
+  expect(edited.url).not.toContain("synthetic-token");
+  expect(deliveries).toHaveLength(0);
+});

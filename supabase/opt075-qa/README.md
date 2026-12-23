@@ -55,7 +55,9 @@ EXECUTE ต้องมีอยู่ก่อนสำหรับ consume_rat
 - สิทธิ์เดิมที่กว้างกว่า matrix ต้องทบทวนแยก โดยเฉพาะ SELECT ทั้งตาราง users ตัวกู้เพิ่มเฉพาะสิ่งที่ขาด ไม่ถอนสิทธิ์เดิม
 - OPT-07.6 accepts an optional UUID string for webhook_id. Invalid values (including numbers) return 422. Omission or a missing UUID uses the default analytics webhook. Database errors stop delivery.
 - With P52 off the four weekly exact-count HEAD reads select only id. With P52 on the handler uses p52_weekly_counts. Neither path requires password_hash.
-- Settings still require discord_webhooks.name. Migration 003 renames the older table from 001 without adding name. The weekly selector only needs id, url, event_type and status.
+- OPT-07.7 replays 001–018 first, then tests 019 inside a rolled-back transaction and again with committed synthetic rows. 019 fills NULL names from UUIDs and adds a nullable updated_at for PUT. Existing names and timestamps stay intact. The 001 rename path still requires explicit event_type, supplied by POST.
+- Run 019 transactionally. Before commit, check audit.sql for application_drift and roll back on failure. After commit keep both additive columns when reverting the app. Dropping either could lose edits. No grants change in 019.
+- Only the disposable --weekly suite grants webhook SELECT/INSERT/UPDATE after permission checks. This does not authorize hosted writes. Set OPT077_PSQL to an absolute psql executable if the temporary server distribution lacks a client.
 - The optional local suite uses the application handler and Supabase client against PostgREST on loopback. Session issuance and Discord delivery are simulated. It does not exercise a hosted gateway, Better Auth login or external delivery.
 
 ## การทดสอบและกู้คืน

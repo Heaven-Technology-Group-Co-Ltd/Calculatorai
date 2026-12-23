@@ -458,6 +458,7 @@ export interface Database {
           event_type: string;
           status: string;
           created_at: string;
+          updated_at: string | null;
         };
         Insert: {
           id?: string;
@@ -466,6 +467,7 @@ export interface Database {
           event_type?: string;
           status?: string;
           created_at?: string;
+          updated_at?: string | null;
         };
         Update: {
           id?: string;
@@ -474,6 +476,7 @@ export interface Database {
           event_type?: string;
           status?: string;
           created_at?: string;
+          updated_at?: string | null;
         };
       };
       admin_messages: {

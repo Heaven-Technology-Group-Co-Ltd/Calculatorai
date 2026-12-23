@@ -64,6 +64,7 @@ export async function verifyWeekly({ query, port, folder, httpPort, password }) 
 
   query("-c","CREATE ROLE opt076 LOGIN NOINHERIT; GRANT anon, service_role TO opt076;");
   query("-f","tests/weekly.sql");
+  query("-c","GRANT SELECT, INSERT, UPDATE ON public.discord_webhooks TO service_role");
   const server = launch(port, httpPort, secret, folder, password);
   server.stderr.resume();
   try {
