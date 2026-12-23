@@ -4,6 +4,7 @@ import { useState, useEffect, useRef, type ReactNode } from "react";
 import { TrendingUp, TrendingDown } from "lucide-react";
 import styles from "../styles/dashboard-blocks.module.css";
 import { Panel } from "./Panel";
+import { ScopeBadge, type MetricScope } from "./ScopeBadge";
 
 type KpiColor = "green" | "blue" | "gold" | "pink";
 type KpiFormat = "number" | "currency" | "percent";
@@ -22,6 +23,7 @@ interface KpiCardProps {
   trend?: TrendData;
   color?: KpiColor;
   badge?: string;
+  scope?: MetricScope;
 }
 
 const COLOR_ICON_CLASS: Record<KpiColor, string> = {
@@ -42,7 +44,7 @@ function formatValue(val: number | string, fmt?: KpiFormat): string {
 }
 
 export function KpiCard({
-  icon, label, value, format, trend, color = "blue", badge,
+  icon, label, value, format, trend, color = "blue", badge, scope,
 }: KpiCardProps) {
   const [flash, setFlash] = useState<"up" | "down" | null>(null);
   const prevRef = useRef(value);
@@ -71,6 +73,7 @@ export function KpiCard({
               {badge}
             </span>
           )}
+          {scope && <ScopeBadge scope={scope} />}
         </div>
         <div className={`${styles.kpiIconWrap} ${iconClass}`}>{icon}</div>
       </div>

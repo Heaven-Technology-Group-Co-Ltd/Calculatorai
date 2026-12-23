@@ -2,6 +2,7 @@
 
 import { Panel } from "../ui/Panel";
 import { Skeleton } from "../ui/Skeleton";
+import { ScopeBadge } from "../ui/ScopeBadge";
 import { useTraffic } from "../hooks/useTraffic";
 import styles from "../styles/dashboard-blocks.module.css";
 import { useDashboardT } from "../i18n/useDashboardT";
@@ -20,6 +21,7 @@ export function GeographyList() {
     <Panel>
       <div className={styles.panelHeader}>
         <span className={styles.panelTitle}>{t("dashboard.geography.title")}</span>
+        <ScopeBadge scope="fixed30" />
       </div>
       {countries.map((c: { name: string; value: number }, i: number) => (
         <div key={c.name || i} className={styles.countryRow}>

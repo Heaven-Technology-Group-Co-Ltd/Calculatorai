@@ -4,6 +4,7 @@ import { Panel } from "../ui/Panel";
 import { Skeleton } from "../ui/Skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "../ui/ErrorState";
+import { ScopeBadge } from "../ui/ScopeBadge";
 import { useAnalytics, type FunnelStage } from "../hooks/useAnalytics";
 import { useDashboardT } from "../i18n/useDashboardT";
 import styles from "../styles/dashboard-blocks.module.css";
@@ -16,7 +17,10 @@ export function ConversionFunnel() {
   if (!isLoading && (!data || data.length === 0)) {
     return (
       <Panel padding="md">
-        <h3 className={styles.sectionTitle}>{t("dashboard.funnel.conversion")}</h3>
+        <div className={styles.blockHeader}>
+          <h3 className={styles.sectionTitle}>{t("dashboard.funnel.conversion")}</h3>
+          <ScopeBadge scope="fixed30" />
+        </div>
         <EmptyState variant="dashboard" message={t("dashboard.funnel.empty")} />
       </Panel>
     );
@@ -27,7 +31,10 @@ export function ConversionFunnel() {
 
   return (
     <Panel padding="md">
-      <h3 className={styles.sectionTitle}>{t("dashboard.funnel.conversion")}</h3>
+      <div className={styles.blockHeader}>
+        <h3 className={styles.sectionTitle}>{t("dashboard.funnel.conversion")}</h3>
+        <ScopeBadge scope="fixed30" />
+      </div>
       {isLoading ? (
         <div className={styles.funnelLoading}>
           {Array.from({ length: 5 }).map((_, i) => (

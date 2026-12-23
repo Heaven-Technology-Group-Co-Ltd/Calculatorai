@@ -42,7 +42,8 @@ export async function GET(request: NextRequest) {
 
     const nowMs = Date.now();
     const yesterday = new Date(nowMs - 86_400_000).toISOString();
-    const sevenDaysAgo = new Date(nowMs - 7 * 86_400_000).toISOString();
+    const sevenDaysMs = nowMs - 7 * 86_400_000;
+    const sevenDaysAgo = new Date(sevenDaysMs).toISOString();
     const chartStart = new Date();
     chartStart.setDate(chartStart.getDate() - 6);
     chartStart.setHours(0, 0, 0, 0);
@@ -69,7 +70,8 @@ export async function GET(request: NextRequest) {
     const seenDevices = new Set<string>();
     const deviceCounts = { desktop: 0, mobile: 0, tablet: 0 };
     for (const view of views) {
-      if (view.created_at < sevenDaysAgo || (view.session_id && seenDevices.has(view.session_id))) continue;
+      const timestamp = Date.parse(view.created_at);
+      if (!Number.isFinite(timestamp) || timestamp < sevenDaysMs || (view.session_id && seenDevices.has(view.session_id))) continue;
       if (view.session_id) seenDevices.add(view.session_id);
       deviceCounts[parseDeviceType(view.user_agent)]++;
     }

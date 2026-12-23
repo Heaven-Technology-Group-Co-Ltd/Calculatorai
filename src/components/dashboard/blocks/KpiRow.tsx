@@ -34,6 +34,7 @@ export function KpiRow() {
         value={data?.activeUsers ?? "—"}
         format="number"
         color="green"
+        scope="selected"
       />
       <KpiCard
         icon={<Users size={16} />}
@@ -41,6 +42,7 @@ export function KpiRow() {
         value={data?.totalUsers ?? 0}
         format="number"
         color="blue"
+        scope="allTime"
       />
       <KpiCard
         icon={<Percent size={16} />}
@@ -48,6 +50,7 @@ export function KpiRow() {
         value={sessionData?.conversionRate ?? "—"}
         format="percent"
         color="gold"
+        scope="fixed7"
       />
       <KpiCard
         icon={<TrendingDown size={16} />}
@@ -55,6 +58,7 @@ export function KpiRow() {
         value={sessionData?.bounceRate ?? "—"}
         format="percent"
         color="pink"
+        scope="fixed7"
       />
     </div>
   );

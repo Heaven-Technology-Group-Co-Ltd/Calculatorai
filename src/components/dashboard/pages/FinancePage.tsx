@@ -15,10 +15,10 @@ export function FinancePage() {
   return (
     <div className={styles.dashboardColumn}>
       <div className={styles.kpiRow}>
-        <KpiCard icon={<DollarSign size={16} />} label={t("dashboard.finance.mrr")} value={revenue?.revenue ?? "—"} format="currency" color="blue" />
-        <KpiCard icon={<TrendingUp size={16} />} label={t("dashboard.finance.arpu")} value={revenue?.arpu ?? "—"} format="currency" color="gold" />
+        <KpiCard icon={<DollarSign size={16} />} label={t("dashboard.finance.mrr")} value={revenue?.revenue ?? "—"} format="currency" color="blue" scope="selected" />
+        <KpiCard icon={<TrendingUp size={16} />} label={t("dashboard.finance.arpu")} value={revenue?.arpu ?? "—"} format="currency" color="gold" scope="selected" />
         <KpiCard icon={<ArrowDownLeft size={16} />} label={t("dashboard.finance.churn")} value="—" format="percent" color="pink" />
-        <KpiCard icon={<RotateCcw size={16} />} label={t("dashboard.finance.refunds")} value={revenue?.refunds ?? "—"} color="green" />
+        <KpiCard icon={<RotateCcw size={16} />} label={t("dashboard.finance.refunds")} value={revenue?.refunds ?? "—"} color="green" scope="selected" />
       </div>
 
       <div className={styles.grid2col}>

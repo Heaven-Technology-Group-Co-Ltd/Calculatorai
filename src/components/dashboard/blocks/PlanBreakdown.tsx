@@ -3,6 +3,7 @@
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 import { Panel } from "../ui/Panel";
 import { Skeleton } from "../ui/Skeleton";
+import { ScopeBadge } from "../ui/ScopeBadge";
 import { useAnalytics } from "../hooks/useAnalytics";
 import { useDashboardT } from "../i18n/useDashboardT";
 import styles from "../styles/dashboard-blocks.module.css";
@@ -21,6 +22,7 @@ export function PlanBreakdown() {
     <Panel>
       <div className={styles.panelHeader}>
         <span className={styles.panelTitle}>{t("dashboard.plan.breakdown")}</span>
+        <ScopeBadge scope="allTime" />
       </div>
       <ResponsiveContainer width="100%" height={200}>
         <PieChart>
