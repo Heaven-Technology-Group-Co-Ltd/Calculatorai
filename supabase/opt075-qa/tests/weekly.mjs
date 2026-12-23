@@ -106,6 +106,18 @@ export async function verifyWeekly({ query, port, folder, httpPort, password }) 
     assert.equal(query("-c","SELECT string_agg(status,',' ORDER BY stripe_session_id) FROM payments WHERE stripe_session_id IN ('cs_first','cs_recovered')"),"refunded,succeeded");
     assert.equal(query("-c","SELECT count(*) FROM stripe_events WHERE event_id IN ('evt_first','evt_refund','evt_old') AND processed_at IS NOT NULL AND lease_owner IS NULL"),"3");
     process.stdout.write("PASS 079 ledger, leases and entitlement\n");
+    if (process.argv.includes("--browser")) {
+      query("-f","tests/browser.sql");
+      const trial = spawnSync(process.execPath, ["supabase/opt075-qa/tests/browser.mjs"], {
+        cwd: resolve(folder,"../.."), stdio: "inherit", windowsHide: true, timeout: 60000,
+        env: { ...runtimeEnvironment(), OPT076_ORIGIN: origin, OPT076_TOKEN: serviceToken(secret),
+          OPT079_PLAYWRIGHT: process.env.OPT079_PLAYWRIGHT, OPT079_CHROME: process.env.OPT079_CHROME,
+          LOCALAPPDATA: process.env.LOCALAPPDATA, USERPROFILE: process.env.USERPROFILE },
+      });
+      if (trial.error) throw trial.error;
+      assert.equal(trial.status, 0);
+      assert.equal(query("-c","SELECT status FROM payments WHERE stripe_session_id='cs_browser'"),"refunded");
+    }
   } finally {
     if (server.pid && server.exitCode === null && server.signalCode === null) {
       const stopped = once(server, "exit");
