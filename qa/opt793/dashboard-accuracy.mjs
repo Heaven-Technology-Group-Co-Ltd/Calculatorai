@@ -11,6 +11,14 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+const mode = process.env.OPT795_MODE ?? "fresh";
+const flag = (name) => {
+  const value = (process.env[name] ?? "false").toLowerCase();
+  if (!["false", "true"].includes(value)) throw new Error(name + " must be false or true");
+  return value;
+};
+const p52 = flag("P52_REPORTING_RPC"), p53 = flag("P53_ADMIN_STATE_RPC");
+if (!["fresh", "upgrade"].includes(mode)) throw new Error("OPT795_MODE must be fresh or upgrade");
 const qaFolder = join(root, "supabase", "opt075-qa");
 const bin = process.env.PGBIN || "C:\\Program Files\\PostgreSQL\\17\\bin";
 const tool = (name) => join(bin, process.platform === "win32" ? name + ".exe" : name);
@@ -30,6 +38,7 @@ const adminId = "07930000-0000-4000-8000-000000000001";
 const DAY = 86400000;
 const NOW = Date.now();
 let passed = 0, rest, nextApp, browser, page, dispatch, appServer, gatewayServer, restLog = "", pgPort, origin;
+const rpcCalls = new Map();
 const failures = [];
 const ok = (name) => { passed++; process.stdout.write("PASS " + name + "\n"); };
 function pg(...args) {
@@ -106,6 +115,8 @@ async function exercise() {
   await page.locator("#login-email").fill("opt793-admin@example.invalid");
   await page.locator("#login-password").fill("opt793-fixture-pass");
   await Promise.all([page.waitForResponse((r) => new URL(r.url()).pathname === "/api/auth/sign-in/email"), page.locator('form button[type="submit"]:visible').first().click()]);
+  await page.waitForURL((url) => url.origin === origin && url.pathname === "/");
+  await page.waitForLoadState("networkidle");
   await page.goto(origin + "/dashboard");
   await page.locator("main[id]").waitFor(); await page.waitForLoadState("networkidle");
   assert.equal(new URL(page.url()).pathname, "/dashboard"); ok("real Better Auth admin login");
@@ -309,11 +320,17 @@ try {
   assert.equal(resolve(pg(...conn, "-d", "postgres", "-c", "SHOW data_directory")), resolve(cluster));
   pg(...conn, "-d", "postgres", "-c", "CREATE DATABASE opt075_test");
   pg(...conn, "-d", "opt075_test", "-f", "tests/bootstrap.sql");
-  pg(...conn, "-d", "opt075_test", "-f", join(root, "supabase", "migrations", "019_discord_webhook_name.sql"));
-  pg(...conn, "-d", "opt075_test", "-f", join(root, "supabase", "migrations", "023_site_settings_updated_by.sql"));
+  const synthetic = join(root, "qa", "opt793", "synthetic.sql");
+  if (mode === "upgrade") pg(...conn, "-d", "opt075_test", "-f", synthetic);
+  for (const name of ["019_discord_webhook_name.sql", "020_stripe_event_leases.sql", "021_atomic_stripe.sql", "022_payment_cutover.sql", "023_site_settings_updated_by.sql", "023_site_settings_updated_by.sql"]) {
+    pg(...conn, "-d", "opt075_test", "-f", join(root, "supabase", "migrations", name));
+  }
+  if (mode === "fresh") pg(...conn, "-d", "opt075_test", "-f", synthetic);
   pg(...conn, "-d", "opt075_test", "-c", "CREATE ROLE opt076 LOGIN PASSWORD '" + qaPassword + "' NOINHERIT; GRANT anon, service_role TO opt076; GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role; GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role; GRANT USAGE ON SCHEMA public TO service_role;");
-  pg(...conn, "-d", "opt075_test", "-f", join(root, "qa", "opt793", "synthetic.sql"));
-  ok("disposable PG17 cluster + migrations 001-019,023 + synthetic rows");
+  assert.equal(db("SELECT count(*) FROM public.users"), "8");
+  assert.equal(db("SELECT count(*) FROM public.payments"), "9");
+  assert.equal(db("SELECT count(*) FROM public.refunds"), "6");
+  ok("disposable PG17 + migrations 001-023 (" + mode + ") + 023 replay + synthetic rows");
 
   const restBase = "http://127.0.0.1:" + restPort;
   rest = spawn(postgrestBin, [], { cwd: work, windowsHide: true, stdio: ["ignore", "ignore", "pipe"], env: { ...baseEnv, PATH: bin + ";" + process.env.PATH, PGRST_SERVER_HOST: "127.0.0.1", PGRST_SERVER_PORT: restPort, PGRST_DB_URI: "postgres://opt076:" + qaPassword + "@127.0.0.1:" + pgPort + "/opt075_test", PGRST_DB_ANON_ROLE: "anon", PGRST_DB_SCHEMAS: "public", PGRST_DB_CONFIG: "false", PGRST_JWT_SECRET: secret, PGRST_DB_POOL: "4", PGRST_LOG_LEVEL: "error" } });
@@ -325,6 +342,10 @@ try {
   appServer = createServer((req, res) => dispatch ? dispatch(req, res) : (res.writeHead(503), res.end()));
   gatewayServer = createServer((incoming, outgoing) => {
     if (incoming.url?.startsWith("/rest/v1/")) {
+      if (incoming.url.startsWith("/rest/v1/rpc/")) {
+        const name = incoming.url.slice(13).split("?")[0];
+        rpcCalls.set(name, (rpcCalls.get(name) || 0) + 1);
+      }
       const headers = { ...incoming.headers, host: "127.0.0.1:" + restPort };
       const upstream = request(restBase + incoming.url.slice(8), { method: incoming.method, headers }, (reply) => { outgoing.writeHead(reply.statusCode ?? 502, reply.headers); reply.pipe(outgoing); });
       upstream.on("error", () => { if (!outgoing.headersSent) outgoing.writeHead(502); outgoing.end(); }); incoming.pipe(upstream); return;
@@ -336,8 +357,7 @@ try {
   origin = "http://127.0.0.1:" + appServer.address().port;
   const provider = "http://127.0.0.1:" + gatewayServer.address().port;
   globalThis.origin = origin;
-  delete process.env.P52_REPORTING_RPC; delete process.env.P53_ADMIN_STATE_RPC;
-  Object.assign(process.env, { BETTER_AUTH_URL: origin, NEXT_PUBLIC_APP_URL: origin, BETTER_AUTH_TELEMETRY: "0", BETTER_AUTH_SECRET: randomBytes(32).toString("hex"), SUPABASE_URL: provider, SUPABASE_SERVICE_ROLE_KEY: serviceToken("service_role", 3600), NEXT_TELEMETRY_DISABLED: "1", NODE_ENV: "production" });
+  Object.assign(process.env, { BETTER_AUTH_URL: origin, NEXT_PUBLIC_APP_URL: origin, BETTER_AUTH_TELEMETRY: "0", BETTER_AUTH_SECRET: randomBytes(32).toString("hex"), SUPABASE_URL: provider, SUPABASE_SERVICE_ROLE_KEY: serviceToken("service_role", 3600), NEXT_TELEMETRY_DISABLED: "1", NODE_ENV: "production", P52_REPORTING_RPC: p52, P53_ADMIN_STATE_RPC: p53 });
   nextApp = require("next")({ dev: false, hostname: "127.0.0.1", port: appServer.address().port });
   await nextApp.prepare(); dispatch = nextApp.getRequestHandler();
   browser = await chromium.launch({ executablePath: chrome });
@@ -351,7 +371,12 @@ try {
   page.on("response", (reply) => { if (reply.status() >= 400) failures.push(reply.status() + " " + new URL(reply.url()).pathname); });
   page.on("pageerror", (error) => failures.push("pageerror " + error.name));
   process.stdout.write("Chromium " + browser.version() + "\n");
+  process.stdout.write("Mode " + mode + " P52_REPORTING_RPC=" + p52 + " P53_ADMIN_STATE_RPC=" + p53 + "\n");
   await exercise();
+  const called = (name) => (rpcCalls.get(name) || 0) > 0;
+  for (const name of ["p52_dashboard_counts", "p52_payment_months", "p52_finance"]) assert.equal(called(name), p52 === "true", "RPC path " + name);
+  assert.equal(called("p53_admin_state"), p53 === "true", "RPC path p53_admin_state");
+  process.stdout.write("RPC paths " + JSON.stringify(Object.fromEntries(rpcCalls)) + "\n");
   process.stdout.write("PASS " + passed + " synthetic dashboard + Admin checks\n");
 } catch (error) {
   process.stderr.write("FAILED " + error.stack + "\n" + (restLog ? "postgrest=" + restLog.slice(-1200) + "\n" : ""));
