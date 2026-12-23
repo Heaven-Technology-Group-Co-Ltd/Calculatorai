@@ -108,11 +108,51 @@ async function verifyPlan(page, plan) {
   process.stdout.write("PASS plan " + plan + "\n");
 }
 
+async function checkDashboard(page) {
+  const seen = new Set();
+  page.on("response", reply => {
+    const path = new URL(reply.url()).pathname;
+    if (path.startsWith("/api/")) seen.add(path);
+    if (reply.status() >= 400) process.stdout.write("HTTP " + reply.status() + " " + path + "\n");
+  });
+  page.on("pageerror", error => failures.push(error.name));
+  const main = page.locator("main[id]");
+  const nav = page.locator('aside button[class*="navItem"]');
+  const tabs = ["overview", "analytics", "finance", "users", "settings"];
+  assert.equal(await nav.count(), tabs.length);
+  for (const [index, tab] of tabs.entries()) {
+    await nav.nth(index).click();
+    await page.waitForURL(origin + "/dashboard/" + tab);
+    await page.waitForLoadState("networkidle");
+    await main.waitFor();
+    const markers = ["⟳", "unknown", "ARPU", "browser-member@example.invalid", "General"];
+    await main.getByText(markers[index], { exact: false }).first().waitFor();
+    process.stdout.write("TAB " + tab + " rendered\n");
+  }
+  const settings = main.locator('[class*="settingsTabs"] > button');
+  assert.equal(await settings.count(), 4);
+  const titles = new Set();
+  for (let index = 0; index < 4; index++) {
+    const changed = index === 3 ? page.waitForResponse(reply => new URL(reply.url()).pathname === "/api/settings/webhooks") : null;
+    await settings.nth(index).click();
+    await changed;
+    await page.waitForLoadState("networkidle");
+    titles.add(await main.locator("h3").first().innerText());
+  }
+  process.stdout.write("TAB API " + [...seen].join(",") + "\n");
+  assert.equal(titles.size, 4);
+  for (const endpoint of ["stats", "finance/revenue", "analytics/traffic", "analytics/funnel",
+    "analytics/sessions", "users", "settings", "settings/webhooks"]) {
+    assert.ok(seen.has("/api/" + endpoint), endpoint);
+  }
+}
+
 async function exercise(browser) {
   const admin = await login(browser, "browser-admin");
   await admin.goto(origin + "/dashboard");
   await admin.locator("aside").first().waitFor();
   assert.equal(new URL(admin.url()).pathname, "/dashboard");
+  await checkDashboard(admin);
   await admin.close();
   const page = await login(browser, "browser-member");
   await page.goto(origin + "/dashboard");
@@ -141,6 +181,9 @@ try {
   process.stdout.write("Chromium " + browser.version() + "\n");
   await exercise(browser);
   assert.deepEqual(failures, []);
+} catch (failure) {
+  process.exitCode = 1;
+  process.stderr.write("FAILURE " + failure.name + " " + failure.message.slice(0, 180) + "\n");
 } finally {
   await browser?.close();
   app.close();

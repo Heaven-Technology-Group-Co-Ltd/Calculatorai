@@ -2,14 +2,14 @@
 
 import { Panel } from "../ui/Panel";
 import { Skeleton } from "../ui/Skeleton";
-import { useAnalytics } from "../hooks/useAnalytics";
+import { useTraffic } from "../hooks/useTraffic";
 import styles from "../styles/dashboard-blocks.module.css";
 import { useDashboardT } from "../i18n/useDashboardT";
 
 export function GeographyList() {
   const { t } = useDashboardT();
-  const { data, error, isLoading } = useAnalytics({ type: "geo" });
-  const countries = data?.countries ?? [];
+  const { data, error, isLoading } = useTraffic({ days: 30 });
+  const countries = (data?.geography ?? []).map(({ country, views }) => ({ name: country, value: views }));
   if (error) return null;
   if (isLoading) return <Panel><Skeleton variant="panel" /></Panel>;
   if (!countries.length) return null;
