@@ -15,9 +15,8 @@ export const dynamic = "force-dynamic";
 import { NextRequest, NextResponse } from "next/server";
 import { getStripe, type StripeWebhookEvent } from "@/lib/stripe";
 import { getSupabaseAdmin } from "@/lib/supabase-client";
-import type { TablesInsert, TablesUpdate } from "@/lib/database.types";
-import { MANAGED_BILLING, recordPaidInvoice, recordRefundedBillingInvoice, recurringEnabled } from "@/lib/recurring-billing";
-import { computeSubscriptionPeriod, resolveCheckoutPlan } from "@/lib/plans";
+import { MANAGED_BILLING, recordPaidInvoice, verifiedRefundInvoices, recurringEnabled } from "@/lib/recurring-billing";
+import { resolveCheckoutPlan } from "@/lib/plans";
 
 // ---------------------------------------------------------------------------
 // Idempotency helpers (claim-first with failure rollback)
@@ -37,7 +36,7 @@ async function transition(event: StripeWebhookEvent, owner: string, action: "cla
 
 async function handleCheckoutSessionCompleted(
   event: StripeWebhookEvent
-): Promise<"fulfilled" | "unlinked" | "skipped"> {
+) {
   const session = event.data.object as {
     id: string;
     mode?: string;
@@ -101,300 +100,37 @@ async function handleCheckoutSessionCompleted(
     }
   }
 
-  // 1. Grant entitlement FIRST (users.plan + active subscriptions row)
-  const { error: userUpdateErr } = await supabase
-    .from("users")
-    .update({ plan: plan.dbPlan })
-    .eq("id", rawUserId);
-
-  if (userUpdateErr) {
-    throw new Error(`Failed to update user plan: ${userUpdateErr.message}`);
-  }
-
-  const period = computeSubscriptionPeriod(plan.id, new Date(event.created * 1000));
-  const { data: existingSub, error: subLookupErr } = await supabase
-    .from("subscriptions")
-    .select("id")
-    .eq("user_id", rawUserId)
-    .eq("status", "active")
-    .limit(1)
-    .maybeSingle();
-
-  if (subLookupErr) {
-    throw new Error(`Subscription lookup failed: ${subLookupErr.message}`);
-  }
-
-  if (existingSub) {
-    const { error: subUpdateErr } = await supabase
-      .from("subscriptions")
-      .update({
-        plan: plan.dbPlan,
-        amount_monthly: plan.amountMonthlyCents,
-        status: "active",
-        started_at: period.startedAt,
-        cancelled_at: null,
-        updated_at: period.startedAt,
-      })
-      .eq("id", existingSub.id);
-
-    if (subUpdateErr) {
-      throw new Error(`Failed to update subscription: ${subUpdateErr.message}`);
-    }
-  } else {
-    const { error: subInsertErr } = await supabase
-      .from("subscriptions")
-      .insert({
-        user_id: rawUserId,
-        plan: plan.dbPlan,
-        amount_monthly: plan.amountMonthlyCents,
-        status: "active",
-        started_at: period.startedAt,
-      });
-
-    if (subInsertErr) {
-      throw new Error(`Failed to insert subscription: ${subInsertErr.message}`);
-    }
-  }
-
-  console.info(
-    `[Webhook] Entitlement granted: user=${rawUserId} plan=${plan.dbPlan} session=${session.id}`
-  );
-
-  // 2. Record payment ledger row (non-fatal if table is missing: 42P01)
-  const { data: existingPayment, error: paymentLookupErr } = await supabase
-    .from("payments")
-    .select("id")
-    .eq("stripe_session_id", session.id)
-    .maybeSingle();
-
-  if (paymentLookupErr) {
-    if (paymentLookupErr.code === "42P01") {
-      console.error("[Webhook] payments table missing (42P01) on lookup; entitlement preserved", {
-        sessionId: session.id,
-        userId: rawUserId,
-        error: paymentLookupErr.message,
-      });
-      return "fulfilled";
-    }
-    throw new Error(`Payment lookup failed: ${paymentLookupErr.message}`);
-  }
-
-  if (!existingPayment) {
-    const paymentPayload: TablesInsert<"payments"> = {
-      user_id: rawUserId,
-      stripe_session_id: session.id,
-      stripe_payment_intent_id: session.payment_intent,
-      amount_cents: session.amount_total ?? plan.amountCents,
-      currency: session.currency ?? "usd",
-      status: "succeeded",
-      customer_email: session.customer_email ?? session.customer_details?.email ?? null,
-      product_name: plan.product,
-      metadata: {
-        ...(session.metadata ?? {}),
-        plan: plan.id,
-      },
-    };
-
-    const { error: paymentInsertErr } = await supabase
-      .from("payments")
-      .insert(paymentPayload);
-
-    if (paymentInsertErr) {
-      if (paymentInsertErr.code === "42P01") {
-        console.error("[Webhook] payments table missing (42P01) on insert; entitlement preserved", {
-          sessionId: session.id,
-          userId: rawUserId,
-          error: paymentInsertErr.message,
-        });
-        return "fulfilled";
-      }
-      throw new Error(`Failed to record payment: ${paymentInsertErr.message}`);
-    }
-  }
-
-  return "fulfilled";
-}
-
-async function handlePaymentIntentSucceeded(
-  event: StripeWebhookEvent
-): Promise<void> {
-  const paymentIntent = event.data.object as {
-    id: string;
+  return {
+    account: rawUserId, session: session.id, intent: session.payment_intent,
+    amount: session.amount_total ?? plan.amountCents, currency: session.currency ?? "usd",
+    email: session.customer_email ?? session.customer_details?.email ?? null,
+    product: plan.product, metadata: { ...session.metadata, plan: plan.id },
+    plan: plan.dbPlan, monthly: plan.amountMonthlyCents,
   };
-
-  const updatePayload: TablesUpdate<"payments"> = { status: "succeeded" };
-  const { error } = await getSupabaseAdmin()
-    .from("payments")
-    .update(updatePayload)
-    .eq("stripe_payment_intent_id", paymentIntent.id)
-    .eq("status", "pending");
-
-  if (error) {
-    throw new Error(`Failed to update payment status: ${error.message}`);
-  }
 }
 
-async function handlePaymentIntentFailed(
-  event: StripeWebhookEvent
-): Promise<void> {
-  const paymentIntent = event.data.object as {
-    id: string;
-    last_payment_error: { message: string } | null;
-  };
-
-  const updatePayload: TablesUpdate<"payments"> = { status: "failed" };
-  const { error } = await getSupabaseAdmin()
-    .from("payments")
-    .update(updatePayload)
-    .eq("stripe_payment_intent_id", paymentIntent.id);
-
-  if (error) {
-    throw new Error(`Failed to record payment failure: ${error.message}`);
-  }
-
-  console.warn(
-    `[Webhook] Payment failed: ${paymentIntent.id} — ${paymentIntent.last_payment_error?.message ?? "Unknown"}`
-  );
-}
-
-async function revokeUserEntitlement(userId: string): Promise<void> {
-  const supabase = getSupabaseAdmin();
-  const nowIso = new Date().toISOString();
-
-  const { error: userErr } = await supabase
-    .from("users")
-    .update({ plan: "free" })
-    .eq("id", userId);
-
-  if (userErr) {
-    throw new Error(`Failed to reset user plan: ${userErr.message}`);
-  }
-
-  const { error: subErr } = await supabase
-    .from("subscriptions")
-    .update({ status: "cancelled", cancelled_at: nowIso, updated_at: nowIso })
-    .eq("user_id", userId)
-    .eq("status", "active");
-
-  if (subErr) {
-    throw new Error(`Failed to cancel subscription: ${subErr.message}`);
+async function mutation(event: StripeWebhookEvent) {
+  switch (event.type) {
+    case "checkout.session.completed": return handleCheckoutSessionCompleted(event);
+    case "payment_intent.succeeded":
+    case "payment_intent.payment_failed": return { intent: event.data.object.id };
+    case "customer.subscription.deleted": {
+      const { metadata } = event.data.object;
+      const account = metadata?.user_id;
+      if (!account || account === "guest" || metadata.billing === MANAGED_BILLING) return "skipped";
+      return { account };
+    }
+    case "charge.refunded": {
+      const charge = event.data.object;
+      const intent = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
+      if (!intent) return "skipped";
+      const full = charge.refunded || (charge.amount > 0 && charge.amount_refunded >= charge.amount);
+      const invoices = full && recurringEnabled() ? await verifiedRefundInvoices(intent) : [];
+      return { intent, full, invoices };
+    }
+    default: return "skipped";
   }
 }
-
-async function handleChargeRefunded(event: StripeWebhookEvent): Promise<void> {
-  const charge = event.data.object as {
-    payment_intent?: string | { id: string } | null;
-    refunded?: boolean;
-    amount?: number;
-    amount_refunded?: number;
-  };
-
-  const paymentIntentId = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id ?? null;
-  if (!paymentIntentId) return;
-
-  const isFullRefund =
-    charge.refunded === true ||
-    (typeof charge.amount === "number" &&
-      charge.amount > 0 &&
-      typeof charge.amount_refunded === "number" &&
-      charge.amount_refunded >= charge.amount);
-
-  const supabase = getSupabaseAdmin();
-  const { data: payment, error: lookupErr } = await supabase
-    .from("payments")
-    .select("id, user_id, created_at")
-    .eq("stripe_payment_intent_id", paymentIntentId)
-    .maybeSingle();
-
-  if (lookupErr) {
-    throw new Error(`Refund payment lookup failed: ${lookupErr.message}`);
-  }
-
-  if (!payment) return;
-
-  if (!isFullRefund) {
-    const partialUpdate: TablesUpdate<"payments"> = { status: "partially_refunded" };
-    const { error: partialErr } = await supabase
-      .from("payments")
-      .update(partialUpdate)
-      .eq("id", payment.id);
-
-    if (partialErr) {
-      throw new Error(`Failed to mark payment partially refunded: ${partialErr.message}`);
-    }
-    return;
-  }
-
-  const fullUpdate: TablesUpdate<"payments"> = { status: "refunded" };
-  const { error: updateErr } = await supabase
-    .from("payments")
-    .update(fullUpdate)
-    .eq("id", payment.id);
-
-  if (updateErr) {
-    throw new Error(`Failed to mark payment refunded: ${updateErr.message}`);
-  }
-
-  if (payment.user_id) {
-    const { data: otherPayments, error: otherPayErr } = await supabase
-      .from("payments")
-      .select("id")
-      .eq("user_id", payment.user_id)
-      .in("status", ["succeeded", "completed", "paid"])
-      .neq("id", payment.id)
-      // Managed invoices grant time-limited access independently of the legacy base plan.
-      .or("metadata->>source.is.null,metadata->>source.neq.stripe_subscription_invoice")
-      .limit(1);
-
-    if (otherPayErr) {
-      throw new Error(`Other payments lookup failed: ${otherPayErr.message}`);
-    }
-
-    if (otherPayments && otherPayments.length > 0) {
-      return;
-    }
-
-    const { data: newerSubs, error: subCheckErr } = await supabase
-      .from("subscriptions")
-      .select("id, started_at, created_at")
-      .eq("user_id", payment.user_id)
-      .eq("status", "active");
-
-    if (subCheckErr) {
-      throw new Error(`Active subscription check failed: ${subCheckErr.message}`);
-    }
-
-    const refundedAtMs = payment.created_at ? new Date(payment.created_at).getTime() : 0;
-    const hasNewerActiveSub = (newerSubs ?? []).some((sub) => {
-      const subTs = new Date(sub.started_at ?? sub.created_at).getTime();
-      return Number.isFinite(subTs) && subTs > refundedAtMs + 60_000;
-    });
-
-    if (hasNewerActiveSub) {
-      return;
-    }
-
-    await revokeUserEntitlement(payment.user_id);
-  }
-}
-
-async function handleSubscriptionDeleted(
-  event: StripeWebhookEvent
-): Promise<void> {
-  const subscription = event.data.object as {
-    metadata?: Record<string, string> | null;
-  };
-
-  if (subscription.metadata?.billing === MANAGED_BILLING) return; // The paid period naturally expires.
-  const userId = subscription.metadata?.user_id;
-  if (!userId || userId === "guest") return;
-
-  await revokeUserEntitlement(userId);
-}
-
-// ---------------------------------------------------------------------------
-// Main handler
-// ---------------------------------------------------------------------------
 
 export async function POST(request: NextRequest) {
   // ── 1. Read raw body (CRITICAL: must NOT parse as JSON first) ───────
@@ -439,13 +175,6 @@ export async function POST(request: NextRequest) {
       }
       return NextResponse.json({ success: true, received: true });
     }
-    if (event.type === "charge.refunded" && recurringEnabled()) {
-      const charge = event.data.object;
-      const paymentIntent = typeof charge.payment_intent === "string" ? charge.payment_intent : charge.payment_intent?.id;
-      if (paymentIntent && (charge.refunded || (charge.amount > 0 && charge.amount_refunded >= charge.amount))) {
-        await recordRefundedBillingInvoice(paymentIntent);
-      }
-    }
   } catch (err) {
     console.error("[Webhook] Recurring billing update failed:", err instanceof Error ? err.message : String(err));
     return NextResponse.json({ success: false, error: "Billing update failed" }, { status: 500 });
@@ -475,32 +204,17 @@ export async function POST(request: NextRequest) {
 
   let unlinked = false;
   try {
-    switch (event.type) {
-      case "checkout.session.completed": {
-        const outcome = await handleCheckoutSessionCompleted(event);
-        unlinked = outcome === "unlinked";
-        break;
-      }
-
-      case "payment_intent.succeeded":
-        await handlePaymentIntentSucceeded(event);
-        break;
-
-      case "payment_intent.payment_failed":
-        await handlePaymentIntentFailed(event);
-        break;
-
-      case "charge.refunded":
-        await handleChargeRefunded(event);
-        break;
-
-      case "customer.subscription.deleted":
-        await handleSubscriptionDeleted(event);
-        break;
-
-      default:
-        console.info(`[Webhook] Unhandled event type: ${event.type}`);
+    const change = await mutation(event);
+    if (typeof change === "object") {
+      const { data: outcome, error } = await getSupabaseAdmin().rpc("stripe_apply_event", {
+        p_event_id: event.id, p_owner: owner, p_kind: event.type,
+        p_change: { ...change, occurred: new Date(event.created * 1000).toISOString() },
+      });
+      if (error) throw new Error("Stripe transaction failed");
+      if (outcome !== "completed") return NextResponse.json({ success: false }, { status: 503 });
+      return NextResponse.json({ success: true, received: true });
     }
+    unlinked = change === "unlinked";
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`[Webhook] Handler error for ${event.type}:`, message);

@@ -136,6 +136,6 @@ it("recovers a checkout interrupted after user update under concurrent redeliver
   expect(replies.every(reply => [200, 503].includes(reply.status))).toBe(true);
   expect(receipts.filter(receipt => receipt.received && !receipt.duplicate)).toHaveLength(1);
   expect(await (await deliver()).json()).toMatchObject({ received: true, duplicate: true });
-  expect(requests.filter(([verb,path]) => verb === "POST" && path === "/payments")).toHaveLength(1);
+  expect(requests.filter(([verb,path]) => verb === "POST" && path === "/rpc/stripe_apply_event")).toHaveLength(1);
   expect(deliveries).toHaveLength(0);
 });

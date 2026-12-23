@@ -551,6 +551,10 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      stripe_apply_event: {
+        Args: { p_event_id: string; p_owner: string; p_kind: string; p_change: Json };
+        Returns: string;
+      };
       stripe_event_transition: {
         Args: { p_event_id: string; p_event_type: string; p_owner: string; p_action: string };
         Returns: string;

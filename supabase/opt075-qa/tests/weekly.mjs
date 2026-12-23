@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
@@ -66,6 +67,12 @@ export async function verifyWeekly({ query, port, folder, httpPort, password }) 
   query("-f","tests/weekly.sql");
   query("-c","GRANT SELECT, INSERT, UPDATE ON public.discord_webhooks TO service_role");
   query("-f", "tests/stripe.sql");
+  const migration = readFileSync(resolve(folder,"../migrations/021_atomic_stripe.sql"),"utf8");
+  query("-c",migration.replace(/COMMIT;\s*$/, "ROLLBACK;"));
+  assert.equal(query("-c","SELECT to_regclass('public.stripe_charge_refunds') IS NULL"),"t");
+  query("-f","../migrations/021_atomic_stripe.sql");
+  query("-f","tests/atomic.sql");
+  console.log("PASS 021 rollback, stale ownership, atomic failure, refund ordering");
   const server = launch(port, httpPort, secret, folder, password);
   server.stderr.resume();
   try {
