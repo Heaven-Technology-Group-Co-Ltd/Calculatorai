@@ -226,19 +226,25 @@ export interface Database {
           id: string;
           event_id: string;
           event_type: string;
-          processed_at: string;
+          processed_at: string | null;
+          lease_owner: string | null;
+          lease_until: string | null;
         };
         Insert: {
           id?: string;
           event_id: string;
           event_type: string;
-          processed_at?: string;
+          processed_at?: string | null;
+          lease_owner?: string | null;
+          lease_until?: string | null;
         };
         Update: {
           id?: string;
           event_id?: string;
           event_type?: string;
-          processed_at?: string;
+          processed_at?: string | null;
+          lease_owner?: string | null;
+          lease_until?: string | null;
         };
       };
       stripe_billing_customers: {
@@ -545,6 +551,10 @@ export interface Database {
     };
     Views: Record<string, never>;
     Functions: {
+      stripe_event_transition: {
+        Args: { p_event_id: string; p_event_type: string; p_owner: string; p_action: string };
+        Returns: string;
+      };
       reset_password_and_revoke_sessions: {
         Args: { p_email: string; p_token: string; p_password_hash: string };
         Returns: boolean;

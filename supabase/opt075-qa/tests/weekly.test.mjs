@@ -115,3 +115,27 @@ it("settings POST and PUT persist masked webhook names via local PostgREST", asy
   expect(edited.url).not.toContain("synthetic-token");
   expect(deliveries).toHaveLength(0);
 });
+
+it("recovers a checkout interrupted after user update under concurrent redelivery", async () => {
+  vi.stubEnv("STRIPE_WEBHOOK_SECRET", "whsec_local");
+  const checkout = {
+    id: "evt_replay", created: 1700000000, type: "checkout.session.completed",
+    data: { object: { id: "cs_replay", payment_intent: "pi_local", amount_total: 7999,
+      currency: "usd", metadata: { user_id: admin, plan: "yearly" } } },
+  };
+  vi.doMock("@/lib/stripe", () => ({ getStripe: () => ({
+    webhooks: { constructEventAsync: async () => checkout },
+    paymentIntents: { retrieve: async () => ({ status: "succeeded" }) },
+  }) }));
+  const { POST: receive } = await import("@/app/api/payments/webhook/route");
+  const deliver = () => receive(new NextRequest("http://localhost/api/payments/webhook", {
+    method: "POST", headers: { "stripe-signature": "local" }, body: "{}",
+  }));
+  const replies = await Promise.all(Array.from({ length: 6 }, deliver));
+  const receipts = await Promise.all(replies.map(reply => reply.json()));
+  expect(replies.every(reply => [200, 503].includes(reply.status))).toBe(true);
+  expect(receipts.filter(receipt => receipt.received && !receipt.duplicate)).toHaveLength(1);
+  expect(await (await deliver()).json()).toMatchObject({ received: true, duplicate: true });
+  expect(requests.filter(([verb,path]) => verb === "POST" && path === "/payments")).toHaveLength(1);
+  expect(deliveries).toHaveLength(0);
+});

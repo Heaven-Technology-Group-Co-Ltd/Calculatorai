@@ -6,9 +6,7 @@
  * SECURITY:
  *  1. Signature verification — ALWAYS verify via Stripe SDK (HMAC).
  *  2. Raw body preservation — use request.text() NOT request.json() before verification.
- *  3. Recoverable claim-first idempotency — insert into `stripe_events` first;
- *     on unique violation (23505) return 200 duplicate; on downstream failure
- *     delete the claim row and return 500 so Stripe retries cleanly.
+ *  3. Only acknowledge completed events. Abandoned leases expire in PostgreSQL.
  *  4. Server validation — re-fetch payment status from Stripe API.
  */
 
@@ -25,35 +23,12 @@ import { computeSubscriptionPeriod, resolveCheckoutPlan } from "@/lib/plans";
 // Idempotency helpers (claim-first with failure rollback)
 // ---------------------------------------------------------------------------
 
-async function claimEvent(
-  eventId: string,
-  eventType: string
-): Promise<"claimed" | "duplicate"> {
-  const { error } = await getSupabaseAdmin().from("stripe_events").insert({
-    event_id: eventId,
-    event_type: eventType,
-    processed_at: new Date().toISOString(),
+async function transition(event: StripeWebhookEvent, owner: string, action: "claim" | "complete" | "release") {
+  const { data: state, error } = await getSupabaseAdmin().rpc("stripe_event_transition", {
+    p_event_id: event.id, p_event_type: event.type, p_owner: owner, p_action: action,
   });
-
-  if (!error) return "claimed";
-
-  if (error.code === "23505") {
-    return "duplicate";
-  }
-
-  console.error("[Webhook] Failed to claim event:", error.message);
-  throw new Error(`Failed to claim stripe event: ${error.message}`);
-}
-
-async function releaseEventClaim(eventId: string): Promise<void> {
-  const { error } = await getSupabaseAdmin()
-    .from("stripe_events")
-    .delete()
-    .eq("event_id", eventId);
-
-  if (error) {
-    console.error("[Webhook] Failed to release event claim:", error.message);
-  }
+  if (error) throw new Error("Stripe event transition failed");
+  return state;
 }
 
 // ---------------------------------------------------------------------------
@@ -136,7 +111,7 @@ async function handleCheckoutSessionCompleted(
     throw new Error(`Failed to update user plan: ${userUpdateErr.message}`);
   }
 
-  const period = computeSubscriptionPeriod(plan.id);
+  const period = computeSubscriptionPeriod(plan.id, new Date(event.created * 1000));
   const { data: existingSub, error: subLookupErr } = await supabase
     .from("subscriptions")
     .select("id")
@@ -477,9 +452,10 @@ export async function POST(request: NextRequest) {
   }
 
   // ── 3. Claim-first idempotency ──────────────────────────────────────
-  let claimStatus: "claimed" | "duplicate";
+  const owner = crypto.randomUUID();
+  let claimStatus: unknown;
   try {
-    claimStatus = await claimEvent(event.id, event.type);
+    claimStatus = await transition(event, owner, "claim");
   } catch {
     return NextResponse.json(
       { success: false, error: "Webhook idempotency check failed" },
@@ -493,6 +469,10 @@ export async function POST(request: NextRequest) {
   }
 
   // ── 4. Route to handler (release claim on failure so Stripe retries) ─
+  if (claimStatus !== "claimed") {
+    return NextResponse.json({ success: false, error: "Event pending" }, { status: 503 });
+  }
+
   let unlinked = false;
   try {
     switch (event.type) {
@@ -524,7 +504,11 @@ export async function POST(request: NextRequest) {
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     console.error(`[Webhook] Handler error for ${event.type}:`, message);
-    await releaseEventClaim(event.id);
+    try {
+      await transition(event, owner, "release");
+    } catch {
+      console.error("[Webhook] Release failed, awaiting lease expiry");
+    }
     return NextResponse.json(
       { success: false, error: "Webhook handler failed" },
       { status: 500 }
@@ -532,6 +516,14 @@ export async function POST(request: NextRequest) {
   }
 
   // ── 5. Return 200 quickly ───────────────────────────────────────────
+  try {
+    if (await transition(event, owner, "complete") !== "completed") {
+      return NextResponse.json({ success: false, error: "Event ownership lost" }, { status: 503 });
+    }
+  } catch {
+    return NextResponse.json({ success: false, error: "Event completion uncertain" }, { status: 503 });
+  }
+
   if (unlinked) {
     return NextResponse.json({ success: true, received: true, unlinked: true });
   }

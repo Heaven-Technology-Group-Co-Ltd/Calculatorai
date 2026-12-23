@@ -65,6 +65,7 @@ export async function verifyWeekly({ query, port, folder, httpPort, password }) 
   query("-c","CREATE ROLE opt076 LOGIN NOINHERIT; GRANT anon, service_role TO opt076;");
   query("-f","tests/weekly.sql");
   query("-c","GRANT SELECT, INSERT, UPDATE ON public.discord_webhooks TO service_role");
+  query("-f", "tests/stripe.sql");
   const server = launch(port, httpPort, secret, folder, password);
   server.stderr.resume();
   try {
@@ -77,6 +78,9 @@ export async function verifyWeekly({ query, port, folder, httpPort, password }) 
     });
     if (suite.error) throw suite.error;
     assert.equal(suite.status,0);
+    assert.equal(query("-c","SELECT count(*) FROM payments WHERE stripe_session_id='cs_replay'"),"1");
+    assert.equal(query("-c","SELECT count(*) FROM subscriptions WHERE status='active'"),"1");
+    assert.equal(query("-c","SELECT count(*) FROM stripe_events WHERE event_id='evt_replay' AND processed_at IS NOT NULL AND lease_owner IS NULL"),"1");
     assert.equal(query("-c","SELECT count(*) FROM admin_audit_log WHERE action='weekly_report_sent'"),"12");
   } finally {
     if (server.pid && server.exitCode === null && server.signalCode === null) {

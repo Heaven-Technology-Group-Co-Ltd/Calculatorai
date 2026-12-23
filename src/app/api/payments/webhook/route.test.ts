@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   constructEventAsync: vi.fn(),
   retrievePaymentIntent: vi.fn(),
   from: vi.fn(),
+  rpc: vi.fn(),
   paidInvoice: vi.fn(),
 }));
 
@@ -16,7 +17,7 @@ vi.mock("@/lib/stripe", () => ({
 }));
 
 vi.mock("@/lib/supabase-client", () => ({
-  getSupabaseAdmin: () => ({ from: mocks.from }),
+  getSupabaseAdmin: () => ({ from: mocks.from, rpc: mocks.rpc }),
 }));
 
 vi.mock("@/lib/recurring-billing", async (original) => ({
@@ -35,14 +36,31 @@ function makeWebhookRequest(body = "{}"): NextRequest {
 }
 
 describe("POST /api/payments/webhook", () => {
+  it.each(["busy", "conflict", null])("does not acknowledge %s claims", async state => {
+    mocks.constructEventAsync.mockResolvedValue({ id: "evt_busy", type: "payment_intent.succeeded" });
+    mocks.rpc.mockResolvedValueOnce({ data: state, error: null });
+    expect((await POST(makeWebhookRequest())).status).toBe(503);
+    expect(mocks.from).not.toHaveBeenCalled();
+  });
+
+  it("does not release an uncertain completion", async () => {
+    mocks.constructEventAsync.mockResolvedValue({ id: "evt_unknown", type: "unknown" });
+    mocks.rpc.mockResolvedValueOnce({ data: "claimed" }).mockRejectedValueOnce(new Error("lost reply"));
+    expect((await POST(makeWebhookRequest())).status).toBe(503);
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+  });
   beforeEach(() => {
     vi.clearAllMocks();
+    mocks.rpc.mockReset().mockImplementation(async (_, { p_action }) => ({
+      data: p_action === "claim" ? "claimed" : "completed", error: null,
+    }));
     process.env.STRIPE_WEBHOOK_SECRET = "whsec_test";
     mocks.retrievePaymentIntent.mockResolvedValue({ status: "succeeded" });
   });
 
   it("grants entitlement on checkout.session.completed (payments.user_id, users.plan, subscriptions)", async () => {
     mocks.constructEventAsync.mockResolvedValue({
+      created: 1700000000,
       id: "evt_1",
       type: "checkout.session.completed",
       data: {
@@ -57,16 +75,12 @@ describe("POST /api/payments/webhook", () => {
       },
     });
 
-    const stripeEventsInsert = vi.fn().mockResolvedValue({ error: null });
     const paymentsInsert = vi.fn().mockResolvedValue({ error: null });
     const usersUpdateEq = vi.fn().mockResolvedValue({ error: null });
     const usersUpdate = vi.fn().mockReturnValue({ eq: usersUpdateEq });
     const subsInsert = vi.fn().mockResolvedValue({ error: null });
 
     mocks.from.mockImplementation((table: string) => {
-      if (table === "stripe_events") {
-        return { insert: stripeEventsInsert };
-      }
       if (table === "payments") {
         return {
           select: () => ({
@@ -118,8 +132,10 @@ describe("POST /api/payments/webhook", () => {
     );
   });
 
-  it("returns 200 duplicate on 23505 unique violation without mutating payments or users", async () => {
+  it("returns 200 duplicate on completed event without mutating payments or users", async () => {
+    mocks.rpc.mockResolvedValueOnce({ data: "duplicate", error: null });
     mocks.constructEventAsync.mockResolvedValue({
+      created: 1700000000,
       id: "evt_dup",
       type: "checkout.session.completed",
       data: { object: { id: "cs_dup" } },
@@ -129,13 +145,6 @@ describe("POST /api/payments/webhook", () => {
     const usersUpdate = vi.fn();
 
     mocks.from.mockImplementation((table: string) => {
-      if (table === "stripe_events") {
-        return {
-          insert: vi.fn().mockResolvedValue({
-            error: { code: "23505", message: "duplicate key" },
-          }),
-        };
-      }
       if (table === "payments") return { insert: paymentsInsert };
       if (table === "users") return { update: usersUpdate };
       return {};
@@ -150,8 +159,9 @@ describe("POST /api/payments/webhook", () => {
     expect(usersUpdate).not.toHaveBeenCalled();
   });
 
-  it("deletes stripe_events claim row and returns 500 when downstream DB write fails", async () => {
+  it("releases owned lease and returns 500 when downstream DB write fails", async () => {
     mocks.constructEventAsync.mockResolvedValue({
+      created: 1700000000,
       id: "evt_fail",
       type: "checkout.session.completed",
       data: {
@@ -166,16 +176,8 @@ describe("POST /api/payments/webhook", () => {
       },
     });
 
-    const claimDeleteEq = vi.fn().mockResolvedValue({ error: null });
-    const claimDelete = vi.fn().mockReturnValue({ eq: claimDeleteEq });
 
     mocks.from.mockImplementation((table: string) => {
-      if (table === "stripe_events") {
-        return {
-          insert: vi.fn().mockResolvedValue({ error: null }),
-          delete: claimDelete,
-        };
-      }
       if (table === "users") {
         return {
           update: () => ({ eq: vi.fn().mockResolvedValue({ error: null }) }),
@@ -209,12 +211,14 @@ describe("POST /api/payments/webhook", () => {
 
     expect(res.status).toBe(500);
     expect(json.success).toBe(false);
-    expect(claimDelete).toHaveBeenCalled();
-    expect(claimDeleteEq).toHaveBeenCalledWith("event_id", "evt_fail");
+    expect(mocks.rpc).toHaveBeenLastCalledWith("stripe_event_transition", expect.objectContaining({
+      p_event_id: "evt_fail", p_owner: mocks.rpc.mock.calls[0][1].p_owner, p_action: "release",
+    }));
   });
 
   it("grants entitlement (users.plan + subscriptions) even if payments throws 42P01", async () => {
     mocks.constructEventAsync.mockResolvedValue({
+      created: 1700000000,
       id: "evt_42p01",
       type: "checkout.session.completed",
       data: {
@@ -232,15 +236,8 @@ describe("POST /api/payments/webhook", () => {
     const usersUpdateEq = vi.fn().mockResolvedValue({ error: null });
     const usersUpdate = vi.fn().mockReturnValue({ eq: usersUpdateEq });
     const subsInsert = vi.fn().mockResolvedValue({ error: null });
-    const claimDelete = vi.fn();
 
     mocks.from.mockImplementation((table: string) => {
-      if (table === "stripe_events") {
-        return {
-          insert: vi.fn().mockResolvedValue({ error: null }),
-          delete: claimDelete,
-        };
-      }
       if (table === "users") {
         return { update: usersUpdate };
       }
@@ -274,11 +271,12 @@ describe("POST /api/payments/webhook", () => {
     expect(json).toEqual({ success: true, received: true });
     expect(usersUpdate).toHaveBeenCalledWith({ plan: "yearly" });
     expect(subsInsert).toHaveBeenCalledTimes(1);
-    expect(claimDelete).not.toHaveBeenCalled();
+    expect(mocks.rpc.mock.calls.at(-1)?.[1].p_action).toBe("complete");
   });
 
   it("returns 200 unlinked without releasing stripe_events claim for unresolvable guest checkout", async () => {
     mocks.constructEventAsync.mockResolvedValue({
+      created: 1700000000,
       id: "evt_guest",
       type: "checkout.session.completed",
       data: {
@@ -294,14 +292,7 @@ describe("POST /api/payments/webhook", () => {
       },
     });
 
-    const claimDelete = vi.fn();
     mocks.from.mockImplementation((table: string) => {
-      if (table === "stripe_events") {
-        return {
-          insert: vi.fn().mockResolvedValue({ error: null }),
-          delete: claimDelete,
-        };
-      }
       if (table === "users") {
         return {
           select: () => ({
@@ -317,11 +308,12 @@ describe("POST /api/payments/webhook", () => {
 
     expect(res.status).toBe(200);
     expect(json).toEqual({ success: true, received: true, unlinked: true });
-    expect(claimDelete).not.toHaveBeenCalled();
+    expect(mocks.rpc.mock.calls.at(-1)?.[1].p_action).toBe("complete");
   });
 
   it("does not downgrade users.plan or cancel subscriptions on partial refund", async () => {
     mocks.constructEventAsync.mockResolvedValue({
+      created: 1700000000,
       id: "evt_partial_refund",
       type: "charge.refunded",
       data: {
@@ -340,9 +332,6 @@ describe("POST /api/payments/webhook", () => {
     const subsUpdate = vi.fn();
 
     mocks.from.mockImplementation((table: string) => {
-      if (table === "stripe_events") {
-        return { insert: vi.fn().mockResolvedValue({ error: null }) };
-      }
       if (table === "payments") {
         return {
           select: () => ({
@@ -371,6 +360,7 @@ describe("POST /api/payments/webhook", () => {
 
   it("preserves active plan when an older charge is fully refunded but a newer unrefunded payment exists", async () => {
     mocks.constructEventAsync.mockResolvedValue({
+      created: 1700000000,
       id: "evt_old_refund",
       type: "charge.refunded",
       data: {
@@ -389,9 +379,6 @@ describe("POST /api/payments/webhook", () => {
     const subsUpdate = vi.fn();
 
     mocks.from.mockImplementation((table: string) => {
-      if (table === "stripe_events") {
-        return { insert: vi.fn().mockResolvedValue({ error: null }) };
-      }
       if (table === "payments") {
         return {
           select: (cols: string) => {
@@ -441,6 +428,7 @@ describe("POST /api/payments/webhook", () => {
     },
   ])("revokes legacy benefits on full refund of $caseName", async ({ successfulReceipts }) => {
     mocks.constructEventAsync.mockResolvedValue({
+      created: 1700000000,
       id: "evt_full_refund",
       type: "charge.refunded",
       data: {
@@ -462,9 +450,6 @@ describe("POST /api/payments/webhook", () => {
     const subsUpdate = vi.fn().mockReturnValue({ eq: subsUpdateEq1 });
 
     mocks.from.mockImplementation((table: string) => {
-      if (table === "stripe_events") {
-        return { insert: vi.fn().mockResolvedValue({ error: null }) };
-      }
       if (table === "payments") {
         return {
           select: (cols: string) => {
@@ -530,6 +515,7 @@ describe("signed recurring fulfillment", () => {
   it("retries a failed invoice write instead of stranding a claim", async () => {
     vi.clearAllMocks();
     mocks.constructEventAsync.mockResolvedValue({
+      created: 1700000000,
       id: "evt_paid", type: "invoice.paid",
       data: { object: { id: "in_retry", parent: { subscription_details: { metadata: { billing: "calculatorai-v1" } } } } },
     });
