@@ -175,11 +175,12 @@ async function exercise() {
   const revenueTip = await until(async () => { const wrapper = revenuePanel.locator(".recharts-tooltip-wrapper"); if ((await wrapper.evaluate((e) => getComputedStyle(e).visibility)) !== "visible") return false; const text = (await wrapper.innerText()).trim(); return text.includes("$") ? text : false; }, "RevenueChart tooltip");
   const trafficPanel = page.locator('main [class*="chartPanel"]').filter({ hasText: "Website Traffic" });
   const plot = await trafficPanel.locator(".recharts-wrapper").boundingBox();
+  const latestPoint = expectedVisitorChart().at(-1);
   await page.mouse.move(plot.x + plot.width * 0.99, plot.y + plot.height * 0.3);
-  const trafficTip = await until(async () => { const wrapper = trafficPanel.locator(".recharts-tooltip-wrapper"); if ((await wrapper.evaluate((e) => getComputedStyle(e).visibility)) !== "visible") return false; const text = (await wrapper.innerText()).trim(); return text.includes("9") ? text : false; }, "TrafficAreaChart tooltip");
-  assert.equal(revenueTip, "2026-12\n\nRevenue : $198.45");
-  assert.equal(trafficTip, "12-23\n\nviews : 9");
-  ok("Chart hover tooltips: RevenueChart $198.45 for 2026-12; TrafficAreaChart 9 views for 12-23 (local day)");
+  const trafficTip = await until(async () => { const wrapper = trafficPanel.locator(".recharts-tooltip-wrapper"); if ((await wrapper.evaluate((e) => getComputedStyle(e).visibility)) !== "visible") return false; const text = (await wrapper.innerText()).trim(); return text.includes("views : " + latestPoint.views) && text.includes(latestPoint.date.slice(5)) ? text : false; }, "TrafficAreaChart tooltip");
+  assert.equal(revenueTip, month(1) + "\n\nRevenue : $198.45");
+  assert.equal(trafficTip, latestPoint.date.slice(5) + "\n\nviews : " + latestPoint.views);
+  ok("Chart hover tooltips: RevenueChart $198.45 for " + month(1) + "; TrafficAreaChart " + latestPoint.views + " views for " + latestPoint.date.slice(5) + " (local day)");
   if (process.env.OPT793_DUMP) { process.stdout.write("DUMP traffic=" + JSON.stringify(await panelInfo("Website Traffic")) + "\nDUMP revenue=" + JSON.stringify(await panelInfo("Gross payments (selected range)")) + "\n"); }
 
   await openTab("Analytics", "analytics");
@@ -322,7 +323,7 @@ try {
   pg(...conn, "-d", "opt075_test", "-f", "tests/bootstrap.sql");
   const synthetic = join(root, "qa", "opt793", "synthetic.sql");
   if (mode === "upgrade") pg(...conn, "-d", "opt075_test", "-f", synthetic);
-  for (const name of ["019_discord_webhook_name.sql", "020_stripe_event_leases.sql", "021_atomic_stripe.sql", "022_payment_cutover.sql", "023_site_settings_updated_by.sql", "023_site_settings_updated_by.sql"]) {
+  for (const name of ["019_discord_webhook_name.sql", "020_stripe_event_leases.sql", "021_atomic_stripe.sql", "022_payment_cutover.sql", "023_site_settings_updated_by.sql", "023_site_settings_updated_by.sql", "024_admin_mutation_atomicity.sql"]) {
     pg(...conn, "-d", "opt075_test", "-f", join(root, "supabase", "migrations", name));
   }
   if (mode === "fresh") pg(...conn, "-d", "opt075_test", "-f", synthetic);
@@ -330,7 +331,7 @@ try {
   assert.equal(db("SELECT count(*) FROM public.users"), "8");
   assert.equal(db("SELECT count(*) FROM public.payments"), "9");
   assert.equal(db("SELECT count(*) FROM public.refunds"), "6");
-  ok("disposable PG17 + migrations 001-023 (" + mode + ") + 023 replay + synthetic rows");
+  ok("disposable PG17 + migrations 001-024 (" + mode + ") + 023 replay + synthetic rows");
 
   const restBase = "http://127.0.0.1:" + restPort;
   rest = spawn(postgrestBin, [], { cwd: work, windowsHide: true, stdio: ["ignore", "ignore", "pipe"], env: { ...baseEnv, PATH: bin + ";" + process.env.PATH, PGRST_SERVER_HOST: "127.0.0.1", PGRST_SERVER_PORT: restPort, PGRST_DB_URI: "postgres://opt076:" + qaPassword + "@127.0.0.1:" + pgPort + "/opt075_test", PGRST_DB_ANON_ROLE: "anon", PGRST_DB_SCHEMAS: "public", PGRST_DB_CONFIG: "false", PGRST_JWT_SECRET: secret, PGRST_DB_POOL: "4", PGRST_LOG_LEVEL: "error" } });

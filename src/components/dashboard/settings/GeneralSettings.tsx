@@ -41,13 +41,16 @@ export function GeneralSettings() {
     };
   }, []);
 
-  const put = (key: string, value: string) => apiPost("/api/settings", { key, value });
-
   const handleSave = async () => {
     setState("saving");
     setSaveError(null);
     try {
-      await Promise.all([put("site_name", name), put("description", desc)]);
+      await apiPost("/api/settings", {
+        entries: [
+          { key: "site_name", value: name },
+          { key: "description", value: desc },
+        ],
+      });
       setState("saved");
       showToast(t("dashboard.toast.settingsSaved"));
     } catch (failure) {

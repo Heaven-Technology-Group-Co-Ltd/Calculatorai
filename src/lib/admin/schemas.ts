@@ -161,6 +161,16 @@ export const UpdateSettingSchema = z
   })
   .strict();
 
+export const SettingEntriesSchema = z
+  .object({
+    entries: z
+      .array(z.object({ key: UpdateSettingSchema.shape.key, value: UpdateSettingSchema.shape.value }).strict())
+      .min(1, "At least one setting is required")
+      .max(50, "At most 50 settings per request")
+      .refine((entries) => new Set(entries.map((entry) => entry.key)).size === entries.length, "Duplicate setting keys"),
+  })
+  .strict();
+
 /**
  * Escape a user-supplied term for safe interpolation into a PostgREST
  * `.or()` filter. Double-quoting the value makes commas/parens literal

@@ -61,10 +61,6 @@
   "dashboard.finance.arpu": "ARPU",
   "dashboard.finance.churn": "Churn",
   "dashboard.finance.refunds": "การคืนเงิน",
-  "dashboard.finance.invoices.title": "ใบแจ้งหนี้ล่าสุด",
-  "dashboard.finance.invoices.empty": "ไม่มีใบแจ้งหนี้",
-  "dashboard.finance.refunds.title": "การคืนเงินล่าสุด",
-  "dashboard.finance.refunds.empty": "ไม่มีการคืนเงิน",
 
   "dashboard.filter.dateRange": "ช่วงวันที่",
   "dashboard.filter.last7days": "7 วัน",
@@ -85,9 +81,7 @@
   "dashboard.common.cancel": "ยกเลิก",
   "dashboard.common.close": "ปิด",
 
-  "dashboard.table.amount": "จำนวนเงิน",
   "dashboard.table.status": "สถานะ",
-  "dashboard.table.date": "วันที่",
   "dashboard.table.actions": "จัดการ",
 
   "dashboard.users.table.user": "ผู้ใช้",
@@ -137,8 +131,6 @@
   "dashboard.empty.noData": "ไม่มีข้อมูลในช่วงนี้",
   "dashboard.error.loadFailed": "โหลดข้อมูลไม่สำเร็จ",
   "dashboard.error.loadUsersFailed": "โหลดข้อมูลผู้ใช้ไม่สำเร็จ",
-  "dashboard.error.loadInvoicesFailed": "โหลดใบแจ้งหนี้ไม่สำเร็จ",
-  "dashboard.error.loadRefundsFailed": "โหลดข้อมูลคืนเงินไม่สำเร็จ",
   "dashboard.error.loadUserDetailsFailed": "โหลดข้อมูลผู้ใช้ไม่สำเร็จ",
   "dashboard.error.loadSettingsFailed": "โหลดการตั้งค่าไม่สำเร็จ",
   "dashboard.error.retry": "ลองอีกครั้ง",
