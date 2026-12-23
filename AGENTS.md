@@ -1,3 +1,10 @@
+# Shared CalculatorAI memory
+
+- At startup, keep this checkout as the active worktree. Read each instruction file once per task, including any local startup steps below. Follow this branch’s rules for its scope, priorities and checks.
+- Before work, read and follow [Main’s shared rules](../Calculatorai/AGENTS.md) for project memory. Resolve the hub from the first checkout in `git worktree list --porcelain` and verify it is on `main`. If the sibling path differs, use that verified root.
+- In the hub, read [Architecture](../Calculatorai/.wiki/ARCHITECTURE.md), only the state matching the active checkout under [states](../Calculatorai/.wiki/states/), and the last 20 lines of [Experiments](../Calculatorai/.wiki/EXPERIMENTS.md). Use the exact suffix after `Calculatorai-` from `git rev-parse --show-toplevel` plus `.md`. Verify the recorded path.
+- Follow Main’s shared logging rules. At handoff, update only that state file. If the hub or mapping cannot be verified, report the issue without creating a local wiki or writing to another state.
+
 # Calculatorai public web repository
 
 This repository contains the Calculatorai web application and the files needed
