@@ -16,7 +16,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSupabaseAdmin } from "@/lib/supabase-client";
 import { withAdmin } from "@/lib/admin/with-admin";
 import { successResponse, badRequestResponse } from "@/lib/api-response";
-import { TriggerReportSchema } from "@/lib/admin/schemas";
+import { TriggerReportSchema, type TriggerReport } from "@/lib/admin/schemas";
 
 function reportWindow(end: Date) {
   const before = (ms: number) => new Date(end.getTime() - ms).toISOString();
@@ -52,8 +52,8 @@ function reportRows<T>(reply: { error: unknown; data: T[] | null }) {
 
 async function userCounts(supabase: ReturnType<typeof getSupabaseAdmin>, { start, cutoff }: ReturnType<typeof reportWindow>) {
   const [recent, accounts] = await readPair(
-    supabase.from("users").select("*", { count: "exact", head: true }).gte("created_at", start).lt("created_at", cutoff),
-    supabase.from("users").select("*", { count: "exact", head: true }),
+    supabase.from("users").select("id", { count: "exact", head: true }).gte("created_at", start).lt("created_at", cutoff),
+    supabase.from("users").select("id", { count: "exact", head: true }),
   );
   const newUsers = exactCount(recent);
   const totalUsers = exactCount(accounts);
@@ -62,8 +62,8 @@ async function userCounts(supabase: ReturnType<typeof getSupabaseAdmin>, { start
 
 async function viewCounts(supabase: ReturnType<typeof getSupabaseAdmin>, { start, cutoff, previous }: ReturnType<typeof reportWindow>) {
   const [currentViews, previousViews] = await readPair(
-    supabase.from("page_views").select("*", { count: "exact", head: true }).gte("created_at", start).lt("created_at", cutoff),
-    supabase.from("page_views").select("*", { count: "exact", head: true }).gte("created_at", previous).lt("created_at", start),
+    supabase.from("page_views").select("id", { count: "exact", head: true }).gte("created_at", start).lt("created_at", cutoff),
+    supabase.from("page_views").select("id", { count: "exact", head: true }).gte("created_at", previous).lt("created_at", start),
   );
   const pvThisWeek = exactCount(currentViews);
   const pvLastWeek = exactCount(previousViews);
@@ -112,7 +112,7 @@ function mostFrequent(keys: (string | null)[]) {
   return Object.entries(frequencies).sort((a, b) => b[1] - a[1])[0];
 }
 
-async function reportDestination(supabase: ReturnType<typeof getSupabaseAdmin>, webhookId?: number) {
+async function reportDestination(supabase: ReturnType<typeof getSupabaseAdmin>, webhookId?: TriggerReport["webhook_id"]) {
   if (webhookId !== undefined) {
     const selected = await supabase.from("discord_webhooks").select("url").eq("id", webhookId).maybeSingle();
     if (selected.error) throw new Error("Weekly report webhook lookup failed");

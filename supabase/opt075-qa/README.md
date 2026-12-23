@@ -53,9 +53,10 @@ EXECUTE ต้องมีอยู่ก่อนสำหรับ consume_rat
 - ฐานใหม่ 001–018 จำลอง auth.uid() ในเครื่อง ตรวจ 31 สิทธิ์อ่านรายคอลัมน์, INSERT 5 คอลัมน์และ DELETE 1 ตาราง รวม 37 จุด
 - จำลอง SELECT เดิมบน users และ user_session_revocations พร้อม payments.id ตามข้อมูลบางส่วนจาก OPT-07.4 เหลือ 27 จุด เป็นจำนวนใน fixture เท่านั้น ประวัติ Hosted ที่เห็นเพียงสองรายการไม่เพียงพอให้อนุมานว่าขาด migration ใด ห้ามรัน 001–018 ทับฐานเดิม
 - สิทธิ์เดิมที่กว้างกว่า matrix ต้องทบทวนแยก โดยเฉพาะ SELECT ทั้งตาราง users ตัวกู้เพิ่มเฉพาะสิ่งที่ขาด ไม่ถอนสิทธิ์เดิม
-- TriggerReportSchema รับ webhook_id แบบเลข แต่ 003 ใช้ UUID การระบุ ID จึงติดข้อจำกัด แม้การเลือก webhook เริ่มต้นไม่ต้องส่ง ID
-- Weekly เมื่อปิด P52 ใช้ HEAD select("*") บน users และ page_views ใน PostgreSQL การอ่านทุกคอลัมน์ถูกปฏิเสธตามที่ต้องการ ต้องทดสอบการแปลง HEAD จริงของ PostgREST หรือจำกัด projection เป็น id ก่อนอนุมัติ fallback ห้ามขยายสิทธิ์อ่าน password_hash เพื่อแก้ปัญหา
-- ไม่ได้ทดสอบ HTTP, Better Auth ทั้งระบบ, PostgREST หรือการส่งข้อความภายนอก
+- OPT-07.6 accepts an optional UUID string for webhook_id. Invalid values (including numbers) return 422. Omission or a missing UUID uses the default analytics webhook. Database errors stop delivery.
+- With P52 off the four weekly exact-count HEAD reads select only id. With P52 on the handler uses p52_weekly_counts. Neither path requires password_hash.
+- Settings still require discord_webhooks.name. Migration 003 renames the older table from 001 without adding name. The weekly selector only needs id, url, event_type and status.
+- The optional local suite uses the application handler and Supabase client against PostgREST on loopback. Session issuance and Discord delivery are simulated. It does not exercise a hosted gateway, Better Auth login or external delivery.
 
 ## การทดสอบและกู้คืน
 
@@ -64,6 +65,8 @@ EXECUTE ต้องมีอยู่ก่อนสำหรับ consume_rat
 ```powershell
 $env:PGBIN = 'C:\Program Files\PostgreSQL\17\bin'
 node supabase/opt075-qa/tests/local.mjs
+# Optional P52 and P53 matrix. Put PostgREST 16.8 on PATH or set POSTGREST_BIN to the executable.
+node supabase/opt075-qa/tests/local.mjs --weekly
 ```
 
 ตัวทดสอบสร้าง cluster ใหม่ที่ 127.0.0.1 ใช้พอร์ตและรหัสผ่านสุ่ม ล้าง PG environment และยืนยัน data_directory ก่อนสร้างฐาน ทดสอบการปฏิเสธเมื่อไม่มี marker, เติมสิทธิ์, รันซ้ำ, ย้อนกลับ และจำลอง drift ห้ามใช้ไฟล์ใน tests กับฐานที่มีอยู่

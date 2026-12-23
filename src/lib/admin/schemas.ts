@@ -217,7 +217,7 @@ export const UpdateWebhookSchema = z
 
 export const TriggerReportSchema = z
   .object({
-    webhook_id: z.number().int().positive().optional(),
+    webhook_id: z.uuid().optional(),
   })
   .strict();
 

@@ -18,16 +18,17 @@ type Sig = readonly unknown[];
 type Step = { id: string; sig: Sig; reply?: unknown; reject?: boolean | string };
 const sig = (...parts: unknown[]): Sig => parts;
 const lookup = (url: string | null = good): Step => ({ id: 'L', sig: sig('discord_webhooks',['select','url'],['eq','status','active'],['eq','event_type','analytics'],['limit',1],['maybeSingle']),reply:{data:url ? {url} : null} });
-const byId = (url: string | null): Step => ({id:'ID',sig:sig('discord_webhooks',['select','url'],['eq','id',1],['maybeSingle']),reply:{data:url?{url}:null}});
+const webhookId = '07600000-0000-4000-8000-000000000002';
+const byId = (url: string | null): Step => ({id:'ID',sig:sig('discord_webhooks',['select','url'],['eq','id',webhookId],['maybeSingle']),reply:{data:url?{url}:null}});
 const report = (anchor = now): Step[] => {
   const at=(n:number)=>new Date(+new Date(anchor)-n).toISOString();
   return [
-    {id:'Q1', sig:sig('users',['select','*',counts],['gte','created_at',at(604800000)],['lt','created_at',anchor]),reply:{count:2}},
-    {id:'Q2', sig:sig('users',['select','*',counts]),reply:{count:20}},
+    {id:'Q1', sig:sig('users',['select','id',counts],['gte','created_at',at(604800000)],['lt','created_at',anchor]),reply:{count:2}},
+    {id:'Q2', sig:sig('users',['select','id',counts]),reply:{count:20}},
     {id:'Q3', sig:sig('page_views',['select','session_id'],['gte','created_at',at(300000)],['lt','created_at',anchor],['order','created_at',desc],['limit',10000]),reply:{data:[{session_id:'A'},{session_id:'A'},{session_id:null},{}, {session_id:'B'}]}},
     {id:'Q4', sig:sig('formula_usage',['select','formula_id'],['gte','created_at',at(604800000)],['lt','created_at',anchor],['order','created_at',desc],['limit',10000]),reply:{data:[{formula_id:'circle'},{formula_id:'square'},{formula_id:'circle'}]}},
-    {id:'Q5', sig:sig('page_views',['select','*',counts],['gte','created_at',at(604800000)],['lt','created_at',anchor]),reply:{count:120}},
-    {id:'Q6', sig:sig('page_views',['select','*',counts],['gte','created_at',at(1209600000)],['lt','created_at',at(604800000)]),reply:{count:100}},
+    {id:'Q5', sig:sig('page_views',['select','id',counts],['gte','created_at',at(604800000)],['lt','created_at',anchor]),reply:{count:120}},
+    {id:'Q6', sig:sig('page_views',['select','id',counts],['gte','created_at',at(1209600000)],['lt','created_at',at(604800000)]),reply:{count:100}},
     {id:'Q7', sig:sig('page_views',['select','country'],['gte','created_at',at(604800000)],['lt','created_at',anchor],['not','country','is',null],['order','created_at',desc],['limit',10000]),reply:{data:[{country:'TH'},{country:'US'},{country:'TH'}]}},
   ];
 };
@@ -149,13 +150,13 @@ test.each([401,403])('gate denial %s prevents all side effects',async status=>{
   mock.gate.mockResolvedValue({ok:false,failure:{status,message:'fixture denied'}});
   expect((await run([])).status).toBe(status);expect(trace).toEqual([]);expect(mock.db).not.toHaveBeenCalled();assertDrained();
 });
-test.each([{webhook_id:-1},{webhook_id:'1'},{unknown:true}])('invalid schema %j',async body=>{expect((await run([],body)).status).toBe(422);expect(trace).toEqual([]);assertDrained()});
-test('explicit ID skips fallback',async()=>{expect((await run([byId(good),...report(),audit()],{webhook_id:1})).status).toBe(200);assertPayload(deliveries[0]);assertDrained()});
-test('unresolved explicit ID falls back',async()=>{expect((await run([byId(null),lookup(),...report(),audit()],{webhook_id:1})).status).toBe(200);expect(stages().slice(0,2)).toEqual(['ID','L']);assertDrained()});
+test.each([{webhook_id:1},{webhook_id:null},{webhook_id:'bad-uuid'},{webhook_id:-1},{webhook_id:'1'},{unknown:true}])('invalid schema %j',async body=>{expect((await run([],body)).status).toBe(422);expect(trace).toEqual([]);assertDrained()});
+test('explicit ID skips fallback',async()=>{expect((await run([byId(good),...report(),audit()],{webhook_id:webhookId})).status).toBe(200);assertPayload(deliveries[0]);assertDrained()});
+test('unresolved explicit ID falls back',async()=>{expect((await run([byId(null),lookup(),...report(),audit()],{webhook_id:webhookId})).status).toBe(200);expect(stages().slice(0,2)).toEqual(['ID','L']);assertDrained()});
 test.each([true,false])('webhook lookup failure never selects another destination, explicit=%s', async explicit=>{
   const step=explicit ? byId(null) : lookup();
   step.reply={data:explicit ? null : {url:good},error:{message:'database unavailable'}};
-  expect((await run([step],explicit ? {webhook_id:1} : {})).status).toBe(500);
+  expect((await run([step],explicit ? {webhook_id:webhookId} : {})).status).toBe(500);
   expect(stages()).toEqual([step.id]);
   expect(deliveries).toEqual([]);
   assertDrained();

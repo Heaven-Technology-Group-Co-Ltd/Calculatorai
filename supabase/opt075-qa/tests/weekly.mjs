@@ -1,0 +1,87 @@
+import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
+import { createHmac, randomBytes } from "node:crypto";
+import { once } from "node:events";
+import { resolve } from "node:path";
+import { setTimeout as delay } from "node:timers/promises";
+
+function serviceToken(secret) {
+  const encode = claims => Buffer.from(JSON.stringify(claims)).toString("base64url");
+  const header = encode({ alg: "HS256", typ: "JWT" });
+  const claims = encode({ role: "service_role", exp: Math.floor(Date.now()/1000) + 120 });
+  const signature = createHmac("sha256", secret).update(header+"."+claims).digest("base64url");
+  return [header,claims,signature].join(".");
+}
+
+function runtimeEnvironment() {
+  return Object.fromEntries(Object.entries(process.env).filter(([key]) =>
+    /^(PATH|SYSTEMROOT|TEMP|TMP|HOME|WINDIR)$/i.test(key)));
+}
+
+function launch(port, httpPort, secret, folder, password) {
+  return spawn(process.env.POSTGREST_BIN || "postgrest", [], {
+    cwd: folder, windowsHide: true, stdio: ["ignore","ignore","pipe"],
+    env: {
+      ...runtimeEnvironment(), PGRST_SERVER_HOST: "127.0.0.1", PGRST_SERVER_PORT: String(httpPort),
+      PGRST_DB_URI: "postgres://opt076:"+password+"@127.0.0.1:"+port+"/opt075_test",
+      PGRST_DB_ANON_ROLE: "anon", PGRST_DB_SCHEMAS: "public", PGRST_DB_CONFIG: "false",
+      PGRST_JWT_SECRET: secret, PGRST_DB_POOL: "4", PGRST_LOG_LEVEL: "error",
+    },
+  });
+}
+
+function retryable(failure) {
+  return failure.cause?.code === "ECONNREFUSED" || failure.name === "TimeoutError";
+}
+
+async function ready(server, origin) {
+  const deadline = Date.now() + 15000;
+  while (Date.now() < deadline) {
+    if (server.exitCode !== null) throw new Error("PostgREST stopped during startup");
+    try {
+      const reply = await fetch(origin+"/", { redirect: "error", signal: AbortSignal.timeout(2000) });
+      await reply.body?.cancel();
+      if (reply.status === 503) {
+        await delay(100);
+        continue;
+      }
+      if (!reply.ok || !reply.headers.get("server")?.toLowerCase().includes("postgrest")) {
+        throw new Error("Unexpected listener");
+      }
+      return;
+    } catch (failure) {
+      if (!retryable(failure)) throw failure;
+      await delay(100);
+    }
+  }
+  throw new Error("Local PostgREST startup timed out");
+}
+
+export async function verifyWeekly({ query, port, folder, httpPort, password }) {
+  const secret = randomBytes(48).toString("hex");
+  const origin = "http://127.0.0.1:"+httpPort;
+  query("-v","opt075_commit=on","-f","recover.sql");
+
+  query("-c","CREATE ROLE opt076 LOGIN NOINHERIT; GRANT anon, service_role TO opt076;");
+  query("-f","tests/weekly.sql");
+  const server = launch(port, httpPort, secret, folder, password);
+  server.stderr.resume();
+  try {
+    await once(server, "spawn");
+    await ready(server,origin);
+    const suite = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs","run","--config",
+      "supabase/opt075-qa/tests/vitest.config.mjs"], {
+      cwd: resolve(folder,"../.."), stdio: "inherit", windowsHide: true, timeout: 60000,
+      env: { ...runtimeEnvironment(), OPT076_ORIGIN: origin, OPT076_TOKEN: serviceToken(secret) },
+    });
+    if (suite.error) throw suite.error;
+    assert.equal(suite.status,0);
+    assert.equal(query("-c","SELECT count(*) FROM admin_audit_log WHERE action='weekly_report_sent'"),"12");
+  } finally {
+    if (server.pid && server.exitCode === null && server.signalCode === null) {
+      const stopped = once(server, "exit");
+      server.kill();
+      await stopped;
+    }
+  }
+}
