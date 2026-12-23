@@ -16,3 +16,5 @@ evidence, or the standalone Desktop and Discord bot projects.
 - Keep server-side routes and integration contracts compatible with their clients.
   If the external Discord bot contract changes, validate both sides in their own projects.
 - Keep credentials and local archives out of Git. Never copy them into examples or logs.
+
+- **Context Guard:** After every ~8–10 tool calls or when context feels long (roughly >40% of your window), do NOT keep expanding the session. Immediately write progress and the exact next step to `.wiki/states/<Worktree>.md`, log results to `.wiki/EXPERIMENTS.md`, output `[HANDOFF_READY]`, and stop.
