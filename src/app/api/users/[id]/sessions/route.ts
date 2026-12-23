@@ -22,7 +22,7 @@ export async function POST(
       targetType: "user",
       targetId: id,
       metadata: { reason: "admin_revoked" },
-    }, () => revokeAllUserSessions(id));
+    }, () => revokeAllUserSessions(id, request.headers));
 
     return successResponse({ message: "All sessions revoked. User must log in again." });
   });

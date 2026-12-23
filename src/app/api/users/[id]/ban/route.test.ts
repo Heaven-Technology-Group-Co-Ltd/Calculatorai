@@ -62,7 +62,7 @@ describe("POST /api/users/[id]/ban", () => {
 
     expect(res.status).toBe(200);
     expect(json.success).toBe(true);
-    expect(mocks.revokeAllUserSessions).toHaveBeenCalledWith("user-9");
+    expect(mocks.revokeAllUserSessions).toHaveBeenCalledWith("user-9", req.headers);
     expect(mocks.select).toHaveBeenCalledWith(expect.not.stringContaining("password_hash"));
   });
   it("rejects self-ban and the last active administrator", async () => {
@@ -79,7 +79,7 @@ describe("POST /api/users/[id]/ban", () => {
     const res = await POST(request, { params: Promise.resolve({ id: "user-9" }) });
 
     expect(res.status).toBeGreaterThanOrEqual(500);
-    expect(mocks.revokeAllUserSessions).toHaveBeenCalledWith("user-9");
+    expect(mocks.revokeAllUserSessions).toHaveBeenCalledWith("user-9", request.headers);
   });
 
   it("does not mutate when audit creation fails", async () => {

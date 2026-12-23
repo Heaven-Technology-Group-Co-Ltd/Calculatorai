@@ -24,7 +24,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     const { data, error } = await supabase.from("users").update({ is_banned: true, banned_at: new Date().toISOString(), banned_reason: parsed.data.reason ?? null }).eq("id", id).select(USER_SAFE_SELECT_COLUMNS).single();
     if (error) throw new Error(error.message);
 
-    await revokeAllUserSessions(id);
+    await revokeAllUserSessions(id, request.headers);
 
 
       return data;

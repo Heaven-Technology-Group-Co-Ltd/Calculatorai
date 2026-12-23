@@ -99,6 +99,15 @@ describe("revokeAllUserSessions", () => {
     expect(revokeUserSessions).toHaveBeenCalledWith({ body: { userId: "user-1" } });
   });
 
+  it("forwards the authenticated admin headers to Better Auth revocation", async () => {
+    const upsert = vi.fn().mockResolvedValue({ error: null });
+    vi.mocked(getSupabaseAdmin).mockReturnValue({ from: () => ({ upsert }) } as unknown as ReturnType<typeof getSupabaseAdmin>);
+    revokeUserSessions.mockResolvedValue({ success: true });
+    const headers = new Headers({ cookie: "better-auth.session_token=fixture" });
+    await revokeAllUserSessions("user-1", headers);
+    expect(revokeUserSessions).toHaveBeenCalledWith({ body: { userId: "user-1" }, headers });
+  });
+
   it("fails the ban path rather than leaving a live session when deletion throws", async () => {
     revokeUserSessions.mockRejectedValue(new Error("db down"));
 

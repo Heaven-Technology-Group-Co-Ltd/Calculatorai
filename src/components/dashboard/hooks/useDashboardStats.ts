@@ -36,8 +36,6 @@ interface RecentActivityItem {
 export interface StatsResponse {
   activeUsers: number;
   totalUsers: number;
-  conversionRate: number;
-  bounceRate: number;
   totalPageViews7d: number;
   activeSessions: number;
   userGrowth: UserGrowthPoint[];

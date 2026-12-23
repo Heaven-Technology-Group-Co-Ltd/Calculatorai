@@ -15,7 +15,31 @@ describe("dashboard visitor chart",()=>{
     const chart = visitorChartFor(views,start);
     expect(chart.map(day=>day.visitors)).toEqual([4,1,0,0,0,0,1]);
     expect(chart.map(day=>day.views)).toEqual([5,1,0,0,0,0,1]);
-    expect(chart[0]).toMatchObject({day:"Sat",date:start.toISOString().slice(0,10),pageViews:5});
+    expect(chart[0]).toMatchObject({day:"Sat",date:"2026-03-07",pageViews:5});
+  });
+
+  it("compares RFC3339 offsets by instant and labels the local calendar day",()=>{
+    const withHostOffset = (date: Date) => {
+      const offset = -date.getTimezoneOffset();
+      const local = new Date(date.getTime() + offset * 60000).toISOString().slice(0, 19);
+      const sign = offset >= 0 ? "+" : "-";
+      const abs = Math.abs(offset);
+      return local + sign + String(Math.floor(abs / 60)).padStart(2, "0") + ":" + String(abs % 60).padStart(2, "0");
+    };
+    const at = (dayOffset: number, hour: number) => {
+      const time = new Date(start);
+      time.setDate(time.getDate() + dayOffset);
+      time.setHours(hour, 0, 0, 0);
+      return withHostOffset(time);
+    };
+    const chart = visitorChartFor([
+      { created_at: at(6, 18), session_id: "evening" },
+      { created_at: at(6, 18), session_id: null },
+      { created_at: at(6, 9), session_id: "morning" },
+    ], start);
+    expect(chart.map(day => day.pageViews)).toEqual([0, 0, 0, 0, 0, 0, 3]);
+    expect(chart[6]).toMatchObject({ day: "Fri", date: "2026-03-13", visitors: 3, pageViews: 3 });
+    expect(chart[0].date).toBe("2026-03-07");
   });
 
   it("formats only the 14 day boundaries at the 10,000-row cap",()=>{

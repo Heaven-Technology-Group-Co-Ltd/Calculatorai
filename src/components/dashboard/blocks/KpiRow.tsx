@@ -5,16 +5,18 @@ import { KpiCard } from "../ui/KpiCard";
 import { Skeleton } from "../ui/Skeleton";
 import { ErrorState } from "../ui/ErrorState";
 import { useDashboardStats } from "../hooks/useDashboardStats";
+import { useAnalytics } from "../hooks/useAnalytics";
 import { useDashboardT } from "../i18n/useDashboardT";
 import styles from "../styles/dashboard-blocks.module.css";
 
 export function KpiRow() {
   const { t } = useDashboardT();
   const { data, error, isLoading, mutate } = useDashboardStats();
+  const { data: sessionData, isLoading: sessionsLoading } = useAnalytics({ type: "sessions" });
 
   if (error) return <ErrorState message={t("dashboard.error.loadFailed")} onRetry={mutate} />;
 
-  if (isLoading) {
+  if (isLoading || sessionsLoading) {
     return (
       <div className={styles.kpiRow}>
         {Array.from({ length: 4 }).map((_, i) => (
@@ -43,14 +45,14 @@ export function KpiRow() {
       <KpiCard
         icon={<Percent size={16} />}
         label={t("dashboard.kpi.conversionRate")}
-        value={data?.conversionRate ?? "—"}
+        value={sessionData?.conversionRate ?? "—"}
         format="percent"
         color="gold"
       />
       <KpiCard
         icon={<TrendingDown size={16} />}
         label={t("dashboard.kpi.bounceRate")}
-        value={data?.bounceRate ?? "—"}
+        value={sessionData?.bounceRate ?? "—"}
         format="percent"
         color="pink"
       />
