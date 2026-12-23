@@ -71,8 +71,15 @@ export async function verifyWeekly({ query, port, folder, httpPort, password }) 
   query("-c",migration.replace(/COMMIT;\s*$/, "ROLLBACK;"));
   assert.equal(query("-c","SELECT to_regclass('public.stripe_charge_refunds') IS NULL"),"t");
   query("-f","../migrations/021_atomic_stripe.sql");
+
+  console.log("PASS 021 rollback");
+  const cutover = readFileSync(resolve(folder,"../migrations/022_payment_cutover.sql"),"utf8");
+  query("-c",cutover.replace(/COMMIT;\s*$/, "ROLLBACK;"));
+  assert.equal(query("-c","SELECT to_regnamespace('stripe_control') IS NULL AND to_regprocedure('stripe_event_transition(text,text,uuid,text)') IS NOT NULL"),"t");
+  query("-f","../migrations/022_payment_cutover.sql");
   query("-f","tests/atomic.sql");
-  console.log("PASS 021 rollback, stale ownership, atomic failure, refund ordering");
+  query("-f","tests/rollout.sql");
+  console.log("PASS 022 rollback, rollout, legacy recovery, atomic failure, refund ordering");
   const server = launch(port, httpPort, secret, folder, password);
   server.stderr.resume();
   try {

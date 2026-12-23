@@ -23,7 +23,7 @@ import { resolveCheckoutPlan } from "@/lib/plans";
 // ---------------------------------------------------------------------------
 
 async function transition(event: StripeWebhookEvent, owner: string, action: "claim" | "complete" | "release") {
-  const { data: state, error } = await getSupabaseAdmin().rpc("stripe_event_transition", {
+  const { data: state, error } = await getSupabaseAdmin().rpc("stripe_event_transition_v2", {
     p_event_id: event.id, p_event_type: event.type, p_owner: owner, p_action: action,
   });
   if (error) throw new Error("Stripe event transition failed");

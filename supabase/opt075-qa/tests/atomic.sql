@@ -14,7 +14,7 @@ DECLARE
 BEGIN
   IF has_function_privilege('anon','public.stripe_apply_event(text,uuid,text,jsonb)','EXECUTE') OR
      has_function_privilege('authenticated','public.stripe_apply_event(text,uuid,text,jsonb)','EXECUTE') THEN RAISE EXCEPTION 'client ACL'; END IF;
-  PERFORM public.stripe_event_transition('evt_atomic',kind,owner_id,'claim');
+  PERFORM public.stripe_event_transition_v2('evt_atomic',kind,owner_id,'claim');
   IF public.stripe_apply_event('evt_atomic',gen_random_uuid(),kind,checkout)<>'lost' THEN RAISE EXCEPTION 'stale owner'; END IF;
   BEGIN
     PERFORM public.stripe_apply_event('evt_atomic',owner_id,kind,checkout);
@@ -33,7 +33,7 @@ DECLARE
   lease uuid := gen_random_uuid();
   event_key text := gen_random_uuid()::text;
 BEGIN
-  PERFORM public.stripe_event_transition(event_key,kind,lease,'claim');
+  PERFORM public.stripe_event_transition_v2(event_key,kind,lease,'claim');
   IF public.stripe_apply_event(event_key,lease,kind,change_set)<>'completed' THEN RAISE EXCEPTION 'not completed'; END IF;
 END $$;
 DO $$

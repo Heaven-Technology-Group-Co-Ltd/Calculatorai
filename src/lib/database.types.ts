@@ -555,7 +555,7 @@ export interface Database {
         Args: { p_event_id: string; p_owner: string; p_kind: string; p_change: Json };
         Returns: string;
       };
-      stripe_event_transition: {
+      stripe_event_transition_v2: {
         Args: { p_event_id: string; p_event_type: string; p_owner: string; p_action: string };
         Returns: string;
       };
