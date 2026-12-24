@@ -170,7 +170,7 @@ const registeredFormulas: FormulaDef[] = [
       const r = v.deg * (Math.PI / 180);
       const cosV = Math.cos(r);
       const atPole = ((v.deg % 180) + 180) % 180 === 90;
-      return { sin: Math.sin(r), cos: cosV, tan: atPole ? NaN : Math.tan(r) };
+      return { sin: Math.sin(r), cos: cosV, tan: atPole ? Number.NaN : Math.tan(r) };
     },
   },
 

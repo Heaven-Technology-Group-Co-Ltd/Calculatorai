@@ -120,10 +120,15 @@ interface LinearValue {
 }
 
 function parseComparison(entry: string): Comparison | null {
-  if (!/[<>]/.test(entry)) return null;
-  const match = /^(.+?)(>=|<=|>|<)(.+)$/.exec(entry);
-  if (!match) return null;
-  return { lhs: match[1], op: match[2] as CompareOp, rhs: match[3] };
+  for (let index = 1; index < entry.length; index += 1) {
+    const char = entry[index];
+    if (char !== ">" && char !== "<") continue;
+    const op = (entry[index + 1] === "=" ? `${char}=` : char) as CompareOp;
+    const rhsStart = index + op.length;
+    if (rhsStart >= entry.length) return null;
+    return { lhs: entry.slice(0, index), op, rhs: entry.slice(rhsStart) };
+  }
+  return null;
 }
 
 function linearTerm(rawTerm: string, parsed: Record<string, number>): LinearValue | null {
