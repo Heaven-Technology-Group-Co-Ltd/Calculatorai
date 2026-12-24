@@ -69,6 +69,20 @@ function snapshot() {
     'audit', (SELECT count(*) FROM public.admin_audit_log))`);
 }
 const auditCount = (action) => db(`SELECT count(*) FROM public.admin_audit_log WHERE action='${action}'`);
+const DESCRIPTION_SEED = "Synthetic 0797 baseline description";
+
+async function rpcAs(role, fn, args) {
+  const token = serviceToken(role, 600);
+  const r = await fetch(globalThis.restBase + "/rpc/" + fn, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify(args) });
+  return { status: r.status, body: await r.json() };
+}
+
+const RPC_ARGS = {
+  admin_ban_user: { p_admin_id: "qa797", p_target: targetId, p_reason: "qa797" },
+  admin_unban_user: { p_admin_id: "qa797", p_target: targetId },
+  admin_change_plan: { p_admin_id: "qa797", p_target: targetId, p_plan: "pro", p_amount_monthly: 1200 },
+  admin_save_settings: { p_admin_id: "qa797", p_entries: [{ key: "site_name", value: "QA 0797 Forbidden" }] },
+};
 
 async function api(path) {
   const res = await page.evaluate(async (url) => { const r = await fetch(url, { cache: "no-store" }); return { status: r.status, body: await r.json() }; }, path);
@@ -111,6 +125,33 @@ async function exercise() {
   await page.goto(origin + "/dashboard");
   await page.locator("main[id]").waitFor(); await page.waitForLoadState("networkidle");
   ok("real Better Auth admin login");
+
+  // Negative path: anon and authenticated roles cannot execute any of the four RPCs.
+  const negativeBaseline = snapshot();
+  for (const role of ["anon", "authenticated"]) {
+    for (const fn of Object.keys(RPC_ARGS)) {
+      const denied = await rpcAs(role, fn, RPC_ARGS[fn]);
+      assert.ok([401, 403].includes(denied.status), role + " " + fn + " status " + denied.status + " " + JSON.stringify(denied.body));
+      assert.equal(denied.body.code, "42501", role + " " + fn + " code " + JSON.stringify(denied.body));
+      assert.match(denied.body.message, /permission denied for function/, role + " " + fn + " message " + JSON.stringify(denied.body));
+    }
+  }
+  assert.equal(snapshot(), negativeBaseline, "denied RPC calls left DB unchanged");
+  ok("negative: anon + authenticated denied (42501) on all four RPCs, no DB change");
+
+  const invalidDirect = await rpcAs("service_role", "admin_change_plan", { p_admin_id: "qa797", p_target: targetId, p_plan: "platinum", p_amount_monthly: 500 });
+  assert.equal(invalidDirect.status, 400);
+  assert.equal(invalidDirect.body.code, "22023");
+  assert.match(invalidDirect.body.message, /Invalid plan/);
+  const invalidRoute = await page.evaluate(async (id) => {
+    const r = await fetch("/api/users/" + id + "/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ plan: "platinum" }) });
+    return { status: r.status, body: await r.json() };
+  }, targetId);
+  assert.equal(invalidRoute.status, 422);
+  assert.equal(invalidRoute.body.success, false);
+  assert.equal(snapshot(), negativeBaseline, "invalid plan left DB unchanged");
+  assert.equal(await auditCount("change_plan"), "0");
+  ok("negative: invalid plan rejected 422 by route and 22023 by RPC, no user/subscription/audit write");
 
   await openTab("Users", "users");
   await until(async () => (await row().count()) === 1, "target user row");
@@ -190,10 +231,11 @@ async function exercise() {
   assert.equal(await page.getByText("Settings saved successfully.", { exact: true }).count(), 0);
   const settingsAfterFault = await api("/api/settings");
   assert.equal(settingsAfterFault.site_name, "Premium Math Calculator");
-  assert.equal(settingsAfterFault.description, settingsBefore.description);
+  assert.equal(settingsBefore.description, DESCRIPTION_SEED);
+  assert.equal(settingsAfterFault.description, DESCRIPTION_SEED);
   assert.equal(settingsAfterFault.maintenance_mode, "false");
   assert.equal(await auditCount("update_setting"), "0");
-  assert.equal(await db(`SELECT string_agg(key||'='||value,'|' ORDER BY key) FROM public.site_settings WHERE key IN ('site_name','description')`), "site_name=Premium Math Calculator");
+  assert.equal(await db(`SELECT string_agg(key||'='||value,'|' ORDER BY key) FROM public.site_settings WHERE key IN ('site_name','description')`), "description=" + DESCRIPTION_SEED + "|site_name=Premium Math Calculator");
   ok("UI settings fault -> 500 inline alert, both site_settings rows + audit + maintenance untouched");
   db(FAULT_OFF);
   await page.getByRole("button", { name: "Save Changes", exact: true }).click();
@@ -226,11 +268,13 @@ try {
     pg(...conn, "-d", "opt075_test", "-f", join(root, "supabase", "migrations", name));
   }
   pg(...conn, "-d", "opt075_test", "-f", join(root, "qa", "opt793", "synthetic.sql"));
-  pg(...conn, "-d", "opt075_test", "-c", "CREATE ROLE opt076 LOGIN PASSWORD '" + qaPassword + "' NOINHERIT; GRANT anon, service_role TO opt076; GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role; GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role; GRANT USAGE ON SCHEMA public TO service_role;");
+  pg(...conn, "-d", "opt075_test", "-c", "INSERT INTO public.site_settings (key, value) VALUES ('description', '" + DESCRIPTION_SEED + "')");
+  pg(...conn, "-d", "opt075_test", "-c", "CREATE ROLE opt076 LOGIN PASSWORD '" + qaPassword + "' NOINHERIT; GRANT anon, authenticated, service_role TO opt076; GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role; GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role; GRANT USAGE ON SCHEMA public TO service_role;");
   assert.equal(db("SELECT count(*) FROM public.users"), "8");
   ok("disposable PG17 + migrations 001-024 + 024 replay + synthetic rows");
 
   const restBase = "http://127.0.0.1:" + restPort;
+  globalThis.restBase = restBase;
   rest = spawn(postgrestBin, [], { cwd: work, windowsHide: true, stdio: ["ignore", "ignore", "pipe"], env: { ...baseEnv, PATH: bin + ";" + process.env.PATH, PGRST_SERVER_HOST: "127.0.0.1", PGRST_SERVER_PORT: restPort, PGRST_DB_URI: "postgres://opt076:" + qaPassword + "@127.0.0.1:" + pgPort + "/opt075_test", PGRST_DB_ANON_ROLE: "anon", PGRST_DB_SCHEMAS: "public", PGRST_DB_CONFIG: "false", PGRST_JWT_SECRET: secret, PGRST_DB_POOL: "4", PGRST_LOG_LEVEL: "error" } });
   rest.stderr.on("data", (chunk) => { restLog = (restLog + chunk.toString()).slice(-12000); });
   await once(rest, "spawn");

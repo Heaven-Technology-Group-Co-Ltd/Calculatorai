@@ -334,9 +334,10 @@ try {
   pg(...connArgs, "-d", "opt075_test", "-f", "tests/bootstrap.sql");
   pg(...connArgs, "-d", "opt075_test", "-f", join(root, "supabase", "migrations", "019_discord_webhook_name.sql"));
   pg(...connArgs, "-d", "opt075_test", "-f", join(root, "supabase", "migrations", "023_site_settings_updated_by.sql"));
+  pg(...connArgs, "-d", "opt075_test", "-f", join(root, "supabase", "migrations", "024_admin_mutation_atomicity.sql"));
   pg(...connArgs, "-d", "opt075_test", "-c", "CREATE ROLE opt076 LOGIN PASSWORD '" + qaPassword + "' NOINHERIT; GRANT anon, service_role TO opt076; GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role; GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role; GRANT USAGE ON SCHEMA public TO service_role;");
   resetFixture();
-  ok("disposable PG17 cluster + migrations 001-019,023 + synthetic range fixture");
+  ok("disposable PG17 cluster + migrations 001-024 + synthetic range fixture");
 
   const restBase = "http://127.0.0.1:" + restPort;
   rest = spawn(postgrestBin, [], { cwd: work, windowsHide: true, stdio: ["ignore", "ignore", "pipe"], env: { ...baseEnv, PATH: bin + ";" + process.env.PATH, PGRST_SERVER_HOST: "127.0.0.1", PGRST_SERVER_PORT: restPort, PGRST_DB_URI: "postgres://opt076:" + qaPassword + "@127.0.0.1:" + pgPort + "/opt075_test", PGRST_DB_ANON_ROLE: "anon", PGRST_DB_SCHEMAS: "public", PGRST_DB_CONFIG: "false", PGRST_JWT_SECRET: secret, PGRST_DB_POOL: "4", PGRST_LOG_LEVEL: "error" } });
