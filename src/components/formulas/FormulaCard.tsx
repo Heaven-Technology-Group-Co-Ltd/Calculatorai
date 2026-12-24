@@ -305,6 +305,12 @@ function FormulaCardInner({
           >
             <div className={styles.divider} />
 
+            {formula.disclaimer && (
+              <p className={styles.disclaimer} role="note" data-testid="formula-disclaimer">
+                {formula.disclaimer[lang]}
+              </p>
+            )}
+
             {formula.scope && (
               <p className={styles.scopeNote} data-testid="formula-scope">{formula.scope[lang]}</p>
             )}

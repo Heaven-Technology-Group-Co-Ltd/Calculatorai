@@ -764,11 +764,19 @@ const registeredFormulas: FormulaDef[] = [
     subject: "pharmacology", icon: "fa-stethoscope",
     title: { th: "การคำนวณขนาดยา", en: "Dosage Calculation", jp: "投薬量計算", ch: "剂量计算", ko: "투여량 계산" },
     fStr: "Dose = mg/kg × weight",
+    disclaimer: {
+      th: "เพื่อการศึกษาเท่านั้น — ไม่ใช่คำแนะนำทางการแพทย์ ต้องได้รับการยืนยันจากบุคลากรทางการแพทย์หรือเภสัชกรก่อนใช้กับผู้ป่วยจริง",
+      en: "Educational example only — not medical advice. Confirm with a qualified clinician or pharmacist before any real use.",
+      jp: "教育目的の例示のみ — 医学的助言ではありません。実際に使用する前に医師または薬剤師に確認してください。",
+      ch: "仅供教育示例 — 不构成医疗建议。实际使用前请务必咨询医生或药师。",
+      ko: "교육용 예시일 뿐이며 의학적 조언이 아닙니다. 실제 사용 전 반드시 의사 또는 약사와 확인하세요.",
+    },
     vars: [
       { id: "mg_per_kg", label: { th: "ขนาดยา (mg/kg)", en: "Dosage (mg/kg)", jp: "投与量 (mg/kg)", ch: "剂量 (mg/kg)", ko: "용량 (mg/kg)" }, u: "mg/kg" },
       { id: "weight", label: { th: "น้ำหนัก (kg)", en: "Weight (kg)", jp: "体重 (kg)", ch: "体重 (kg)", ko: "체중 (kg)" }, u: "kg" },
     ],
     unit: "mg",
+    chk: ["mg_per_kg>0", "weight>0"],
     fn: (v) => v.mg_per_kg * v.weight,
   },
 ];

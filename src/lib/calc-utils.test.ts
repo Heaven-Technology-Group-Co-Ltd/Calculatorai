@@ -234,4 +234,11 @@ describe("F-04/F-05/F-06 per-formula domain guards", () => {
   it("rejects a negative PV modulus/area-like inputs only where domain requires it (group A)", () => {
     expect(parseOf("biz_depreciation_sl", { cost: "-1", salvage: "0", life: "5" }).error).toBe(ERR.invalidInput);
   });
+
+  it("guards mp_dosage to positive weight and dose", () => {
+    expect(parseOf("mp_dosage", { mg_per_kg: "5", weight: "20" })).toMatchObject({ parsed: { mg_per_kg: 5, weight: 20 }, error: null });
+    expect(parseOf("mp_dosage", { mg_per_kg: "5", weight: "0" })).toMatchObject({ error: ERR.divByZero, invalidFields: ["weight"] });
+    expect(parseOf("mp_dosage", { mg_per_kg: "0", weight: "20" })).toMatchObject({ error: ERR.divByZero, invalidFields: ["mg_per_kg"] });
+    expect(parseOf("mp_dosage", { mg_per_kg: "-5", weight: "20" })).toMatchObject({ error: ERR.invalidInput, invalidFields: ["mg_per_kg"] });
+  });
 });

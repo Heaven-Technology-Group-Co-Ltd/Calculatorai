@@ -144,4 +144,23 @@ describe("FormulaCard finite result errors", () => {
     const scope = find(tree, (element) => element.props["data-testid"] === "formula-scope");
     expect(JSON.stringify(scope.props.children)).toContain("3 periods");
   });
+
+  it("shows an educational disclaimer and computes a valid dosage", () => {
+    const card = openCard("mp_dosage");
+    const tree = card.submit({ mg_per_kg: "5", weight: "20" });
+    const notice = find(tree, (element) => element.props["data-testid"] === "formula-disclaimer");
+    expect(JSON.stringify(notice.props.children)).toContain("Educational example only");
+    expect(state.results).toHaveLength(1);
+    expect(state.results[0].result).toBe("100");
+  });
+
+  it("rejects zero or negative dosage inputs and saves nothing", () => {
+    for (const values of [{ mg_per_kg: "5", weight: "0" }, { mg_per_kg: "0", weight: "20" }, { mg_per_kg: "-1", weight: "20" }]) {
+      state.results = [];
+      const card = openCard("mp_dosage");
+      const tree = card.submit(values);
+      expect(find(tree, (element) => element.props.role === "alert")).toBeDefined();
+      expect(state.results).toEqual([]);
+    }
+  });
 });

@@ -53,6 +53,8 @@ export interface FormulaDef {
   fStr: string;
   /** Scope/precision note shown with the formula, e.g. number of cash-flow periods. */
   scope?: Translation;
+  /** Prominent safety notice for educational-only calculators (e.g. dosage). */
+  disclaimer?: Translation;
   vars: CalcVar[];
   unit: string;
   fn: FormulaFn;
