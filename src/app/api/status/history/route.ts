@@ -70,7 +70,8 @@ export async function GET(request: NextRequest) {
     const db = supabase as unknown as SupabaseClient<any>;
 
     const since = new Date(windowStart).toISOString();
-    const { data: rows, error } = await db.rpc("health_history", {
+    const historyRpc = process.env.STATUS_SOURCE === "scheduled" ? "status_p2_history" : "health_history";
+    const { data: rows, error } = await db.rpc(historyRpc, {
       p_since: since,
       p_bucket: bucket,
       p_service: serviceParam,

@@ -4,6 +4,7 @@ import { Activity, DollarSign, Clock } from "lucide-react";
 import { Panel } from "../ui/Panel";
 import { Skeleton } from "../ui/Skeleton";
 import { ErrorState } from "../ui/ErrorState";
+import { ScopeBadge } from "../ui/ScopeBadge";
 import { useDashboardStats } from "../hooks/useDashboardStats";
 import { useDashboardT } from "../i18n/useDashboardT";
 import styles from "../styles/dashboard-blocks.module.css";
@@ -29,6 +30,7 @@ export function SystemHealth() {
             <Activity size={20} className={styles.healthIcon} />
             <div className={styles.healthItemValue}>{data?.activeSessions ?? 0}</div>
             <div className={styles.healthItemLabel}>{t("dashboard.health.sessions")}</div>
+            <ScopeBadge scope="live5m" />
           </div>
           <div className={styles.healthItem}>
             <DollarSign size={20} className={styles.healthIcon} />
@@ -36,6 +38,7 @@ export function SystemHealth() {
               ${(data?.monthlyRevenue ?? 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
             </div>
             <div className={styles.healthItemLabel}>{t("dashboard.health.revenue")}</div>
+            <ScopeBadge scope="selected" />
           </div>
           <div className={styles.healthItem}>
             <Clock size={20} className={styles.healthIcon} />

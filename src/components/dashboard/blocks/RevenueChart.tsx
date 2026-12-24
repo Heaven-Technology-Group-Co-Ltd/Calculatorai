@@ -6,6 +6,7 @@ import { Panel } from "../ui/Panel";
 import { Skeleton } from "../ui/Skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "../ui/ErrorState";
+import { ScopeBadge } from "../ui/ScopeBadge";
 import { useRevenue } from "../hooks/useRevenue";
 import { useDashboardT } from "../i18n/useDashboardT";
 import styles from "../styles/dashboard-blocks.module.css";
@@ -18,7 +19,10 @@ export function RevenueChart() {
   if (!isLoading && (!data?.monthlyRevenue || data.monthlyRevenue.length === 0)) {
     return (
       <Panel padding="md">
-        <h3 className={styles.sectionTitle}>{t("dashboard.chart.monthlyRevenue")}</h3>
+        <div className={styles.blockHeader}>
+          <h3 className={styles.sectionTitle}>{t("dashboard.chart.monthlyRevenue")}</h3>
+          <ScopeBadge scope="selected" />
+        </div>
         <EmptyState variant="dashboard" icon={<DollarSign size={24} />} message={t("dashboard.chart.monthlyRevenue.empty")} />
       </Panel>
     );
@@ -31,7 +35,10 @@ export function RevenueChart() {
 
   return (
     <Panel padding="md" className={styles.chartPanel}>
-      <h3 className={styles.sectionTitle}>{t("dashboard.chart.monthlyRevenue")}</h3>
+      <div className={styles.blockHeader}>
+        <h3 className={styles.sectionTitle}>{t("dashboard.chart.monthlyRevenue")}</h3>
+        <ScopeBadge scope="selected" />
+      </div>
       {isLoading ? (
         <Skeleton variant="chart" height={220} />
       ) : (

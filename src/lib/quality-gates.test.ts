@@ -168,7 +168,6 @@ describe("CI Guardrails & Quality Gates (G8-G11)", () => {
       "src/components/dashboard/blocks/RevenueChart.tsx": 2,
       "src/components/dashboard/blocks/TrafficAreaChart.tsx": 4,
       "src/components/dashboard/pages/UsersPage.tsx": 1,
-      "src/components/dashboard/tables/RefundTable.tsx": 1,
       "src/components/login/LoginClient.tsx": 5,
       "src/components/signup/SignUpClient.tsx": 4,
     };

@@ -1,0 +1,20 @@
+[package]
+name = "qa_reader"
+version = "0.1.0"
+edition = "2024"
+publish = false
+
+[lib]
+path = "reader.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+chrono = { version = "0.4", default-features = false, features = ["serde", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = "s"
+strip = true
+lto = true
+panic = "abort"

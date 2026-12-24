@@ -11,8 +11,8 @@ import type { TablesInsert } from "../database.types";
  * Deletes the live better-auth session rows so the very next request fails,
  * then records the revocation instant for any legacy token checkers.
  */
-export async function revokeAllUserSessions(userId: string): Promise<void> {
-  await auth.api.revokeUserSessions({ body: { userId } });
+export async function revokeAllUserSessions(userId: string, headers?: Headers): Promise<void> {
+  await auth.api.revokeUserSessions({ body: { userId }, ...(headers ? { headers } : {}) });
 
   const payload: TablesInsert<"user_session_revocations"> = {
     user_id: userId,

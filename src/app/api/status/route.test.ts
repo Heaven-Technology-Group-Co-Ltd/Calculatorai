@@ -4,23 +4,31 @@ const mocks = vi.hoisted(() => {
   const from = vi.fn();
   const retrieve = vi.fn();
   const getState = vi.fn();
-  return { from, retrieve, getState };
+  const rpc = vi.fn();
+  return { from, retrieve, getState, rpc };
 });
 
-vi.mock("@/lib/supabase-client", () => ({ getSupabaseAdmin: () => ({ from: mocks.from, rpc: vi.fn().mockResolvedValue({ error: null }) }) }));
+vi.mock("@/lib/supabase-client", () => ({ getSupabaseAdmin: () => ({ from: mocks.from, rpc: mocks.rpc }) }));
 vi.mock("@/lib/stripe", () => ({ getStripe: () => ({ balance: { retrieve: mocks.retrieve } }) }));
 vi.mock("@/lib/admin/state", () => ({ getState: mocks.getState, readMaintenanceState: mocks.getState }));
 
 let historyRows: { service: string; status: string; latency_ms: number; created_at: string }[] = [];
 
-function chain() {
+function chain(delays?: { read: number; write: number }) {
   const node: Record<string, unknown> = {};
   node.select = () => node;
+  node.abortSignal = () => node;
   node.eq = () => node;
   node.gte = () => node;
   node.order = () => node;
-  node.limit = () => Promise.resolve({ data: historyRows, error: null });
-  node.insert = () => Promise.resolve({ error: null });
+  node.limit = async (count: number) => {
+    if (delays && count > 1) await new Promise(resolve => setTimeout(resolve, delays.read));
+    return { data: historyRows, error: null };
+  };
+  node.insert = async () => {
+    if (delays) await new Promise(resolve => setTimeout(resolve, delays.write));
+    return { error: null };
+  };
   return node;
 }
 
@@ -43,6 +51,7 @@ beforeEach(() => {
   delete process.env.DISCORD_BOT_TOKEN;
   delete process.env.NEXT_PUBLIC_URL;
   mocks.from.mockImplementation(() => chain());
+  mocks.rpc.mockResolvedValue({ error: null });
   mocks.retrieve.mockResolvedValue({ available: [] });
   mocks.getState.mockReturnValue({
     maintenanceMode: false,
@@ -55,12 +64,113 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe("GET /api/status", () => {
+  it("keeps timings off by default even if the caller requests them", async () => {
+    vi.stubEnv("STATUS_TIMING", undefined);
+    const { GET } = await loadRoute();
+    const incoming = request();
+    incoming.headers.set("Status-Timing", "1");
+    expect((await GET(incoming)).headers.has("Server-Timing")).toBe(false);
+  });
+
+  it("measures parallel wall time once and distinguishes both cache layers", async () => {
+    vi.stubEnv("STATUS_TIMING", "1");
+    const { GET } = await loadRoute();
+    vi.useFakeTimers();
+    mocks.retrieve.mockImplementationOnce(async () => {
+      await new Promise(resolve => setTimeout(resolve, 400));
+    });
+    vi.stubGlobal("fetch", async () => {
+      await new Promise(resolve => setTimeout(resolve, 250));
+      return new Response();
+    });
+    const pending = GET(request());
+    await vi.advanceTimersByTimeAsync(500);
+    const first = await pending;
+    const header = first.headers.get("Server-Timing");
+    for (const stage of ["guard", "client", "maintenance", "prune", "db", "runtime", "insert", "stats_read", "stats_compute", "json", "handler"]) {
+      expect(header).toContain(stage + ";dur=");
+    }
+    expect(header).toContain("stripe;dur=400.00");
+    expect(header).toContain("email;dur=250.00");
+    expect(header).toContain("probes;dur=400.00");
+    expect(header).toContain("first_request");
+    expect(header).toContain("snapshot_miss");
+    expect((await first.json()).data).not.toHaveProperty("timing");
+
+    const hit = (await GET(request())).headers.get("Server-Timing");
+    expect(hit).toContain("snapshot_hit");
+    expect(hit).not.toMatch(/first_request|probes|insert|stats_read/);
+    await vi.advanceTimersByTimeAsync(31_000);
+    const partial = (await GET(request())).headers.get("Server-Timing");
+    for (const marker of ["snapshot_miss", "stats_hit", "stripe_hit", "email_hit"]) {
+      expect(partial).toContain(marker);
+    }
+    expect(partial).not.toMatch(/prune|stats_read/);
+  });
+
+  it("uses abortable snapshot reads and bypasses warm probe caches on scheduled refresh", async () => {
+    const { GET } = await loadRoute();
+    await GET(request());
+    const { collectChecks } = await import("@/lib/status/probes");
+    const { StatusTiming } = await import("@/lib/status/status-timing");
+    const { getSupabaseAdmin } = await import("@/lib/supabase-client");
+    const abortSignal = vi.fn().mockResolvedValue({ error: null });
+    mocks.rpc.mockReturnValueOnce({ abortSignal });
+    const checks = await collectChecks(getSupabaseAdmin(), new StatusTiming(), true);
+    expect(checks.supabase.status).toBe("ok");
+    expect(mocks.rpc).toHaveBeenLastCalledWith("status_p2_read");
+    expect(abortSignal).toHaveBeenCalledWith(expect.any(AbortSignal));
+    expect(mocks.retrieve).toHaveBeenCalledTimes(2);
+    expect(fetch).toHaveBeenCalledTimes(2);
+  });
+
+  it("attributes overlapping prune and probes to the correct serial and parallel phases", async () => {
+    vi.stubEnv("STATUS_TIMING", "1");
+    const { GET } = await loadRoute();
+    vi.useFakeTimers();
+    const wait = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+    mocks.getState.mockImplementationOnce(async () => {
+      await wait(600);
+      return { maintenanceMode: false, maintenanceMessage: null };
+    });
+    mocks.rpc.mockImplementationOnce(async () => {
+      await wait(700);
+      return { error: null };
+    });
+    mocks.from.mockImplementation(() => chain({ read: 900, write: 800 }));
+    mocks.retrieve.mockImplementationOnce(() => wait(1000));
+    const pending = GET(request());
+    await vi.advanceTimersByTimeAsync(4100);
+    const response = await pending;
+    const header = response.headers.get("Server-Timing");
+    for (const [stage, ms] of Object.entries({
+      maintenance: 600, prune: 700, probes: 1000, insert: 800, stats_read: 900, handler: 3300,
+    })) {
+      expect(header).toContain(`${stage};dur=${ms}.00`);
+    }
+    expect((await response.json()).data.totalLatencyMs).toBe(3300);
+  });
+
+  it("isolates overlapping requests and reports failed stages without private details", async () => {
+    vi.stubEnv("STATUS_TIMING", "1");
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { GET } = await loadRoute();
+    mocks.getState.mockRejectedValueOnce(new Error("private detail"));
+    const [failure, healthy] = await Promise.all([GET(request()), GET(request())]);
+    expect(failure.status).toBe(500);
+    expect(failure.headers.get("Server-Timing")).toContain("maintenance;dur=");
+    expect(failure.headers.get("Server-Timing")).not.toMatch(/private|probes|insert/);
+    expect(healthy.headers.get("Server-Timing")).toContain("probes;dur=");
+    expect(healthy.headers.get("Server-Timing")).not.toContain("first_request");
+  });
+
   it("reports a running worker with zero uptime and checks only the email API", async () => {
     vi.spyOn(process, "uptime").mockReturnValue(0);
     const { GET } = await loadRoute();
@@ -140,6 +250,7 @@ describe("GET /api/status", () => {
   });
 
   it("returns 429 with Retry-After once the per-IP burst limit is exceeded, before any probe runs", async () => {
+    vi.stubEnv("STATUS_TIMING", "1");
     const { GET } = await loadRoute();
 
     for (let i = 0; i < 30; i += 1) {
@@ -151,6 +262,7 @@ describe("GET /api/status", () => {
     const body = await limited.json();
 
     expect(limited.status).toBe(429);
+    expect(limited.headers.get("Server-Timing")).toMatch(/^guard;dur=[\d.]+, handler;dur=[\d.]+$/);
     expect(body.error).toBe("Too many requests");
     expect(Number(limited.headers.get("Retry-After"))).toBeGreaterThan(0);
     expect(mocks.from.mock.calls.length).toBe(callsBeforeLimit);

@@ -4,29 +4,25 @@ import { ApiError } from "@/lib/api-response";
 
 const mocks = vi.hoisted(() => ({
   gate: vi.fn(),
-  revokeAllUserSessions: vi.fn(),
   guard: vi.fn(),
-  audit: vi.fn(),
-  from: vi.fn(),
-  select: vi.fn(),
+  rpc: vi.fn(),
 }));
 
 vi.mock("@/lib/admin/admin-gate", () => ({ checkAdminGate: mocks.gate }));
-
-vi.mock("@/lib/admin/session-store", () => ({
-  revokeAllUserSessions: mocks.revokeAllUserSessions,
-}));
-
-vi.mock("@/lib/admin/audit", () => ({
-  withAuditLog: mocks.audit,
-}));
 vi.mock("@/lib/admin/user-guard", () => ({ assertAdminMutationAllowed: mocks.guard }));
-
 vi.mock("@/lib/supabase-client", () => ({
-  getSupabaseAdmin: () => ({ from: mocks.from }),
+  getSupabaseAdmin: () => ({ rpc: mocks.rpc }),
 }));
 
 import { POST } from "./route";
+
+function banRequest() {
+  return new NextRequest("https://app.example/api/users/user-9/ban", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ reason: "abuse" }),
+  });
+}
 
 describe("POST /api/users/[id]/ban", () => {
   beforeEach(() => {
@@ -37,56 +33,45 @@ describe("POST /api/users/[id]/ban", () => {
       email: "admin@example.com",
       is_admin: true,
     } });
-    mocks.revokeAllUserSessions.mockResolvedValue(undefined);
-    mocks.guard.mockResolvedValue(null);
-    mocks.audit.mockImplementation(async (_entry: unknown, mutate: () => Promise<unknown>) => mutate());
-    mocks.select.mockReturnValue({ single: vi.fn().mockResolvedValue({ data: { id: "user-9", is_banned: true }, error: null }) });
-    mocks.from.mockReturnValue({
-      update: () => ({
-        eq: () => ({
-          select: mocks.select,
-        }),
-      }),
-    });
+    mocks.guard.mockResolvedValue(undefined);
+    mocks.rpc.mockResolvedValue({ data: { id: "user-9", is_banned: true }, error: null });
   });
 
-  it("bans user and immediately revokes all active sessions", async () => {
-    const req = new NextRequest("https://app.example/api/users/user-9/ban", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reason: "abuse" }),
-    });
-
-    const res = await POST(req, { params: Promise.resolve({ id: "user-9" }) });
+  it("bans through the atomic RPC with the admin, target and reason", async () => {
+    const res = await POST(banRequest(), { params: Promise.resolve({ id: "user-9" }) });
     const json = await res.json();
 
     expect(res.status).toBe(200);
     expect(json.success).toBe(true);
-    expect(mocks.revokeAllUserSessions).toHaveBeenCalledWith("user-9");
-    expect(mocks.select).toHaveBeenCalledWith(expect.not.stringContaining("password_hash"));
-  });
-  it("rejects self-ban and the last active administrator", async () => {
-    const request = () => new NextRequest("https://app.example/api/users/user-9/ban", { method: "POST", body: JSON.stringify({ reason: "abuse" }) });
-    mocks.guard.mockRejectedValueOnce(ApiError.forbidden("Cannot ban or demote your own administrator account")).mockRejectedValueOnce(ApiError.forbidden("Refusing to ban or demote the last active administrator"));
-    expect((await POST(request(), { params: Promise.resolve({ id: "user-9" }) })).status).toBe(403);
-    expect((await POST(request(), { params: Promise.resolve({ id: "user-9" }) })).status).toBe(403);
-    expect(mocks.audit).not.toHaveBeenCalled();
-  });
-  it("fails the ban instead of returning 200 while a session survives", async () => {
-    mocks.revokeAllUserSessions.mockRejectedValue(new Error("session store down"));
-    const request = new NextRequest("https://app.example/api/users/user-9/ban", { method: "POST", body: JSON.stringify({ reason: "abuse" }) });
-
-    const res = await POST(request, { params: Promise.resolve({ id: "user-9" }) });
-
-    expect(res.status).toBeGreaterThanOrEqual(500);
-    expect(mocks.revokeAllUserSessions).toHaveBeenCalledWith("user-9");
+    expect(json.data).toEqual({ id: "user-9", is_banned: true });
+    expect(mocks.rpc).toHaveBeenCalledWith("admin_ban_user", {
+      p_admin_id: "admin-1",
+      p_target: "user-9",
+      p_reason: "abuse",
+    });
   });
 
-  it("does not mutate when audit creation fails", async () => {
-    mocks.audit.mockRejectedValue(new Error("audit failed"));
-    const request = new NextRequest("https://app.example/api/users/user-9/ban", { method: "POST", body: JSON.stringify({ reason: "abuse" }) });
-    expect((await POST(request, { params: Promise.resolve({ id: "user-9" }) })).status).toBe(500);
-    expect(mocks.from).not.toHaveBeenCalled();
+  it("rejects self-ban and the last active administrator before any write", async () => {
+    mocks.guard.mockRejectedValueOnce(ApiError.forbidden("Cannot ban or demote your own administrator account"))
+      .mockRejectedValueOnce(ApiError.forbidden("Refusing to ban or demote the last active administrator"));
+    expect((await POST(banRequest(), { params: Promise.resolve({ id: "user-9" }) })).status).toBe(403);
+    expect((await POST(banRequest(), { params: Promise.resolve({ id: "user-9" }) })).status).toBe(403);
+    expect(mocks.rpc).not.toHaveBeenCalled();
   });
 
+  it("fails the request when the atomic mutation rolls back", async () => {
+    mocks.rpc.mockResolvedValue({ data: null, error: { message: "audit write failed" } });
+    const res = await POST(banRequest(), { params: Promise.resolve({ id: "user-9" }) });
+    expect(res.status).toBe(500);
+  });
+
+  it("rejects invalid ban reasons without calling the RPC", async () => {
+    const request = new NextRequest("https://app.example/api/users/user-9/ban", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ reason: "x".repeat(9999) }),
+    });
+    expect((await POST(request, { params: Promise.resolve({ id: "user-9" }) })).status).toBe(422);
+    expect(mocks.rpc).not.toHaveBeenCalled();
+  });
 });

@@ -23,7 +23,7 @@ vi.mock("./supabase-client", () => ({ getSupabaseAdmin: () => ({
   }[fn]!(args)),
 }) }));
 
-import { createManagedCheckout, createManagedPortal, effectivePlan, recordPaidInvoice, recordRefundedBillingInvoice } from "./recurring-billing";
+import { createManagedCheckout, createManagedPortal, effectivePlan, recordPaidInvoice, verifiedRefundInvoices } from "./recurring-billing";
 
 const customerId = "cus_test";
 const slot = 1820000000;
@@ -114,13 +114,13 @@ describe("recurring billing", () => {
     expect(effectivePlan("free", "yearly")).toBe("yearly");
   });
 
-  it("rejects mismatched customer and records refund separately by verified invoice", async () => {
+  it("rejects mismatched customer and collects refund IDs without writes by verified invoice", async () => {
     mocks.read.mockResolvedValue({ data: [{ customer_id: "cus_different" }] });
     await expect(recordPaidInvoice("in_demo")).rejects.toThrow("mismatch");
     expect(mocks.ledger).not.toHaveBeenCalled();
     mocks.invoicePayments.mockReturnValue([{ invoice: "in_demo", amount_paid: 999 }]);
     mocks.refund.mockResolvedValue({ error: null });
-    await recordRefundedBillingInvoice("pi_test");
-    expect(mocks.refund).toHaveBeenCalledWith({ p_invoice_id: "in_demo" });
+    expect(await verifiedRefundInvoices("pi_test")).toEqual(["in_demo"]);
+    expect(mocks.refund).not.toHaveBeenCalled();
   });
 });

@@ -6,6 +6,7 @@ import { Panel } from "../ui/Panel";
 import { Skeleton } from "../ui/Skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "../ui/ErrorState";
+import { ScopeBadge } from "../ui/ScopeBadge";
 import { useDashboardStats } from "../hooks/useDashboardStats";
 import { useDashboardT } from "../i18n/useDashboardT";
 import styles from "../styles/dashboard-blocks.module.css";
@@ -18,7 +19,15 @@ export function DevicePieChart() {
 
   if (error) return <ErrorState message={t("dashboard.error.loadFailed")} onRetry={mutate} />;
   if (!isLoading && (!data?.deviceData || data.deviceData.length === 0)) {
-    return <EmptyState variant="dashboard" icon={<Monitor size={28} />} message={t("dashboard.chart.devices.empty")} />;
+    return (
+      <Panel padding="md" className={styles.chartPanel}>
+        <div className={styles.blockHeader}>
+          <h3 className={styles.sectionTitle}>{t("dashboard.chart.devices")}</h3>
+          <ScopeBadge scope="fixed7" />
+        </div>
+        <EmptyState variant="dashboard" icon={<Monitor size={28} />} message={t("dashboard.chart.devices.empty")} />
+      </Panel>
+    );
   }
 
   const chartData = (data?.deviceData ?? []).map((d) => ({
@@ -28,7 +37,10 @@ export function DevicePieChart() {
 
   return (
     <Panel padding="md" className={styles.chartPanel}>
-      <h3 className={styles.sectionTitle}>{t("dashboard.chart.devices")}</h3>
+      <div className={styles.blockHeader}>
+        <h3 className={styles.sectionTitle}>{t("dashboard.chart.devices")}</h3>
+        <ScopeBadge scope="fixed7" />
+      </div>
       {isLoading ? (
         <Skeleton variant="chart" height={220} />
       ) : (

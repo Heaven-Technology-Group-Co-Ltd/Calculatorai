@@ -151,7 +151,8 @@ export async function recordPaidInvoice(id: string) {
   if (error) throw error;
 }
 
-export async function recordRefundedBillingInvoice(paymentIntentId: string) {
+export async function verifiedRefundInvoices(paymentIntentId: string) {
+  const invoices: string[] = [];
   const stripe = getStripe();
   for await (const payment of stripe.invoicePayments.list({
     payment: { type: "payment_intent", payment_intent: paymentIntentId }, status: "paid", limit: 50,
@@ -161,7 +162,7 @@ export async function recordRefundedBillingInvoice(paymentIntentId: string) {
     const invoice = await stripe.invoices.retrieve(invoiceId);
     if (invoice.parent?.subscription_details?.metadata?.billing !== MANAGED_BILLING ||
         payment.amount_paid !== invoice.amount_paid || invoice.amount_paid <= 0) continue;
-    const { error } = await getSupabaseAdmin().rpc("record_stripe_invoice_refund", { p_invoice_id: invoiceId });
-    if (error) throw error;
+    invoices.push(invoiceId);
   }
+  return invoices;
 }
