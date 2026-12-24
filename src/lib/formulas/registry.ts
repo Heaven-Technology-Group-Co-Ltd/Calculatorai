@@ -18,7 +18,7 @@ export const levelMeta: Record<string, Translation> = {
 
 const nonNegative = (...ids: string[]): string[] => ids.map((id) => `${id}>=0`);
 const positive = (...ids: string[]): string[] => ids.map((id) => `${id}>0`);
-const rateAboveMinusHundred: string[] = ["r+100"];
+const rateAboveMinusHundred: string[] = ["r>-100"];
 
 
 // ─── All 23 Formulas ──────────────────────────────────────────
@@ -231,7 +231,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "t", label: { th: "จำนวนปี (t)", en: "Years (t)", jp: "年数 (t)", ch: "年数 (t)", ko: "년수 (t)" }, u: "years" },
     ],
     unit: "",
-    chk: ["p>=0", "n>0", "t>=0"],
+    chk: ["p>=0", "r>=0", "n>0", "t>=0"],
     fn: (v) => v.p * Math.pow(1 + (v.r / 100) / v.n, v.n * v.t),
   },
   {
@@ -454,7 +454,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "n", label: { th: "ขนาดข้อมูล (n)", en: "Input Size (n)", jp: "入力サイズ (n)", ch: "输入规模 (n)", ko: "입력 크기 (n)" } },
     ],
     unit: "≈ steps (log₂ n)",
-    chk: positive("n"),
+    chk: ["n>=1"],
     fn: (v) => Math.log2(v.n),
   },
 
@@ -723,7 +723,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "totalCredits", label: { th: "Σหน่วยกิต", en: "ΣCredits", jp: "Σ単位", ch: "Σ学分", ko: "Σ학점" } },
     ],
     unit: "",
-    chk: ["totalCredits>0", "totalGP>=0", "totalGP<=5*totalCredits"],
+    chk: ["totalCredits>0", "totalGP>=0", "totalGP<=4*totalCredits"],
     fn: (v) => v.totalGP / v.totalCredits,
   },
 

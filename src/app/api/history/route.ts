@@ -42,7 +42,9 @@ const CreateHistorySchema = z.object({
   inputs: z.record(z.string().max(64), z.string().max(1024)).refine((entries) => Object.keys(entries).length <= 32),
   result: z.string().min(1).max(FIELD_LIMITS.historyResult),
   unit: z.string().max(1024),
-  results: z.array(HistoryResultEntrySchema).min(1).max(16).optional(),
+  results: z.array(HistoryResultEntrySchema).min(1).max(16)
+    .refine((entries) => new Set(entries.map((entry) => entry.key)).size === entries.length, "Duplicate result key")
+    .optional(),
 });
 
 // ── GET ─────────────────────────────────────────────────────────────────────

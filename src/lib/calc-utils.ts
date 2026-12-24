@@ -1,6 +1,6 @@
 import { CalcVar } from "@/types/formulas";
 
-const DECIMAL_PATTERN = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i;
+const DECIMAL_PATTERN = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 const TIMES_POWER_TEN_PATTERN = /^([+-]?(?:\d+(?:\.\d+)?|\.\d+))[xX×*]10\^([+-]?\d+)$/;
 const POWER_TEN_PATTERN = /^([+-]?)10\^([+-]?\d+)$/;
 
@@ -22,9 +22,9 @@ export function formatNum(n: number): string {
 
 function resolveCommas(s: string): string {
   // Thousands separators: groups of exactly 3 digits. "1,500" and "1,234,567".
-  if (/^-?\d{1,3}(,\d{3})+$/.test(s)) return s.replace(/,/g, "");
+  if (/^[+-]?\d{1,3}(,\d{3})+$/.test(s)) return s.replace(/,/g, "");
   // Single comma as decimal separator (locales that write 1,5): "1,5" → "1.5".
-  if (/^-?\d+,\d+$/.test(s)) return s.replace(",", ".");
+  if (/^[+-]?\d+,\d+$/.test(s)) return s.replace(",", ".");
   // Any other comma use is unsupported: the strict decimal check rejects it
   // instead of silently guessing a value.
   return s;
@@ -56,14 +56,19 @@ export interface ValidationResult {
   invalidFields?: readonly string[];
 }
 
-type InputFault = "invalid" | "overflow";
+type InputFault = "invalid" | "overflow" | "underflow";
 
 type ParsedNumber = { value: number } | { fault: InputFault };
+
+function hasNonZeroMantissa(text: string): boolean {
+  return /[1-9]/.test(text.split(/[eE]/)[0]);
+}
 
 function parseDecimal(text: string): ParsedNumber {
   if (!DECIMAL_PATTERN.test(text)) return { fault: "invalid" };
   const value = Number(text);
   if (!Number.isFinite(value)) return { fault: "overflow" };
+  if (value === 0 && hasNonZeroMantissa(text)) return { fault: "underflow" };
   return { value };
 }
 
@@ -79,7 +84,7 @@ function parseFraction(normalized: string, slash: number): ParsedNumber & { zero
 }
 
 function parseInput(raw: string): ParsedNumber & { zeroDivisor?: true } {
-  const normalized = normalizeInput(raw);
+  const normalized = normalizeInput(raw).replace(/\s*\/\s*/g, "/");
   const slash = normalized.indexOf("/");
   return slash === -1 ? parseDecimal(normalized) : parseFraction(normalized, slash);
 }
@@ -120,13 +125,12 @@ interface LinearValue {
 }
 
 function parseComparison(entry: string): Comparison | null {
-  for (let index = 1; index < entry.length; index += 1) {
+  for (let index = 0; index < entry.length; index += 1) {
     const char = entry[index];
     if (char !== ">" && char !== "<") continue;
     const op = (entry[index + 1] === "=" ? `${char}=` : char) as CompareOp;
     const rhsStart = index + op.length;
-    if (rhsStart >= entry.length) return null;
-    return { lhs: entry.slice(0, index), op, rhs: entry.slice(rhsStart) };
+    return { lhs: entry.slice(0, index).trim(), op, rhs: entry.slice(rhsStart).trim() };
   }
   return null;
 }
@@ -147,7 +151,9 @@ function linearTerm(rawTerm: string, parsed: Record<string, number>): LinearValu
 function evaluateLinear(expr: string, parsed: Record<string, number>): LinearValue | null {
   let value = 0;
   const vars: string[] = [];
-  for (const rawTerm of expr.replace(/\s/g, "").replace(/-/g, "+-").split("+")) {
+  const compact = expr.replace(/\s/g, "");
+  if (!compact) return null;
+  for (const rawTerm of compact.replace(/-/g, "+-").split("+")) {
     if (!rawTerm) continue;
     const term = linearTerm(rawTerm, parsed);
     if (!term) return null;
@@ -164,10 +170,22 @@ function satisfies(lhs: number, op: CompareOp, rhs: number): boolean {
   return lhs < rhs;
 }
 
+function comparisonFields(comparison: Comparison, parsed: Record<string, number>): string[] {
+  const lhs = evaluateLinear(comparison.lhs, parsed);
+  const rhs = evaluateLinear(comparison.rhs, parsed);
+  const vars = [...(lhs?.vars ?? []), ...(rhs?.vars ?? [])];
+  if (vars.length > 0) return [...new Set(vars)];
+  const rawTokens = `${comparison.lhs}+${comparison.rhs}`.split(/\s*[+\-*]\s*/);
+  const identifiable = rawTokens.filter((token) => /^[A-Za-z_]\w*$/.test(token) && token in parsed);
+  if (identifiable.length > 0) return [...new Set(identifiable)];
+  const entries = Object.keys(parsed);
+  return entries.length === 1 ? entries : [];
+}
+
 function comparisonViolation(comparison: Comparison, parsed: Record<string, number>): GuardViolation | null {
   const lhs = evaluateLinear(comparison.lhs, parsed);
   const rhs = evaluateLinear(comparison.rhs, parsed);
-  if (!lhs || !rhs) return { error: "invalidInput", fields: [] };
+  if (!lhs || !rhs) return { error: "invalidInput", fields: comparisonFields(comparison, parsed) };
   if (satisfies(lhs.value, comparison.op, rhs.value)) return null;
   const error: GuardError = lhs.value === 0 && rhs.value === 0 ? "divByZero" : "invalidInput";
   return { error, fields: [...new Set([...lhs.vars, ...rhs.vars])] };
@@ -176,6 +194,7 @@ function comparisonViolation(comparison: Comparison, parsed: Record<string, numb
 function guardViolation(entry: string, parsed: Record<string, number>): GuardViolation | null {
   const comparison = parseComparison(entry);
   if (comparison) return comparisonViolation(comparison, parsed);
+  if (/[<>]/.test(entry)) return { error: "invalidInput", fields: guardFields(entry) };
   if (guardValue(entry, parsed) !== 0) return null;
   return { error: "divByZero", fields: guardFields(entry) };
 }
@@ -197,7 +216,7 @@ export function validateInputs(
     if ("fault" in outcome) {
       const message = outcome.zeroDivisor
         ? errorMessages.divByZero
-        : outcome.fault === "overflow" ? errorMessages.outOfRange : errorMessages.invalidInput;
+        : outcome.fault === "invalid" ? errorMessages.invalidInput : errorMessages.outOfRange;
       return { parsed: {}, rawSaved: {}, error: message, invalidFields: [v.id] };
     }
     parsed[v.id] = outcome.value;

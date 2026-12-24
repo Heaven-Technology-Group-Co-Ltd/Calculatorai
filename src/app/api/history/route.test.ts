@@ -1,14 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 const mocks = vi.hoisted(() => ({ session: vi.fn(), quota: vi.fn(), maintenance: vi.fn() }));
+const insert = vi.hoisted(() => vi.fn());
 vi.mock("@/lib/auth-session", () => ({ getSessionFromRequest: mocks.session }));
 vi.mock("@/lib/rate-limiter", () => ({ checkRateLimitStrict: mocks.quota }));
 vi.mock("@/lib/admin/state", () => ({ readMaintenanceState: mocks.maintenance }));
+vi.mock("@/lib/supabase-client", () => ({ getSupabaseAdmin: () => ({ from: () => ({ insert: (row: unknown) => ({ select: () => ({ single: () => insert(row) }) }) }) }) }));
 import { POST } from "./route";
 function request(body: unknown) { return new NextRequest("https://example.com/api/history", { method: "POST", body: JSON.stringify(body) }); }
 const valid = { calcId: "1", calcTitle: "test", inputs: {}, result: "1", unit: "" };
 describe("history security", () => {
-  beforeEach(() => { mocks.session.mockResolvedValue({ user: { id: "u", isAdmin: false, isBanned: false } }); mocks.quota.mockResolvedValue({ allowed: true }); mocks.maintenance.mockResolvedValue({ maintenanceMode: false }); });
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mocks.session.mockResolvedValue({ user: { id: "u", isAdmin: false, isBanned: false } });
+    mocks.quota.mockResolvedValue({ allowed: true });
+    mocks.maintenance.mockResolvedValue({ maintenanceMode: false });
+    insert.mockResolvedValue({ data: { id: "h1" }, error: null });
+  });
   it("returns 429 and Retry-After when the quota is exhausted", async () => {
     mocks.quota.mockResolvedValue({ allowed: false, retryAfter: 42 });
     const response = await POST(request(valid));
@@ -27,6 +35,17 @@ describe("history security", () => {
     const empty = await POST(request({ ...valid, results: [] }));
     expect(empty.status).toBe(400);
     expect(results).toHaveLength(1);
+  });
+  it("accepts a valid POST with multi-result entries and rejects duplicate keys", async () => {
+    const results = [{ key: "sin", label: "sin θ", value: "0.5", unit: "" }, { key: "cos", label: "cos θ", value: "0.866", unit: "" }];
+    const accepted = await POST(request({ ...valid, calcId: "trig_sin", results }));
+    expect(accepted.status).toBe(201);
+    expect(insert).toHaveBeenCalledTimes(1);
+    expect(insert.mock.calls[0][0].expression).toContain('"key":"sin"');
+    expect(insert.mock.calls[0][0].expression).toContain('"key":"cos"');
+    const duplicate = await POST(request({ ...valid, results: [results[0], { ...results[0], value: "1" }] }));
+    expect(duplicate.status).toBe(400);
+    expect(insert).toHaveBeenCalledTimes(1);
   });
   it("returns 503 during maintenance", async () => {
     mocks.maintenance.mockResolvedValue({ maintenanceMode: true });

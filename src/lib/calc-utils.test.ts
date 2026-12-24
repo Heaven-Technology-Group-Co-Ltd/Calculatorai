@@ -119,11 +119,20 @@ describe("F-02 finite input and result checks", () => {
       .toMatchObject({ error: ERR.divByZero, invalidFields: ["p2", "p1"] });
   });
 
-  it("rejects NPV at r = -100% instead of returning NaN or Infinity", () => {
+  it("rejects NPV at r = -100% or lower instead of returning NaN or Infinity", () => {
     expect(parseOf("biz_npv", { c0: "1000", r: "-100", c1: "1100", c2: "0", c3: "0" }))
-      .toMatchObject({ error: ERR.divByZero, invalidFields: ["r"] });
+      .toMatchObject({ error: ERR.invalidInput, invalidFields: ["r"] });
+    expect(parseOf("biz_npv", { c0: "1000", r: "-200", c1: "1100", c2: "0", c3: "0" }))
+      .toMatchObject({ error: ERR.invalidInput, invalidFields: ["r"] });
     expect(parseOf("fi_npv", { Ct: "121", r: "-100", t: "2", C0: "100" }))
-      .toMatchObject({ error: ERR.divByZero, invalidFields: ["r"] });
+      .toMatchObject({ error: ERR.invalidInput, invalidFields: ["r"] });
+    expect(parseOf("fi_npv", { Ct: "121", r: "-200", t: "2", C0: "100" }))
+      .toMatchObject({ error: ERR.invalidInput, invalidFields: ["r"] });
+  });
+
+  it("accepts a slightly negative NPV rate above -100%", () => {
+    expect(parseOf("biz_npv", { c0: "1000", r: "-99.9", c1: "1100", c2: "0", c3: "0" })).toMatchObject({ error: null });
+    expect(parseOf("fi_npv", { Ct: "121", r: "-99.9", t: "2", C0: "100" })).toMatchObject({ error: null });
   });
 });
 
@@ -203,7 +212,7 @@ describe("F-04/F-06 geometry, physics, and math guards", () => {
 
 describe("F-04/F-05/F-06 per-formula domain guards", () => {
   const fx = {
-    "biz_compound_interest": { ok: { p: "1000", r: "10", n: "1", t: "2" }, bad: [{ n: "-1" }, { p: "-1" }, { t: "-1" }] },
+    "biz_compound_interest": { ok: { p: "1000", r: "10", n: "1", t: "2" }, bad: [{ n: "-1" }, { p: "-1" }, { t: "-1" }, { r: "-1" }] },
     "biz_breakeven": { ok: { fc: "100", p: "20", vc: "10" }, bad: [{ p: "5" }, { fc: "-1" }, { vc: "-1" }] },
     "ie_eoq": { ok: { D: "100", S: "5", H: "10" }, bad: [{ D: "-1" }, { S: "-1" }, { H: "-1" }] },
     "ms_std_dev": { ok: { sumSq: "8", N: "2" }, bad: [{ sumSq: "-1" }, { N: "-1" }] },
@@ -240,5 +249,89 @@ describe("F-04/F-05/F-06 per-formula domain guards", () => {
     expect(parseOf("mp_dosage", { mg_per_kg: "5", weight: "0" })).toMatchObject({ error: ERR.divByZero, invalidFields: ["weight"] });
     expect(parseOf("mp_dosage", { mg_per_kg: "0", weight: "20" })).toMatchObject({ error: ERR.divByZero, invalidFields: ["mg_per_kg"] });
     expect(parseOf("mp_dosage", { mg_per_kg: "-5", weight: "20" })).toMatchObject({ error: ERR.invalidInput, invalidFields: ["mg_per_kg"] });
+  });
+});
+
+describe("A1 guard parsing never fails open", () => {
+  const vars = [
+    { id: "a", label: { th: "a", en: "a", jp: "a", ch: "a", ko: "a" } },
+    { id: "b", label: { th: "b", en: "b", jp: "b", ch: "b", ko: "b" } },
+  ];
+  it.each(["a>", ">0", "a> ", " >0", "a>= ", "><0", "a>0>x"])("rejects unparseable guard %j as invalidInput", (guard) => {
+    const result = validateInputs(vars, { a: "1", b: "2" }, ERR, [guard]);
+    expect(result.error).toBe(ERR.invalidInput);
+  });
+  it("points to the identifiable field for a malformed comparison", () => {
+    expect(validateInputs(vars, { a: "1", b: "2" }, ERR, ["a>"])).toMatchObject({ error: ERR.invalidInput, invalidFields: ["a"] });
+    expect(validateInputs(vars, { a: "1", b: "2" }, ERR, ["a>0>"])).toMatchObject({ error: ERR.invalidInput, invalidFields: ["a"] });
+  });
+  it("rejects an empty side instead of treating it as zero", () => {
+    expect(validateInputs(vars, { a: "0", b: "2" }, ERR, [">0"])).toMatchObject({ error: ERR.invalidInput });
+    expect(validateInputs(vars, { a: "5", b: "2" }, ERR, ["a>"])).toMatchObject({ error: ERR.invalidInput });
+  });
+  it("rejects zero inputs for a>0 while accepting equality for >= and <= guards", () => {
+    expect(validateInputs(vars, { a: "0", b: "2" }, ERR, ["a>=0", "a<=0"])).toMatchObject({ error: null });
+    expect(validateInputs(vars, { a: "-0", b: "2" }, ERR, ["a>=0", "a<=0"])).toMatchObject({ error: null });
+    expect(validateInputs(vars, { a: "3", b: "2" }, ERR, ["a>=3"])).toMatchObject({ error: null });
+    expect(validateInputs(vars, { a: "3", b: "2" }, ERR, ["a<=3"])).toMatchObject({ error: null });
+    expect(validateInputs(vars, { a: "3", b: "2" }, ERR, ["a<=2"])).toMatchObject({ error: ERR.invalidInput });
+  });
+  it("evaluates negative numeric right-hand sides", () => {
+    expect(validateInputs(vars, { a: "-2", b: "2" }, ERR, ["a>-5"])).toMatchObject({ error: null });
+    expect(validateInputs(vars, { a: "-6", b: "2" }, ERR, ["a>-5"])).toMatchObject({ error: ERR.invalidInput });
+    expect(validateInputs(vars, { a: "-5", b: "2" }, ERR, ["a>=-5"])).toMatchObject({ error: null });
+    expect(validateInputs(vars, { a: "-5", b: "2" }, ERR, ["a<-5"])).toMatchObject({ error: ERR.invalidInput });
+    expect(validateInputs(vars, { a: "-5", b: "2" }, ERR, ["a<=-5"])).toMatchObject({ error: null });
+  });
+
+  it("every registry guard is a parseable comparison or zero guard", () => {
+    const formulas = ["geo_sq", "geo_rect", "geo_rect_perim", "geo_tri", "geo_circle", "geo_circ_perim", "geo_cube_vol", "pyth_c", "linear_eq", "biz_compound_interest", "biz_breakeven", "biz_npv", "biz_elasticity", "biz_depreciation_sl", "ce_flexural_stress", "ce_euler_buckling", "ce_bernoulli", "ce_darcy_law", "ce_concrete_mix", "me_stress_strain", "ee_ohms_law", "cs_binary_search", "ce_moment_inertia", "che_reynolds", "ie_eoq", "ae_lift", "env_dilution", "ph_newton2", "ms_std_dev", "ch_molarity", "bg_pop_growth", "ba_roi", "ac_current_ratio", "fi_npv", "ps_gini", "py_zscore", "ed_gpa", "mp_dosage"];
+    for (const id of formulas) {
+      const f = getFormulaById(id)!;
+      const values = Object.fromEntries(f.vars.map((v) => [v.id, "1"]));
+      if (id === "biz_breakeven") { values.p = "2"; values.vc = "1"; }
+      if (id === "biz_elasticity") { values.p2 = "2"; }
+      const result = validateInputs(f.vars, values, ERR, f.chk);
+      expect(result.error, `${id} guard ${JSON.stringify(f.chk)}`).toBeNull();
+    }
+  });
+});
+
+describe("A4 underflow and B decimal grammar", () => {
+  it("treats a non-zero mantissa that underflows to 0 as outOfRange", () => {
+    expect(parseOf("geo_sq", { s: "1e-999" })).toMatchObject({ error: ERR.outOfRange, invalidFields: ["s"] });
+    expect(parseOf("geo_sq", { s: "-1e-999" })).toMatchObject({ error: ERR.outOfRange, invalidFields: ["s"] });
+  });
+  it("keeps a genuinely zero mantissa at 0", () => {
+    expect(parseOf("geo_sq", { s: "0e999" })).toMatchObject({ parsed: { s: 0 }, error: null });
+    expect(parseOf("geo_sq", { s: "0" })).toMatchObject({ parsed: { s: 0 }, error: null });
+  });
+  it("accepts a leading plus sign with thousands separators", () => {
+    expect(Number(normalizeInput("+1,500"))).toBe(1500);
+    expect(Number(normalizeInput("+1,234,567"))).toBe(1234567);
+    expect(Number(normalizeInput("+1,5"))).toBe(1.5);
+  });
+  it("handles spaced fractions and a trailing decimal point", () => {
+    expect(parseOf("geo_sq", { s: "1 / 2" })).toMatchObject({ parsed: { s: 0.5 }, error: null });
+    expect(parseOf("geo_sq", { s: "1/2" })).toMatchObject({ parsed: { s: 0.5 }, error: null });
+    expect(parseOf("geo_sq", { s: "5." })).toMatchObject({ parsed: { s: 5 }, error: null });
+    expect(parseOf("geo_sq", { s: ".5" })).toMatchObject({ parsed: { s: 0.5 }, error: null });
+  });
+});
+
+describe("A5 GPA scale and B guard boundaries", () => {
+  it("accepts GPA at the 4.0 boundary and rejects above it", () => {
+    expect(parseOf("ed_gpa", { totalGP: "24", totalCredits: "6" })).toMatchObject({ error: null });
+    expect(parseOf("ed_gpa", { totalGP: "24.1", totalCredits: "6" })).toMatchObject({ error: ERR.invalidInput });
+    expect(getFormulaById("ed_gpa")!.fn({ totalGP: 24, totalCredits: 6 })).toBe(4);
+  });
+  it("binary search requires n >= 1", () => {
+    expect(parseOf("cs_binary_search", { n: "1" })).toMatchObject({ error: null });
+    expect(parseOf("cs_binary_search", { n: "0" })).toMatchObject({ error: ERR.invalidInput, invalidFields: ["n"] });
+    expect(parseOf("cs_binary_search", { n: "-1" })).toMatchObject({ error: ERR.invalidInput, invalidFields: ["n"] });
+  });
+  it("compound interest rejects a negative rate and accepts zero", () => {
+    expect(parseOf("biz_compound_interest", { p: "1000", r: "0", n: "1", t: "2" })).toMatchObject({ error: null });
+    expect(parseOf("biz_compound_interest", { p: "1000", r: "-1", n: "1", t: "2" })).toMatchObject({ error: ERR.invalidInput, invalidFields: ["r"] });
   });
 });

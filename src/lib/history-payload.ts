@@ -4,6 +4,11 @@
  * plain expressions; decode returns null for those).
  */
 
+import { FIELD_LIMITS } from "@/lib/validation/vocabulary";
+
+export const MAX_HISTORY_RESULTS = 16;
+export const HISTORY_RESULT_LIMITS = { key: 64, label: 256, value: FIELD_LIMITS.historyResult, unit: 256 } as const;
+
 export interface HistoryPayload {
   calcId: string;
   calcTitle: string;
@@ -20,11 +25,21 @@ export interface HistoryResultEntry {
   unit: string;
 }
 
+function withinLimit(text: unknown, max: number): text is string {
+  return typeof text === "string" && text.length > 0 && text.length <= max;
+}
+
 function isResultEntry(value: unknown): value is HistoryResultEntry {
   if (typeof value !== "object" || value === null) return false;
   const entry = value as Record<string, unknown>;
-  return typeof entry.key === "string" && typeof entry.label === "string"
-    && typeof entry.value === "string" && typeof entry.unit === "string";
+  return withinLimit(entry.key, HISTORY_RESULT_LIMITS.key)
+    && withinLimit(entry.label, HISTORY_RESULT_LIMITS.label)
+    && withinLimit(entry.value, HISTORY_RESULT_LIMITS.value)
+    && typeof entry.unit === "string" && entry.unit.length <= HISTORY_RESULT_LIMITS.unit;
+}
+
+function validResultEntries(value: unknown): value is HistoryResultEntry[] {
+  return Array.isArray(value) && value.length > 0 && value.length <= MAX_HISTORY_RESULTS && value.every(isResultEntry);
 }
 
 export function encodeHistoryPayload(p: HistoryPayload): string {
@@ -58,7 +73,7 @@ export function decodeHistoryExpression(raw: unknown): HistoryPayload | null {
       result: obj.result,
       unit: obj.unit,
     };
-    if (Array.isArray(obj.results) && obj.results.length > 0 && obj.results.every(isResultEntry)) {
+    if (validResultEntries(obj.results)) {
       payload.results = obj.results;
     }
     return payload;

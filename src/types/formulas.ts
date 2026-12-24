@@ -58,7 +58,7 @@ export interface FormulaDef {
   vars: CalcVar[];
   unit: string;
   fn: FormulaFn;
-  /** Division-by-zero guards (`x`, `a-b`, `a+N`) and domain comparisons (`x>=0`, `p-vc>0`, `totalGP<=5*totalCredits`). */
+  /** Division-by-zero guards (`x`, `a-b`, `a+N`) and domain comparisons (`x>=0`, `r>-100`, `p-vc>0`, `totalGP<=4*totalCredits`). */
   chk?: string[];
   multiResult?: string[];
   resultLabels?: Record<string, Translation>;
