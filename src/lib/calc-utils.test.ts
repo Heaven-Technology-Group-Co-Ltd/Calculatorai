@@ -70,12 +70,12 @@ describe("F-01 parser grammar", () => {
     ["2×10^5", 200000],
     ["−3", -3],
   ])("parses %j as %d", (raw, expected) => {
-    expect(parseOf("geo_sq", { s: raw })).toMatchObject({ parsed: { s: expected }, error: null });
+    expect(parseOf("trig_sin", { deg: raw })).toMatchObject({ parsed: { deg: expected }, error: null });
   });
 
   it("reads 1/2 as one half instead of dropping the slash to 12", () => {
     expect(parseOf("geo_sq", { s: "1/2" })).toMatchObject({ parsed: { s: 0.5 }, error: null });
-    expect(parseOf("geo_sq", { s: "-1/4" })).toMatchObject({ parsed: { s: -0.25 }, error: null });
+    expect(parseOf("trig_sin", { deg: "-1/4" })).toMatchObject({ parsed: { deg: -0.25 }, error: null });
   });
 
   it("rejects a fraction with a zero denominator as division by zero", () => {
@@ -125,7 +125,42 @@ describe("formula field errors", () => {
       .toMatchObject({ error: ERR.divByZero, invalidFields: ["p", "vc"] });
   });
 
-  it("accepts a signed decimal with no field error", () => {
-    expect(parseOf("geo_sq", { s: "-2.5" })).toMatchObject({ parsed: { s: -2.5 }, error: null });
+  it("accepts a signed decimal where negative values are in domain", () => {
+    expect(parseOf("trig_sin", { deg: "-2.5" })).toMatchObject({ parsed: { deg: -2.5 }, error: null });
+  });
+});
+
+describe("F-04/F-05/F-06 per-formula domain guards", () => {
+  const fx = {
+    "biz_compound_interest": { ok: { p: "1000", r: "10", n: "1", t: "2" }, bad: [{ n: "-1" }, { p: "-1" }, { t: "-1" }] },
+    "biz_breakeven": { ok: { fc: "100", p: "20", vc: "10" }, bad: [{ p: "5" }, { fc: "-1" }, { vc: "-1" }] },
+    "ie_eoq": { ok: { D: "100", S: "5", H: "10" }, bad: [{ D: "-1" }, { S: "-1" }, { H: "-1" }] },
+    "ms_std_dev": { ok: { sumSq: "8", N: "2" }, bad: [{ sumSq: "-1" }, { N: "-1" }] },
+    "ps_gini": { ok: { A: "1", B: "3" }, bad: [{ A: "-1" }, { B: "-1" }, { A: "-1", B: "1" }] },
+    "py_zscore": { ok: { x: "14", mu: "10", sigma: "2" }, bad: [{ sigma: "-2" }] },
+  } as const;
+  for (const [id, spec] of Object.entries(fx)) {
+    it(`accepts a valid input and rejects out-of-domain inputs for ${id}`, () => {
+      expect(parseOf(id, spec.ok as Record<string, string>)).toMatchObject({ error: null });
+      for (const bad of spec.bad) {
+        const result = parseOf(id, bad as Record<string, string>);
+        expect(result.error, `${id} ${JSON.stringify(bad)}`).toBe(ERR.invalidInput);
+      }
+    });
+  }
+
+  it("Gini returns 0 for equal areas and rejects a zero total", () => {
+    expect(parseOf("ps_gini", { A: "0", B: "3" })).toMatchObject({ parsed: { A: 0, B: 3 }, error: null });
+    expect(parseOf("ps_gini", { A: "0", B: "0" })).toMatchObject({ error: ERR.divByZero });
+  });
+
+  it("keeps directional force, negative cash flow, and loss-making ROI valid", () => {
+    expect(parseOf("ph_newton2", { m: "2", a: "-3" })).toMatchObject({ error: null });
+    expect(parseOf("biz_npv", { c0: "1000", r: "10", c1: "-440", c2: "0", c3: "0" })).toMatchObject({ error: null });
+    expect(parseOf("ba_roi", { gain: "50", cost: "100" })).toMatchObject({ parsed: { gain: 50, cost: 100 }, error: null });
+  });
+
+  it("rejects a negative PV modulus/area-like inputs only where domain requires it (group A)", () => {
+    expect(parseOf("biz_depreciation_sl", { cost: "-1", salvage: "0", life: "5" }).error).toBe(ERR.invalidInput);
   });
 });

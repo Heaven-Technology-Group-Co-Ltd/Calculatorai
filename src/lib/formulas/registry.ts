@@ -214,7 +214,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "t", label: { th: "จำนวนปี (t)", en: "Years (t)", jp: "年数 (t)", ch: "年数 (t)", ko: "년수 (t)" }, u: "years" },
     ],
     unit: "",
-    chk: ["n"],
+    chk: ["p>=0", "n>0", "t>=0"],
     fn: (v) => v.p * Math.pow(1 + (v.r / 100) / v.n, v.n * v.t),
   },
   {
@@ -229,7 +229,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "vc", label: { th: "ต้นทุนผันแปรต่อหน่วย", en: "Variable Cost/Unit", jp: "変動費/単位", ch: "单位变动成本", ko: "단위 변동비용" } },
     ],
     unit: "units",
-    chk: ["p-vc"],
+    chk: ["fc>=0", "p>=0", "vc>=0", "p-vc>0"],
     fn: (v) => v.fc / (v.p - v.vc),
   },
   {
@@ -283,7 +283,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "life", label: { th: "อายุการใช้งาน (ปี)", en: "Useful Life (Years)", jp: "耐用年数", ch: "使用年限 (年)", ko: "내용연수 (년)" }, u: "years" },
     ],
     unit: "/year",
-    chk: ["life"],
+    chk: ["life>0", "cost>=0", "salvage>=0"],
     fn: (v) => (v.cost - v.salvage) / v.life,
   },
 
@@ -483,7 +483,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "H", label: { th: "ต้นทุนการเก็บรักษา/หน่วย (H)", en: "Holding Cost/Unit (H)", jp: "保管費 (H)", ch: "持有成本 (H)", ko: "보유 비용 (H)" } },
     ],
     unit: "units",
-    chk: ["H"],
+    chk: ["D>=0", "S>=0", "H>0"],
     fn: (v) => Math.sqrt((2 * v.D * v.S) / v.H),
   },
 
@@ -548,7 +548,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "N", label: { th: "จำนวนข้อมูล (N)", en: "Count (N)", jp: "データ数 (N)", ch: "数据数量 (N)", ko: "데이터 수 (N)" } },
     ],
     unit: "",
-    chk: ["N"],
+    chk: ["sumSq>=0", "N>0"],
     fn: (v) => Math.sqrt(v.sumSq / v.N),
   },
 
@@ -581,6 +581,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "t", label: { th: "เวลา (t)", en: "Time (t)", jp: "時間 (t)", ch: "时间 (t)", ko: "시간 (t)" } },
     ],
     unit: "",
+    chk: ["N0>=0", "t>=0"],
     fn: (v) => v.N0 * Math.exp(v.r * v.t),
   },
 
@@ -596,7 +597,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "cost", label: { th: "ต้นทุน (Cost)", en: "Cost", jp: "費用 (Cost)", ch: "成本 (Cost)", ko: "비용 (Cost)" } },
     ],
     unit: "%",
-    chk: ["cost"],
+    chk: ["cost>0"],
     fn: (v) => ((v.gain - v.cost) / v.cost) * 100,
   },
 
@@ -630,7 +631,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "cl", label: { th: "หนี้สินหมุนเวียน", en: "Current Liabilities", jp: "流動負債", ch: "流动负债", ko: "유동부채" } },
     ],
     unit: "",
-    chk: ["cl"],
+    chk: ["ca>=0", "cl>0"],
     fn: (v) => v.ca / v.cl,
   },
 
@@ -664,7 +665,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "B", label: { th: "พื้นที่ B", en: "Area B", jp: "面積 B", ch: "面积 B", ko: "면적 B" } },
     ],
     unit: "",
-    chk: ["A", "B"],
+    chk: ["A>=0", "B>=0", "A+B>0"],
     fn: (v) => v.A / (v.A + v.B),
   },
 
@@ -681,7 +682,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "sigma", label: { th: "ส่วนเบี่ยงเบน (σ)", en: "Std Dev (σ)", jp: "標準偏差 (σ)", ch: "标准差 (σ)", ko: "표준편차 (σ)" } },
     ],
     unit: "",
-    chk: ["sigma"],
+    chk: ["sigma>0"],
     fn: (v) => (v.x - v.mu) / v.sigma,
   },
 

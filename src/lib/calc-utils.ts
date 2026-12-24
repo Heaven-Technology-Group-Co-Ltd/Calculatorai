@@ -94,6 +94,82 @@ function guardFields(entry: string): string[] {
   return offset ? [offset[1]] : [entry];
 }
 
+type GuardError = "invalidInput" | "divByZero";
+
+interface GuardViolation {
+  error: GuardError;
+  fields: string[];
+}
+
+type CompareOp = ">=" | "<=" | ">" | "<";
+
+interface Comparison {
+  lhs: string;
+  op: CompareOp;
+  rhs: string;
+}
+
+interface LinearValue {
+  value: number;
+  vars: string[];
+}
+
+function parseComparison(entry: string): Comparison | null {
+  if (!/[<>]/.test(entry)) return null;
+  const match = /^(.+?)(>=|<=|>|<)(.+)$/.exec(entry);
+  if (!match) return null;
+  return { lhs: match[1], op: match[2] as CompareOp, rhs: match[3] };
+}
+
+function linearTerm(rawTerm: string, parsed: Record<string, number>): LinearValue | null {
+  const negative = rawTerm.startsWith("-");
+  const term = negative ? rawTerm.slice(1) : rawTerm;
+  const sign = negative ? -1 : 1;
+  const scaled = /^(?:(\d+(?:\.\d+)?)\*)?([A-Za-z_]\w*)$/.exec(term);
+  if (scaled) {
+    const factor = scaled[1] ? Number(scaled[1]) : 1;
+    return { value: sign * factor * parsed[scaled[2]], vars: [scaled[2]] };
+  }
+  if (/^\d+(?:\.\d+)?$/.test(term)) return { value: sign * Number(term), vars: [] };
+  return null;
+}
+
+function evaluateLinear(expr: string, parsed: Record<string, number>): LinearValue | null {
+  let value = 0;
+  const vars: string[] = [];
+  for (const rawTerm of expr.replace(/\s/g, "").replace(/-/g, "+-").split("+")) {
+    if (!rawTerm) continue;
+    const term = linearTerm(rawTerm, parsed);
+    if (!term) return null;
+    value += term.value;
+    vars.push(...term.vars);
+  }
+  return { value, vars };
+}
+
+function satisfies(lhs: number, op: CompareOp, rhs: number): boolean {
+  if (op === ">=") return lhs >= rhs;
+  if (op === "<=") return lhs <= rhs;
+  if (op === ">") return lhs > rhs;
+  return lhs < rhs;
+}
+
+function comparisonViolation(comparison: Comparison, parsed: Record<string, number>): GuardViolation | null {
+  const lhs = evaluateLinear(comparison.lhs, parsed);
+  const rhs = evaluateLinear(comparison.rhs, parsed);
+  if (!lhs || !rhs) return { error: "invalidInput", fields: [] };
+  if (satisfies(lhs.value, comparison.op, rhs.value)) return null;
+  const error: GuardError = lhs.value === 0 && rhs.value === 0 ? "divByZero" : "invalidInput";
+  return { error, fields: [...new Set([...lhs.vars, ...rhs.vars])] };
+}
+
+function guardViolation(entry: string, parsed: Record<string, number>): GuardViolation | null {
+  const comparison = parseComparison(entry);
+  if (comparison) return comparisonViolation(comparison, parsed);
+  if (guardValue(entry, parsed) !== 0) return null;
+  return { error: "divByZero", fields: guardFields(entry) };
+}
+
 export function validateInputs(
   vars: CalcVar[],
   inputs: Record<string, string>,
@@ -119,8 +195,10 @@ export function validateInputs(
 
   if (chk) {
     for (const entry of chk) {
-      if (guardValue(entry, parsed) === 0) {
-        return { parsed: {}, rawSaved: {}, error: errorMessages.divByZero, invalidFields: guardFields(entry) };
+      const violation = guardViolation(entry, parsed);
+      if (violation) {
+        const message = violation.error === "divByZero" ? errorMessages.divByZero : errorMessages.invalidInput;
+        return { parsed: {}, rawSaved: {}, error: message, invalidFields: violation.fields };
       }
     }
   }
