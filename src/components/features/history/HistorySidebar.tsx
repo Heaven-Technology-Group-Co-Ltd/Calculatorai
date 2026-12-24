@@ -39,7 +39,17 @@ function HistoryItem({
         onClick={onClick}
       >
         <div className="hs-item-title">{item.calcTitle}</div>
-        <div className="hs-item-result">{item.result}</div>
+        {item.results?.length ? (
+          <div className={`hs-item-result ${styles.itemResults}`}>
+            {item.results.map((entry) => (
+              <span key={entry.key} className={styles.itemResultPair}>
+                {entry.label}: {entry.value}{entry.unit ? ` ${entry.unit}` : ""}
+              </span>
+            ))}
+          </div>
+        ) : (
+          <div className="hs-item-result">{item.result}</div>
+        )}
         {item.saveStatus && <span className={styles.rowStatus}>{copy[item.saveStatus]}</span>}
         <div className="hs-item-time">
           {new Date(item.ts).toLocaleString()}
@@ -126,7 +136,17 @@ function HistorySidebarInner({
               <div key={item.id} className={styles.sheetItem}>
                 <div className={styles.itemContent}>
                   <div className={styles.itemTitle}>{item.calcTitle}</div>
-                  <div className={styles.itemResult}>{item.result}</div>
+                  {item.results?.length ? (
+                    <div className={`${styles.itemResult} ${styles.itemResults}`}>
+                      {item.results.map((entry) => (
+                        <span key={entry.key} className={styles.itemResultPair}>
+                          {entry.label}: {entry.value}{entry.unit ? ` ${entry.unit}` : ""}
+                        </span>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className={styles.itemResult}>{item.result}</div>
+                  )}
                   {item.saveStatus && <span className={styles.rowStatus}>{copy[item.saveStatus]}</span>}
                   <div className={styles.itemTime}>
                     {new Date(item.ts).toLocaleString()}

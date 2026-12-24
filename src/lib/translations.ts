@@ -33,6 +33,8 @@ export type UiTranslationKey =
   | "syncing"
   | "invalidInput"
   | "divByZero"
+  | "outOfRange"
+  | "undefinedResult"
   | "calcError"
   | "levelsLabel"
   | "departmentsLabel"
@@ -342,6 +344,20 @@ export const uiTranslations = {
     jp: '0で割ることはできません',
     ch: '除数不能为零',
     ko: '0으로 나눌 수 없습니다'
+  },
+  outOfRange: {
+    th: 'ค่าอยู่เกินช่วงที่คำนวณได้',
+    en: 'Value out of range',
+    jp: '値が範囲外です',
+    ch: '数值超出范围',
+    ko: '값이 범위를 벗어났습니다'
+  },
+  undefinedResult: {
+    th: 'ผลลัพธ์ไม่ถูกกำหนด',
+    en: 'Result is undefined',
+    jp: '結果が定義されていません',
+    ch: '结果未定义',
+    ko: '결과가 정의되지 않았습니다'
   },
   calcError: {
     th: 'คำนวณผิดพลาด',

@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createHistoryStore } from "./calculator-history-store";
+import { encodeHistoryPayload } from "./history-payload";
 import { ClientApiError, apiGet, apiPost, apiDelete } from "./api-client";
 
 vi.mock("./api-client", async (original) => ({
@@ -162,5 +163,32 @@ describe("calculator history store", () => {
     await tab.add(result);
     expect(tab.getSnapshot()).toMatchObject({ changeError: "tab", history: [result] });
     expect(apiPost).not.toHaveBeenCalled();
+  });
+  it("reads multi-result entries from new payloads and keeps legacy single-result rows working", async () => {
+    const multiPayload = encodeHistoryPayload({
+      calcId: "trig_sin",
+      calcTitle: "Trigonometry",
+      inputs: { deg: "30" },
+      result: "0.5",
+      unit: "",
+      results: [
+        { key: "sin", label: "sin θ", value: "0.5", unit: "" },
+        { key: "cos", label: "cos θ", value: "0.866025", unit: "" },
+      ],
+    });
+    vi.mocked(apiGet).mockResolvedValueOnce([
+      { id: "multi", user_id: "alpha", expression: multiPayload, result: "0.5", timestamp: "2026-12-05T03:00:00Z" },
+      row("legacy"),
+    ]);
+    const store = createHistoryStore("account:alpha");
+    await store.reload();
+    const [newest, oldest] = store.getSnapshot().history;
+    expect(newest).toMatchObject({ id: "multi", calcId: "trig_sin", result: "0.5" });
+    expect(newest.results).toEqual([
+      { key: "sin", label: "sin θ", value: "0.5", unit: "" },
+      { key: "cos", label: "cos θ", value: "0.866025", unit: "" },
+    ]);
+    expect(oldest).toMatchObject({ id: "legacy", calcTitle: "Area", result: "4" });
+    expect(oldest.results).toBeUndefined();
   });
 });

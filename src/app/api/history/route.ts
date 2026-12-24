@@ -29,12 +29,22 @@ function getUserId(session: unknown): string | null {
 
 // ── Zod schemas ──────────────────────────────────────────────────────────────
 
+const HistoryResultEntrySchema = z.object({
+  key: z.string().min(1).max(64),
+  label: z.string().min(1).max(256),
+  value: z.string().min(1).max(FIELD_LIMITS.historyResult),
+  unit: z.string().max(256),
+});
+
 const CreateHistorySchema = z.object({
   calcId: z.string().min(1, "Calculation id is required").max(FIELD_LIMITS.historyExpression),
   calcTitle: z.string().min(1, "Calculation title is required").max(FIELD_LIMITS.historyExpression),
   inputs: z.record(z.string().max(64), z.string().max(1024)).refine((entries) => Object.keys(entries).length <= 32),
   result: z.string().min(1).max(FIELD_LIMITS.historyResult),
   unit: z.string().max(1024),
+  results: z.array(HistoryResultEntrySchema).min(1).max(16)
+    .refine((entries) => new Set(entries.map((entry) => entry.key)).size === entries.length, "Duplicate result key")
+    .optional(),
 });
 
 // ── GET ─────────────────────────────────────────────────────────────────────

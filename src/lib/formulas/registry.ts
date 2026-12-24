@@ -3,6 +3,7 @@
 // Every formula is a plain FormulaDef object. No React, no side effects.
 
 import type { FormulaDef, FormulaGroup, Translation } from "@/types/formulas";
+import { NPV_THREE_PERIOD_SCOPE, NPV_SINGLE_PERIOD_SCOPE, DOSAGE_EDUCATIONAL_DISCLAIMER } from "./notices";
 
 // ─── Level Labels ─────────────────────────────────────────────
 
@@ -12,6 +13,13 @@ export const levelMeta: Record<string, Translation> = {
   highSchool:    { th: "มัธยมปลาย",    en: "High School",   jp: "高校",     ch: "高中",  ko: "고등학교" },
   university:    { th: "มหาวิทยาลัย",  en: "University",    jp: "大学",     ch: "大学",  ko: "대학교" },
 };
+
+// ─── Shared domain-guard sets ─────────────────────────────────
+
+const nonNegative = (...ids: string[]): string[] => ids.map((id) => `${id}>=0`);
+const positive = (...ids: string[]): string[] => ids.map((id) => `${id}>0`);
+const rateAboveMinusHundred: string[] = ["r>-100"];
+
 
 // ─── All 23 Formulas ──────────────────────────────────────────
 
@@ -25,6 +33,7 @@ const registeredFormulas: FormulaDef[] = [
     fStr: "A = s²",
     vars: [{ id: "s", label: { th: "ด้าน (s)", en: "Side (s)", jp: "辺 (s)", ch: "边长 (s)", ko: "변 (s)" }, u: "units" }],
     unit: "sq. units",
+    chk: nonNegative("s"),
     fn: (v) => v.s ** 2,
   },
   {
@@ -38,6 +47,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "w", label: { th: "กว้าง (W)", en: "Width (W)", jp: "横 (W)", ch: "宽度 (W)", ko: "너비 (W)" }, u: "units" },
     ],
     unit: "sq. units",
+    chk: nonNegative("l", "w"),
     fn: (v) => v.l * v.w,
   },
   {
@@ -51,6 +61,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "w", label: { th: "กว้าง (W)", en: "Width (W)", jp: "横 (W)", ch: "宽度 (W)", ko: "너비 (W)" }, u: "units" },
     ],
     unit: "units",
+    chk: nonNegative("l", "w"),
     fn: (v) => 2 * (v.l + v.w),
   },
   {
@@ -64,6 +75,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "h", label: { th: "สูง (h)", en: "Height (h)", jp: "高さ (h)", ch: "高度 (h)", ko: "높이 (h)" }, u: "units" },
     ],
     unit: "sq. units",
+    chk: nonNegative("b", "h"),
     fn: (v) => 0.5 * v.b * v.h,
   },
   {
@@ -74,6 +86,7 @@ const registeredFormulas: FormulaDef[] = [
     fStr: "A = πr²",
     vars: [{ id: "r", label: { th: "รัศมี (r)", en: "Radius (r)", jp: "半径 (r)", ch: "半径 (r)", ko: "반지름 (r)" }, u: "units" }],
     unit: "sq. units",
+    chk: nonNegative("r"),
     fn: (v) => Math.PI * v.r ** 2,
   },
   {
@@ -84,6 +97,7 @@ const registeredFormulas: FormulaDef[] = [
     fStr: "C = 2πr",
     vars: [{ id: "r", label: { th: "รัศมี (r)", en: "Radius (r)", jp: "半径 (r)", ch: "半径 (r)", ko: "반지름 (r)" }, u: "units" }],
     unit: "units",
+    chk: nonNegative("r"),
     fn: (v) => 2 * Math.PI * v.r,
   },
   {
@@ -94,6 +108,7 @@ const registeredFormulas: FormulaDef[] = [
     fStr: "V = s³",
     vars: [{ id: "s", label: { th: "ด้าน (s)", en: "Side (s)", jp: "辺 (s)", ch: "边长 (s)", ko: "변 (s)" }, u: "units" }],
     unit: "cu. units",
+    chk: nonNegative("s"),
     fn: (v) => v.s ** 3,
   },
 
@@ -124,6 +139,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "b", label: { th: "ด้าน b", en: "Side b", jp: "辺 b", ch: "直角边 b", ko: "b 변" }, u: "units" },
     ],
     unit: "units",
+    chk: nonNegative("a", "b"),
     fn: (v) => Math.sqrt(v.a ** 2 + v.b ** 2),
   },
 
@@ -161,7 +177,8 @@ const registeredFormulas: FormulaDef[] = [
     fn: (v) => {
       const r = v.deg * (Math.PI / 180);
       const cosV = Math.cos(r);
-      return { sin: Math.sin(r), cos: cosV, tan: Math.abs(cosV) < 1e-12 ? Infinity : Math.tan(r) };
+      const atPole = ((v.deg % 180) + 180) % 180 === 90;
+      return { sin: Math.sin(r), cos: cosV, tan: atPole ? Number.NaN : Math.tan(r) };
     },
   },
 
@@ -178,7 +195,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "x", label: { th: "แทนค่า x", en: "At x", jp: "xの値", ch: "x的值", ko: "x" } },
     ],
     unit: "",
-    fn: (v) => v.c * v.n * Math.pow(v.x, v.n - 1),
+    fn: (v) => (v.n === 0 ? 0 : v.c * v.n * Math.pow(v.x, v.n - 1)),
   },
 
   // ── University: Linear Algebra ──
@@ -214,7 +231,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "t", label: { th: "จำนวนปี (t)", en: "Years (t)", jp: "年数 (t)", ch: "年数 (t)", ko: "년수 (t)" }, u: "years" },
     ],
     unit: "",
-    chk: ["n"],
+    chk: ["p>=0", "r>=0", "n>0", "t>=0"],
     fn: (v) => v.p * Math.pow(1 + (v.r / 100) / v.n, v.n * v.t),
   },
   {
@@ -229,7 +246,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "vc", label: { th: "ต้นทุนผันแปรต่อหน่วย", en: "Variable Cost/Unit", jp: "変動費/単位", ch: "单位变动成本", ko: "단위 변동비용" } },
     ],
     unit: "units",
-    chk: ["p-vc"],
+    chk: ["fc>=0", "p>=0", "vc>=0", "p-vc>0"],
     fn: (v) => v.fc / (v.p - v.vc),
   },
   {
@@ -237,7 +254,8 @@ const registeredFormulas: FormulaDef[] = [
     cat: { th: "การลงทุน", en: "Investment", jp: "投資", ch: "投资", ko: "투자" },
     subject: "investment", icon: "fa-chart-line",
     title: { th: "มูลค่าปัจจุบันสุทธิ (NPV)", en: "Net Present Value (NPV)", jp: "正味現在価値 (NPV)", ch: "净现值 (NPV)", ko: "순현재가치 (NPV)" },
-    fStr: "NPV = Σ [Cₜ / (1 + r)ᵗ] − C₀",
+    fStr: "NPV = C₁/(1+r) + C₂/(1+r)² + C₃/(1+r)³ − C₀",
+    scope: NPV_THREE_PERIOD_SCOPE,
     vars: [
       { id: "c0", label: { th: "เงินลงทุนเริ่มต้น (C₀)", en: "Initial Investment (C₀)", jp: "初期投資 (C₀)", ch: "初始投资 (C₀)", ko: "초기 투자액 (C₀)" } },
       { id: "r", label: { th: "อัตราคิดลด (r%)", en: "Discount Rate (r%)", jp: "割引率 (r%)", ch: "折现率 (r%)", ko: "할인율 (r%)" }, u: "%" },
@@ -253,6 +271,7 @@ const registeredFormulas: FormulaDef[] = [
         + (v.c3 / Math.pow(1 + rate, 3))
         - v.c0;
     },
+    chk: rateAboveMinusHundred,
   },
   {
     id: "biz_elasticity", level: "university",
@@ -267,7 +286,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "p2", label: { th: "ราคาใหม่ (P₂)", en: "New Price (P₂)", jp: "新しい価格 (P₂)", ch: "新价格 (P₂)", ko: "새 가격 (P₂)" } },
     ],
     unit: "",
-    chk: ["q1", "p1"],
+    chk: ["q1", "p1", "p2-p1"],
     fn: (v) => ((v.q2 - v.q1) / v.q1) / ((v.p2 - v.p1) / v.p1),
   },
   {
@@ -282,7 +301,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "life", label: { th: "อายุการใช้งาน (ปี)", en: "Useful Life (Years)", jp: "耐用年数", ch: "使用年限 (年)", ko: "내용연수 (년)" }, u: "years" },
     ],
     unit: "/year",
-    chk: ["life"],
+    chk: ["life>0", "cost>=0", "salvage>=0"],
     fn: (v) => (v.cost - v.salvage) / v.life,
   },
 
@@ -299,7 +318,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "i", label: { th: "โมเมนต์ความเฉื่อย (I)", en: "Moment of Inertia (I)", jp: "断面二次モーメント (I)", ch: "惯性矩 (I)", ko: "단면 2차 모멘트 (I)" }, u: "m⁴" },
     ],
     unit: "Pa",
-    chk: ["i"],
+    chk: positive("i"),
     fn: (v) => (v.m * v.y) / v.i,
   },
   {
@@ -314,7 +333,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "le", label: { th: "ความยาวประสิทธิภาพ (Le)", en: "Effective Length (Le)", jp: "有効長さ (Le)", ch: "有效长度 (Le)", ko: "유효 길이 (Le)" }, u: "m" },
     ],
     unit: "N",
-    chk: ["le"],
+    chk: ["le>0", "e>=0", "i>=0"],
     fn: (v) => (Math.PI ** 2 * v.e * v.i) / (v.le ** 2),
   },
   {
@@ -333,7 +352,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "rho", label: { th: "ความหนาแน่นของไหล (ρ)", en: "Fluid Density (ρ)", jp: "流体密度 (ρ)", ch: "流体密度 (ρ)", ko: "유체 밀도 (ρ)" }, u: "kg/m³" },
     ],
     unit: "m",
-    chk: ["rho"],
+    chk: positive("rho"),
     multiResult: ["totalHead1", "totalHead2"],
     resultLabels: {
       totalHead1: { th: "พลังงานรวมจุด 1 (H₁)", en: "Total Head Point 1 (H₁)", jp: "全水頭 点1 (H₁)", ch: "总水头点1 (H₁)", ko: "전수두 점1 (H₁)" },
@@ -359,7 +378,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "l", label: { th: "ความยาวเส้นทางไหล (L)", en: "Flow Path Length (L)", jp: "流路長 (L)", ch: "渗流路径长度 (L)", ko: "유로 길이 (L)" }, u: "m" },
     ],
     unit: "m³/s",
-    chk: ["l"],
+    chk: ["l>0", "k>=0", "a>=0"],
     fn: (v) => v.k * v.a * (v.dh / v.l),
   },
   {
@@ -381,6 +400,7 @@ const registeredFormulas: FormulaDef[] = [
       sand: { th: "ทราย (kg)", en: "Sand (kg)", jp: "砂 (kg)", ch: "砂 (kg)", ko: "모래 (kg)" },
       aggregate: { th: "หิน (kg)", en: "Aggregate (kg)", jp: "骨材 (kg)", ch: "石子 (kg)", ko: "골재 (kg)" },
     },
+    chk: nonNegative("wc", "cement", "fa_ratio", "ca_ratio"),
     fn: (v) => {
       const water = v.wc * v.cement;
       const sand = v.fa_ratio * v.cement;
@@ -403,7 +423,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "A", label: { th: "พื้นที่หน้าตัด (A) m²", en: "Area (A) m²", jp: "断面積 (A) m²", ch: "截面积 (A) m²", ko: "단면적 (A) m²" }, u: "m²" },
     ],
     unit: "Pa",
-    chk: ["A"],
+    chk: positive("A"),
     fn: (v) => v.F / v.A,
   },
 
@@ -419,6 +439,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "R", label: { th: "ความต้านทาน (R) Ω", en: "Resistance (R) Ω", jp: "抵抗 (R) Ω", ch: "电阻 (R) Ω", ko: "저항 (R) Ω" }, u: "Ω" },
     ],
     unit: "V",
+    chk: nonNegative("R"),
     fn: (v) => v.I * v.R,
   },
 
@@ -432,7 +453,8 @@ const registeredFormulas: FormulaDef[] = [
     vars: [
       { id: "n", label: { th: "ขนาดข้อมูล (n)", en: "Input Size (n)", jp: "入力サイズ (n)", ch: "输入规模 (n)", ko: "입력 크기 (n)" } },
     ],
-    unit: "steps",
+    unit: "≈ steps (log₂ n)",
+    chk: ["n>=1"],
     fn: (v) => Math.log2(v.n),
   },
 
@@ -448,6 +470,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "h", label: { th: "สูง (h) m", en: "Height (h) m", jp: "高さ (h) m", ch: "高 (h) m", ko: "높이 (h) m" }, u: "m" },
     ],
     unit: "m⁴",
+    chk: nonNegative("b", "h"),
     fn: (v) => (v.b * Math.pow(v.h, 3)) / 12,
   },
 
@@ -465,7 +488,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "mu", label: { th: "ความหนืด (μ) Pa·s", en: "Viscosity (μ) Pa·s", jp: "粘度 (μ) Pa·s", ch: "粘度 (μ) Pa·s", ko: "점도 (μ) Pa·s" }, u: "Pa·s" },
     ],
     unit: "",
-    chk: ["mu"],
+    chk: [...positive("rho"), ...nonNegative("v", "D"), ...positive("mu")],
     fn: (v) => (v.rho * v.v * v.D) / v.mu,
   },
 
@@ -482,7 +505,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "H", label: { th: "ต้นทุนการเก็บรักษา/หน่วย (H)", en: "Holding Cost/Unit (H)", jp: "保管費 (H)", ch: "持有成本 (H)", ko: "보유 비용 (H)" } },
     ],
     unit: "units",
-    chk: ["H"],
+    chk: ["D>=0", "S>=0", "H>0"],
     fn: (v) => Math.sqrt((2 * v.D * v.S) / v.H),
   },
 
@@ -500,6 +523,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "CL", label: { th: "สัมประสิทธิ์แรงยก (CL)", en: "Lift Coefficient (CL)", jp: "揚力係数 (CL)", ch: "升力系数 (CL)", ko: "양력 계수 (CL)" }, def: 0.5 },
     ],
     unit: "N",
+    chk: [...positive("rho"), ...nonNegative("v", "S")],
     fn: (v) => 0.5 * v.rho * Math.pow(v.v, 2) * v.S * v.CL,
   },
 
@@ -516,7 +540,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "C2", label: { th: "ความเข้มข้นสุดท้าย (C₂)", en: "Final Conc. (C₂)", jp: "最終濃度 (C₂)", ch: "最终浓度 (C₂)", ko: "최종 농도 (C₂)" } },
     ],
     unit: "L",
-    chk: ["C2"],
+    chk: ["C1>=0", "V1>=0", "C2>0"],
     fn: (v) => (v.C1 * v.V1) / v.C2,
   },
 
@@ -532,6 +556,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "a", label: { th: "ความเร่ง (a) m/s²", en: "Acceleration (a) m/s²", jp: "加速度 (a) m/s²", ch: "加速度 (a) m/s²", ko: "가속도 (a) m/s²" }, u: "m/s²" },
     ],
     unit: "N",
+    chk: nonNegative("m"),
     fn: (v) => v.m * v.a,
   },
 
@@ -547,7 +572,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "N", label: { th: "จำนวนข้อมูล (N)", en: "Count (N)", jp: "データ数 (N)", ch: "数据数量 (N)", ko: "데이터 수 (N)" } },
     ],
     unit: "",
-    chk: ["N"],
+    chk: ["sumSq>=0", "N>0"],
     fn: (v) => Math.sqrt(v.sumSq / v.N),
   },
 
@@ -563,7 +588,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "L", label: { th: "ปริมาตร (L)", en: "Volume (L)", jp: "体積 (L)", ch: "体积 (L)", ko: "부피 (L)" }, u: "L" },
     ],
     unit: "mol/L",
-    chk: ["L"],
+    chk: ["mol>=0", "L>0"],
     fn: (v) => v.mol / v.L,
   },
 
@@ -580,6 +605,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "t", label: { th: "เวลา (t)", en: "Time (t)", jp: "時間 (t)", ch: "时间 (t)", ko: "시간 (t)" } },
     ],
     unit: "",
+    chk: nonNegative("N0", "t"),
     fn: (v) => v.N0 * Math.exp(v.r * v.t),
   },
 
@@ -595,7 +621,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "cost", label: { th: "ต้นทุน (Cost)", en: "Cost", jp: "費用 (Cost)", ch: "成本 (Cost)", ko: "비용 (Cost)" } },
     ],
     unit: "%",
-    chk: ["cost"],
+    chk: positive("cost"),
     fn: (v) => ((v.gain - v.cost) / v.cost) * 100,
   },
 
@@ -629,7 +655,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "cl", label: { th: "หนี้สินหมุนเวียน", en: "Current Liabilities", jp: "流動負債", ch: "流动负债", ko: "유동부채" } },
     ],
     unit: "",
-    chk: ["cl"],
+    chk: ["ca>=0", "cl>0"],
     fn: (v) => v.ca / v.cl,
   },
 
@@ -639,7 +665,8 @@ const registeredFormulas: FormulaDef[] = [
     cat: { th: "การลงทุน", en: "Investment", jp: "投資", ch: "投资", ko: "투자" },
     subject: "investment_fi", icon: "fa-dollar-sign",
     title: { th: "มูลค่าปัจจุบันสุทธิ", en: "Net Present Value", jp: "正味現在価値", ch: "净现值", ko: "순현재가치" },
-    fStr: "NPV = Σ[Ct / (1+r)^t] - C₀",
+    fStr: "NPV = Ct / (1+r)^t − C₀",
+    scope: NPV_SINGLE_PERIOD_SCOPE,
     vars: [
       { id: "Ct", label: { th: "กระแสเงินสด (Ct)", en: "Cash Flow (Ct)", jp: "キャッシュフロー (Ct)", ch: "现金流 (Ct)", ko: "현금흐름 (Ct)" } },
       { id: "r", label: { th: "อัตราคิดลด (r%)", en: "Discount Rate (r%)", jp: "割引率 (r%)", ch: "折现率 (r%)", ko: "할인율 (r%)" }, u: "%" },
@@ -648,6 +675,7 @@ const registeredFormulas: FormulaDef[] = [
     ],
     unit: "",
     fn: (v) => v.Ct / Math.pow(1 + v.r / 100, v.t) - v.C0,
+    chk: rateAboveMinusHundred,
   },
 
   // 17. political-science — Gini Coefficient
@@ -662,7 +690,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "B", label: { th: "พื้นที่ B", en: "Area B", jp: "面積 B", ch: "面积 B", ko: "면적 B" } },
     ],
     unit: "",
-    chk: ["A", "B"],
+    chk: ["A>=0", "B>=0", "A+B>0"],
     fn: (v) => v.A / (v.A + v.B),
   },
 
@@ -679,7 +707,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "sigma", label: { th: "ส่วนเบี่ยงเบน (σ)", en: "Std Dev (σ)", jp: "標準偏差 (σ)", ch: "标准差 (σ)", ko: "표준편차 (σ)" } },
     ],
     unit: "",
-    chk: ["sigma"],
+    chk: positive("sigma"),
     fn: (v) => (v.x - v.mu) / v.sigma,
   },
 
@@ -695,7 +723,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "totalCredits", label: { th: "Σหน่วยกิต", en: "ΣCredits", jp: "Σ単位", ch: "Σ学分", ko: "Σ학점" } },
     ],
     unit: "",
-    chk: ["totalCredits"],
+    chk: ["totalCredits>0", "totalGP>=0", "totalGP<=4*totalCredits"],
     fn: (v) => v.totalGP / v.totalCredits,
   },
 
@@ -732,11 +760,13 @@ const registeredFormulas: FormulaDef[] = [
     subject: "pharmacology", icon: "fa-stethoscope",
     title: { th: "การคำนวณขนาดยา", en: "Dosage Calculation", jp: "投薬量計算", ch: "剂量计算", ko: "투여량 계산" },
     fStr: "Dose = mg/kg × weight",
+    disclaimer: DOSAGE_EDUCATIONAL_DISCLAIMER,
     vars: [
       { id: "mg_per_kg", label: { th: "ขนาดยา (mg/kg)", en: "Dosage (mg/kg)", jp: "投与量 (mg/kg)", ch: "剂量 (mg/kg)", ko: "용량 (mg/kg)" }, u: "mg/kg" },
       { id: "weight", label: { th: "น้ำหนัก (kg)", en: "Weight (kg)", jp: "体重 (kg)", ch: "体重 (kg)", ko: "체중 (kg)" }, u: "kg" },
     ],
     unit: "mg",
+    chk: positive("mg_per_kg", "weight"),
     fn: (v) => v.mg_per_kg * v.weight,
   },
 ];
