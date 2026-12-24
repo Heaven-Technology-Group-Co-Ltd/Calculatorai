@@ -7,7 +7,8 @@
  *  1. Signature verification — ALWAYS verify via Stripe SDK (HMAC).
  *  2. Raw body preservation — use request.text() NOT request.json() before verification.
  *  3. Only acknowledge completed events. Abandoned leases expire in PostgreSQL.
- *  4. Server validation — re-fetch payment status from Stripe API.
+ *  4. Server validation — re-fetch payment status from Stripe API, and require a
+ *     settled one-time session (payment_status paid, USD, exact plan amount).
  */
 
 export const dynamic = "force-dynamic";
@@ -16,7 +17,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getStripe, type StripeWebhookEvent } from "@/lib/stripe";
 import { getSupabaseAdmin } from "@/lib/supabase-client";
 import { MANAGED_BILLING, recordPaidInvoice, verifiedRefundInvoices, recurringEnabled } from "@/lib/recurring-billing";
-import { resolveCheckoutPlan } from "@/lib/plans";
+import { resolveCheckoutPlan, checkoutPaymentIsSettled } from "@/lib/plans";
 
 // ---------------------------------------------------------------------------
 // Idempotency helpers (claim-first with failure rollback)
@@ -37,12 +38,17 @@ async function transition(event: StripeWebhookEvent, owner: string, action: "cla
 async function handleCheckoutSessionCompleted(
   event: StripeWebhookEvent
 ) {
+  if (event.type === "checkout.session.async_payment_failed") {
+    console.warn(`[Webhook] Async checkout payment failed for event ${event.id}; no entitlement granted.`);
+    return "skipped";
+  }
   const session = event.data.object as {
     id: string;
     mode?: string;
     payment_intent: string | null;
     amount_total: number | null;
     currency: string | null;
+    payment_status?: string | null;
     customer_email: string | null;
     customer_details?: { email?: string | null } | null;
     client_reference_id?: string | null;
@@ -87,6 +93,17 @@ async function handleCheckoutSessionCompleted(
     throw new Error(`Checkout session ${session.id} has unrecognized plan`);
   }
 
+  // Fail closed: an unpaid, non-USD or discounted session never grants the
+  // catalog plan. Async methods arrive as checkout.session.completed with
+  // payment_status "unpaid" and are fulfilled by async_payment_succeeded.
+  if (!checkoutPaymentIsSettled(plan, session)) {
+    console.warn(
+      `[Webhook] Checkout session ${session.id} is not settled for ${plan.id} ` +
+        `(payment_status=${session.payment_status ?? "missing"}, currency=${session.currency ?? "missing"}, amount_total=${session.amount_total ?? "missing"}). Skipping.`
+    );
+    return "skipped";
+  }
+
   // Server-side validation: re-fetch PaymentIntent from Stripe when present
   if (session.payment_intent) {
     const paymentIntent = await getStripe().paymentIntents.retrieve(
@@ -111,7 +128,10 @@ async function handleCheckoutSessionCompleted(
 
 async function mutation(event: StripeWebhookEvent) {
   switch (event.type) {
-    case "checkout.session.completed": return handleCheckoutSessionCompleted(event);
+    case "checkout.session.completed":
+    case "checkout.session.async_payment_succeeded":
+    case "checkout.session.async_payment_failed":
+      return handleCheckoutSessionCompleted(event);
     case "payment_intent.succeeded":
     case "payment_intent.payment_failed": return { intent: event.data.object.id };
     case "customer.subscription.deleted": {
@@ -163,6 +183,12 @@ export async function POST(request: NextRequest) {
       { success: false, error: "Invalid signature" },
       { status: 400 }
     );
+  }
+
+  // Async methods settle with checkout.session.async_payment_succeeded. The
+  // ledger and stripe_apply_event share the canonical fulfillment event type.
+  if (event.type === "checkout.session.async_payment_succeeded") {
+    event = { ...event, type: "checkout.session.completed" } as StripeWebhookEvent;
   }
 
   // The recurring invoice ledger is intrinsically idempotent; don't claim

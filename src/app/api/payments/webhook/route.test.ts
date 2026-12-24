@@ -67,6 +67,7 @@ describe("POST /api/payments/webhook", () => {
         object: {
           id: "cs_1",
           payment_intent: "pi_1",
+          payment_status: "paid",
           amount_total: 7999,
           currency: "usd",
           customer_email: "buyer@example.com",
@@ -112,7 +113,7 @@ describe("POST /api/payments/webhook", () => {
 
   it.each(["42P01","23514"])("rolls back and releases on %s", async code => {
     mocks.constructEventAsync.mockResolvedValue({ created: 1700000000, id: "evt_fail", type: "checkout.session.completed",
-      data: { object: { id: "cs_fail", payment_intent: "pi_fail", metadata: { user_id: "user-123", plan: "monthly" } } } });
+      data: { object: { id: "cs_fail", payment_intent: "pi_fail", payment_status: "paid", amount_total: 999, currency: "usd", metadata: { user_id: "user-123", plan: "monthly" } } } });
     mocks.rpc.mockResolvedValueOnce({ data: "claimed" }).mockResolvedValueOnce({ error: { code } });
     expect((await POST(makeWebhookRequest())).status).toBe(500);
     expect(mocks.rpc.mock.calls[1][0]).toBe("stripe_apply_event");
@@ -182,5 +183,77 @@ describe("POST /api/payments/webhook", () => {
     expect((await POST(makeWebhookRequest())).status).toBe(200);
     expect(mocks.paidInvoice).toHaveBeenNthCalledWith(2, "in_retry");
     expect(mocks.from).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["unpaid", "usd", 7999],
+    ["no_payment_required", "usd", 7999],
+    ["paid", "eur", 7999],
+    ["paid", "usd", 998],
+    ["paid", "usd", null],
+    [null, "usd", 7999],
+  ])("refuses entitlement when payment_status=%s currency=%s amount_total=%s", async (status, currency, amount) => {
+    mocks.constructEventAsync.mockResolvedValue({
+      created: 1700000000,
+      id: "evt_unsettled",
+      type: "checkout.session.completed",
+      data: {
+        object: {
+          id: "cs_unsettled",
+          payment_intent: "pi_unsettled",
+          payment_status: status,
+          amount_total: amount,
+          currency,
+          customer_email: "buyer@example.com",
+          metadata: { user_id: "user-123", plan: "yearly" },
+        },
+      },
+    });
+
+    const res = await POST(makeWebhookRequest());
+    expect(res.status).toBe(200);
+    expect(mocks.rpc).toHaveBeenCalledTimes(2);
+    expect(mocks.rpc.mock.calls.some(([name]) => name === "stripe_apply_event")).toBe(false);
+    expect(mocks.rpc.mock.calls.at(-1)?.[1].p_action).toBe("complete");
+    expect(mocks.retrievePaymentIntent).not.toHaveBeenCalled();
+  });
+
+  it("grants entitlement on checkout.session.async_payment_succeeded once the session is paid", async () => {
+    mocks.constructEventAsync.mockResolvedValue({
+      created: 1700000000,
+      id: "evt_async_ok",
+      type: "checkout.session.async_payment_succeeded",
+      data: {
+        object: {
+          id: "cs_async_ok",
+          payment_intent: "pi_async_ok",
+          payment_status: "paid",
+          amount_total: 999,
+          currency: "usd",
+          metadata: { user_id: "user-123", plan: "monthly" },
+        },
+      },
+    });
+
+    expect((await POST(makeWebhookRequest())).status).toBe(200);
+    expect(mocks.rpc.mock.calls[0][1]).toMatchObject({ p_event_type: "checkout.session.completed", p_action: "claim" });
+    expect(mocks.rpc).toHaveBeenLastCalledWith("stripe_apply_event", expect.objectContaining({
+      p_kind: "checkout.session.completed",
+      p_change: expect.objectContaining({ account: "user-123", session: "cs_async_ok", plan: "monthly", amount: 999 }),
+    }));
+  });
+
+  it("does not grant entitlement on checkout.session.async_payment_failed", async () => {
+    mocks.constructEventAsync.mockResolvedValue({
+      created: 1700000000,
+      id: "evt_async_fail",
+      type: "checkout.session.async_payment_failed",
+      data: { object: { id: "cs_async_fail", payment_intent: "pi_async_fail", payment_status: "unpaid", amount_total: 999, currency: "usd", metadata: { user_id: "user-123", plan: "monthly" } } },
+    });
+
+    const res = await POST(makeWebhookRequest());
+    expect(res.status).toBe(200);
+    expect(mocks.rpc.mock.calls.some(([name]) => name === "stripe_apply_event")).toBe(false);
+    expect(mocks.rpc.mock.calls.at(-1)?.[1].p_action).toBe("complete");
   });
 });

@@ -146,6 +146,25 @@ export function resolveCheckoutPlan(
   return null;
 }
 
+export interface CheckoutPayment {
+  payment_status?: string | null;
+  currency?: string | null;
+  amount_total?: number | null;
+}
+
+/**
+ * Fail-closed gate for one-time checkout fulfillment: Stripe must report the
+ * session as paid, in USD, for exactly the catalog price of the resolved plan.
+ */
+export function checkoutPaymentIsSettled(plan: CheckoutPlan, payment: CheckoutPayment): boolean {
+  return (
+    payment.payment_status === "paid" &&
+    typeof payment.currency === "string" &&
+    payment.currency.toLowerCase() === "usd" &&
+    payment.amount_total === plan.amountCents
+  );
+}
+
 export interface SubscriptionPeriod {
   startedAt: string;
   expiresAt: string | null;

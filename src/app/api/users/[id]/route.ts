@@ -2,16 +2,16 @@ import { FIELD_LIMITS } from "@/lib/validation/vocabulary";
 import { USER_SAFE_SELECT_COLUMNS } from "@/lib/admin/user-columns";
 import { assertAdminMutationAllowed } from "@/lib/admin/user-guard";
 import { z } from "zod";
-import { DB_PLAN_IDS } from "@/lib/plans";
 import { NextRequest } from "next/server";
 import { withAdmin } from "@/lib/admin/with-admin";
 import { successResponse, badRequestResponse } from "@/lib/api-response";
 
+// Ban and plan changes must go through POST /api/users/[id]/{ban,unban,plan},
+// which call the atomic RPCs in migration 024. Accepting them here would write
+// only users and skip session revocation, subscription sync and audit atomicity.
 const UserUpdateSchema = z.object({
   name: z.string().max(FIELD_LIMITS.name).nullable().optional(),
-  plan: z.enum(DB_PLAN_IDS).optional(),
   is_admin: z.boolean().optional(),
-  is_banned: z.boolean().optional(),
 }).strict();
 
 /**
@@ -47,7 +47,8 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
 
 /**
  * PUT /api/users/[id]
- * Update user fields (name, email, is_admin, is_banned).
+ * Update user fields (name, is_admin). Ban and plan mutations are rejected here
+ * so they always take the atomic RPC routes.
  * Admin only.
  */
 export async function PUT(request: NextRequest, { params }: { params: Promise<{ id: string }> }) {
@@ -60,10 +61,8 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
     await assertAdminMutationAllowed(admin.id, id, updateData);
 
     const data = await audit({ action: "update_user", targetType: "user", targetId: id, metadata: updateData }, async () => {
-    const { data, error } = await supabase.from("users").update(updateData).eq("id", id).select(USER_SAFE_SELECT_COLUMNS).single();
-    if (error) throw new Error(error.message);
-
-
+      const { data, error } = await supabase.from("users").update(updateData).eq("id", id).select(USER_SAFE_SELECT_COLUMNS).single();
+      if (error) throw new Error(error.message);
       return data;
     });
     return successResponse(data);

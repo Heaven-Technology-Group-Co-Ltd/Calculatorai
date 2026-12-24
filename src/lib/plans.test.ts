@@ -11,6 +11,7 @@ import {
   isCheckoutPlanId,
   isValidDbPlan,
   resolveCheckoutPlan,
+  checkoutPaymentIsSettled,
 } from "./plans";
 
 describe("plans catalog", () => {
@@ -110,5 +111,18 @@ describe("canPurchasePlan", () => {
     expect(canPurchasePlan("pro", "monthly")).toBe(false);
     expect(canPurchasePlan("pro", "lifetime")).toBe(true);
     expect(canPurchasePlan("enterprise", "lifetime")).toBe(true);
+  });
+
+  it("settles only paid USD sessions for the exact catalog amount", () => {
+    const yearly = CHECKOUT_PLANS.yearly;
+    expect(checkoutPaymentIsSettled(yearly, { payment_status: "paid", currency: "usd", amount_total: 7999 })).toBe(true);
+    expect(checkoutPaymentIsSettled(yearly, { payment_status: "paid", currency: "USD", amount_total: 7999 })).toBe(true);
+    expect(checkoutPaymentIsSettled(yearly, { payment_status: "unpaid", currency: "usd", amount_total: 7999 })).toBe(false);
+    expect(checkoutPaymentIsSettled(yearly, { payment_status: "no_payment_required", currency: "usd", amount_total: 7999 })).toBe(false);
+    expect(checkoutPaymentIsSettled(yearly, { payment_status: "paid", currency: "eur", amount_total: 7999 })).toBe(false);
+    expect(checkoutPaymentIsSettled(yearly, { payment_status: "paid", currency: null, amount_total: 7999 })).toBe(false);
+    expect(checkoutPaymentIsSettled(yearly, { payment_status: "paid", currency: "usd", amount_total: 7998 })).toBe(false);
+    expect(checkoutPaymentIsSettled(yearly, { payment_status: "paid", currency: "usd", amount_total: null })).toBe(false);
+    expect(checkoutPaymentIsSettled(yearly, {})).toBe(false);
   });
 });

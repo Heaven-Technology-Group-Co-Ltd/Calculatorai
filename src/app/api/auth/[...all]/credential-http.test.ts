@@ -64,13 +64,13 @@ async function refused(status: number, body: unknown = credentials, ip = true) {
 
 describe("credential rejection at the Next HTTP boundary", () => {
   it.each([
-    [false, false, "EMAIL_UNVERIFIED"],
-    [false, null, "EMAIL_UNVERIFIED"],
-    [true, true, "USER_BANNED"],
-    [true, false, "USER_BANNED"],
-  ] as const)("ban=%s verified=%s returns 403 and %s", async (banned, verified, message) => {
+    [false, false],
+    [false, null],
+    [true, true],
+    [true, false],
+  ] as const)("ban=%s verified=%s never reveals account state before a password match", async (banned, verified) => {
     lookup.mockImplementation(() => Response.json({ is_banned: banned, email_verified: verified }));
-    expect(await refused(403)).toMatchObject({ message });
+    expect(await refused(401)).toMatchObject({ code: "INVALID_EMAIL_OR_PASSWORD" });
     expect(limit).toHaveBeenCalledTimes(2);
     expect(lookup).toHaveBeenCalledTimes(1);
     expect(lookup).toHaveBeenCalledWith("email_verified,is_banned", "eq." + email);

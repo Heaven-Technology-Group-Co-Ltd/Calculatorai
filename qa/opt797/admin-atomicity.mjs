@@ -198,6 +198,21 @@ async function exercise() {
   assert.equal(await db(`SELECT count(*) FROM public.user_session_revocations WHERE user_id='${targetId}'`), "1");
   assert.equal(auditCount("ban_user"), "1");
   ok("UI ban retry without fault -> banned, revocation recorded, one audit row");
+  // H5: PUT /api/users/[id] must not bypass the atomic ban/plan RPCs.
+  const putBypass = await page.evaluate(async (id) => {
+    const send = async (body) => {
+      const r = await fetch("/api/users/" + id, { method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+      return { status: r.status, body: await r.json() };
+    };
+    return { plan: await send({ plan: "pro" }), ban: await send({ is_banned: false }) };
+  }, targetId);
+  for (const attempt of [putBypass.plan, putBypass.ban]) {
+    assert.equal(attempt.status, 400, "PUT bypass status " + JSON.stringify(attempt));
+    assert.equal(attempt.body.success, false);
+  }
+  assert.equal(await db(`SELECT is_banned::text||'|'||plan FROM public.users WHERE id='${targetId}'`), "true|pro");
+  assert.equal(auditCount("ban_user"), "1");
+  ok("H5: PUT with plan/is_banned rejected 400, banned state and plan unchanged, no extra audit");
 
   // unban: UPDATE users + revocation delete ran when the audit insert fails.
   db(FAULT_ON);
@@ -264,14 +279,14 @@ try {
   assert.equal(resolve(pg(...conn, "-d", "postgres", "-c", "SHOW data_directory")), resolve(cluster));
   pg(...conn, "-d", "postgres", "-c", "CREATE DATABASE opt075_test");
   pg(...conn, "-d", "opt075_test", "-f", "tests/bootstrap.sql");
-  for (const name of ["019_discord_webhook_name.sql", "020_stripe_event_leases.sql", "021_atomic_stripe.sql", "022_payment_cutover.sql", "023_site_settings_updated_by.sql", "024_admin_mutation_atomicity.sql", "024_admin_mutation_atomicity.sql"]) {
+  for (const name of ["019_discord_webhook_name.sql", "020_stripe_event_leases.sql", "021_atomic_stripe.sql", "022_payment_cutover.sql", "023_site_settings_updated_by.sql", "024_admin_mutation_atomicity.sql", "024_admin_mutation_atomicity.sql", "025_service_role_grants.sql"]) {
     pg(...conn, "-d", "opt075_test", "-f", join(root, "supabase", "migrations", name));
   }
   pg(...conn, "-d", "opt075_test", "-f", join(root, "qa", "opt793", "synthetic.sql"));
   pg(...conn, "-d", "opt075_test", "-c", "INSERT INTO public.site_settings (key, value) VALUES ('description', '" + DESCRIPTION_SEED + "')");
   pg(...conn, "-d", "opt075_test", "-c", "CREATE ROLE opt076 LOGIN PASSWORD '" + qaPassword + "' NOINHERIT; GRANT anon, authenticated, service_role TO opt076; GRANT ALL ON ALL TABLES IN SCHEMA public TO service_role; GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO service_role; GRANT USAGE ON SCHEMA public TO service_role;");
   assert.equal(db("SELECT count(*) FROM public.users"), "8");
-  ok("disposable PG17 + migrations 001-024 + 024 replay + synthetic rows");
+  ok("disposable PG17 + migrations 001-025 + 024 replay + synthetic rows");
 
   const restBase = "http://127.0.0.1:" + restPort;
   globalThis.restBase = restBase;

@@ -3,7 +3,7 @@ import { admin, customSession } from "better-auth/plugins";
 import { dash } from "@better-auth/infra";
 import bcrypt from "bcryptjs";
 import { supabaseAuthAdapter } from "./auth-adapter";
-import { credentialSignInMiddleware } from "./auth-credentials-guard";
+import { credentialSessionCreateGuard, credentialSignInMiddleware } from "./auth-credentials-guard";
 import { customSessionPayload, sessionFields } from "./auth-config";
 import { getSessionCookieName } from "./session-cookie";
 
@@ -50,6 +50,13 @@ export const auth = betterAuth({
   hooks: {
     before: credentialSignInMiddleware,
   },
+  databaseHooks: {
+    session: {
+      create: {
+        before: credentialSessionCreateGuard,
+      },
+    },
+  },
   advanced: {
     cookies: {
       session_token: {
@@ -59,7 +66,7 @@ export const auth = betterAuth({
     },
   },
   plugins: [
-    admin({ defaultRole: "user", impersonationSessionDuration: 15 * 60 }),
+    admin({ defaultRole: "user", impersonationSessionDuration: 15 * 60, bannedUserMessage: "USER_BANNED" }),
     // isAdmin derives from users.is_admin, the app-facing source of truth the
     // sync trigger mirrors into the plugin's role column.
     customSession(customSessionPayload),

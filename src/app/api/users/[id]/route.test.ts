@@ -12,10 +12,15 @@ function put(body: unknown) { return new NextRequest("https://example.com/api/us
 describe("user detail security", () => {
   beforeEach(() => { vi.clearAllMocks(); mocks.admin.mockResolvedValue({ ok: true, user: { id: "admin", is_admin: true } }); mocks.guard.mockResolvedValue(undefined); });
   it("rejects unknown fields", async () => { expect((await PUT(put({ password_hash: "secret" }), params)).status).toBe(400); });
-  it("rejects self-ban and last-admin demotion through the shared guard", async () => {
-    mocks.guard.mockRejectedValueOnce(ApiError.forbidden("Cannot ban or demote your own administrator account")).mockRejectedValueOnce(ApiError.forbidden("Refusing to ban or demote the last active administrator"));
-    expect((await PUT(put({ is_banned: true }), params)).status).toBe(403);
+  it("rejects last-admin self-demotion through the shared guard", async () => {
+    mocks.guard.mockRejectedValueOnce(ApiError.forbidden("Refusing to ban or demote the last active administrator"));
     expect((await PUT(put({ is_admin: false }), params)).status).toBe(403);
+    expect(mocks.guard).toHaveBeenCalledWith("admin", "target", { is_admin: false });
+  });
+  it.each([{ plan: "pro" }, { is_banned: true }, { is_banned: false }])("rejects %j so ban/plan use the atomic RPC routes", async (body) => {
+    expect((await PUT(put(body), params)).status).toBe(400);
+    expect(mocks.guard).not.toHaveBeenCalled();
+    expect(mocks.from).not.toHaveBeenCalled();
   });
   it("uses a projection that excludes password_hash", async () => {
     const selections: string[] = [];

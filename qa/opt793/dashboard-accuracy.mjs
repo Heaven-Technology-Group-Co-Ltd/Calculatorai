@@ -323,7 +323,7 @@ try {
   pg(...conn, "-d", "opt075_test", "-f", "tests/bootstrap.sql");
   const synthetic = join(root, "qa", "opt793", "synthetic.sql");
   if (mode === "upgrade") pg(...conn, "-d", "opt075_test", "-f", synthetic);
-  for (const name of ["019_discord_webhook_name.sql", "020_stripe_event_leases.sql", "021_atomic_stripe.sql", "022_payment_cutover.sql", "023_site_settings_updated_by.sql", "023_site_settings_updated_by.sql", "024_admin_mutation_atomicity.sql"]) {
+  for (const name of ["019_discord_webhook_name.sql", "020_stripe_event_leases.sql", "021_atomic_stripe.sql", "022_payment_cutover.sql", "023_site_settings_updated_by.sql", "023_site_settings_updated_by.sql", "024_admin_mutation_atomicity.sql", "025_service_role_grants.sql"]) {
     pg(...conn, "-d", "opt075_test", "-f", join(root, "supabase", "migrations", name));
   }
   if (mode === "fresh") pg(...conn, "-d", "opt075_test", "-f", synthetic);
@@ -331,7 +331,7 @@ try {
   assert.equal(db("SELECT count(*) FROM public.users"), "8");
   assert.equal(db("SELECT count(*) FROM public.payments"), "9");
   assert.equal(db("SELECT count(*) FROM public.refunds"), "6");
-  ok("disposable PG17 + migrations 001-024 (" + mode + ") + 023 replay + synthetic rows");
+  ok("disposable PG17 + migrations 001-025 (" + mode + ") + 023 replay + synthetic rows");
 
   const restBase = "http://127.0.0.1:" + restPort;
   rest = spawn(postgrestBin, [], { cwd: work, windowsHide: true, stdio: ["ignore", "ignore", "pipe"], env: { ...baseEnv, PATH: bin + ";" + process.env.PATH, PGRST_SERVER_HOST: "127.0.0.1", PGRST_SERVER_PORT: restPort, PGRST_DB_URI: "postgres://opt076:" + qaPassword + "@127.0.0.1:" + pgPort + "/opt075_test", PGRST_DB_ANON_ROLE: "anon", PGRST_DB_SCHEMAS: "public", PGRST_DB_CONFIG: "false", PGRST_JWT_SECRET: secret, PGRST_DB_POOL: "4", PGRST_LOG_LEVEL: "error" } });

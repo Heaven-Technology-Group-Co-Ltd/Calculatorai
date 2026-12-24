@@ -11,6 +11,14 @@ type SignInContext = {
   headers?: Headers;
 };
 
+type SessionCreateContext = {
+  path?: string;
+};
+
+type CreatedSession = {
+  userId?: unknown;
+};
+
 // bcrypt compare against a runtime-generated dummy hash runs when the email is
 // unknown, so an early rejection cannot be timed to enumerate addresses (a real
 // compare costs ~100ms at cost 12; skipping it is measurable).
@@ -38,9 +46,12 @@ export const credentialSignInMiddleware = createAuthMiddleware(async ({ path, bo
 });
 
 /**
- * Runs before better-auth processes [/sign-in/email]. Returns `true` to let the
- * request continue, or an APIError whose message is the app's existing
- * ban/unverified credential so the login UI keeps its exact copy.
+ * Runs before better-auth processes [/sign-in/email]. Applies the login rate
+ * limits and fails closed when the account lookup is unavailable. It never
+ * reveals ban or verification state: banned and unverified accounts reach the
+ * password check like everyone else, so a wrong password and an unknown address
+ * get the same generic refusal and state cannot be enumerated without the
+ * password.
  */
 export async function credentialSignInGuard(context: SignInContext): Promise<true | APIError> {
   if (context.path !== "/sign-in/email") return true;
@@ -67,9 +78,33 @@ export async function credentialSignInGuard(context: SignInContext): Promise<tru
   }
   if (error) throw new APIError("SERVICE_UNAVAILABLE", { message: "Sign-in is temporarily unavailable" });
   if (!user) return true;
+  return true;
+}
+
+/**
+ * Better Auth `databaseHooks.session.create.before` for [/sign-in/email].
+ * Runs only after Better Auth verified the submitted password, so account
+ * state is reported at the point where the caller already knows the password.
+ * Throwing here prevents the session row and cookie from being created.
+ */
+export async function credentialSessionCreateGuard(
+  session: CreatedSession,
+  context: SessionCreateContext | null,
+): Promise<boolean> {
+  if (context?.path !== "/sign-in/email") return true;
+  const userId = typeof session.userId === "string" ? session.userId : "";
+  if (!userId) return true;
+
+  const { data: rows, error } = await getSupabaseAdmin().from("users")
+    .select("email_verified, is_banned")
+    .eq("id", userId)
+    .limit(1);
+  if (error) throw new APIError("SERVICE_UNAVAILABLE", { message: "Sign-in is temporarily unavailable" });
+  const user = Array.isArray(rows) ? rows[0] : null;
+  if (!user) return true;
 
   // Ban wins over verification so a banned unverified account cannot probe state.
-  if (user.is_banned === true) return new APIError("FORBIDDEN", { message: "USER_BANNED" });
-  if (!user.email_verified) return new APIError("FORBIDDEN", { message: "EMAIL_UNVERIFIED" });
+  if (user.is_banned === true) throw new APIError("FORBIDDEN", { message: "USER_BANNED" });
+  if (!user.email_verified) throw new APIError("FORBIDDEN", { message: "EMAIL_UNVERIFIED" });
   return true;
 }
