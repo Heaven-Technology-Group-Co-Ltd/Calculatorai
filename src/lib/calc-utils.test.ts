@@ -130,6 +130,64 @@ describe("formula field errors", () => {
   });
 });
 
+describe("F-04/F-06 geometry, physics, and math guards", () => {
+  const fx = {
+    "geo_sq": { ok: { s: "7" }, bad: [{ s: "-1" }, { s: "0-2" }] },
+    "geo_rect": { ok: { l: "7", w: "3" }, bad: [{ l: "7", w: "-1" }, { l: "-1", w: "3" }] },
+    "geo_rect_perim": { ok: { l: "7", w: "3" }, bad: [{ l: "-1" }, { w: "-1" }] },
+    "geo_tri": { ok: { b: "6", h: "4" }, bad: [{ h: "-1" }, { b: "-6" }] },
+    "geo_circle": { ok: { r: "2" }, bad: [{ r: "-1" }] },
+    "geo_circ_perim": { ok: { r: "2" }, bad: [{ r: "-1" }] },
+    "geo_cube_vol": { ok: { s: "3" }, bad: [{ s: "-1" }] },
+    "pyth_c": { ok: { a: "3", b: "4" }, bad: [{ a: "-3" }, { b: "-4" }] },
+    "ce_euler_buckling": { ok: { e: "4", i: "1", le: "2" }, bad: [{ le: "-2" }, { e: "-4" }, { i: "-1" }] },
+    "ce_concrete_mix": { ok: { wc: "0.5", cement: "100", fa_ratio: "2", ca_ratio: "3" }, bad: [{ wc: "-0.5" }, { cement: "-1" }, { fa_ratio: "-1" }, { ca_ratio: "-1" }] },
+    "ce_moment_inertia": { ok: { b: "2", h: "3" }, bad: [{ h: "-3" }, { b: "-2" }] },
+    "ae_lift": { ok: { rho: "2", v: "10", S: "3", CL: "0.5" }, bad: [{ rho: "-2" }, { rho: "0" }, { v: "-1" }, { S: "-1" }] },
+    "che_reynolds": { ok: { rho: "1000", v: "2", D: "0.1", mu: "0.001" }, bad: [{ rho: "-1000" }, { mu: "0" }, { v: "-2" }] },
+    "me_stress_strain": { ok: { F: "-500", A: "2" }, bad: [{ A: "0" }, { A: "-1" }] },
+    "ee_ohms_law": { ok: { I: "2", R: "3" }, bad: [{ R: "-3" }] },
+    "cs_binary_search": { ok: { n: "8" }, bad: [{ n: "-8" }] },
+    "ch_molarity": { ok: { mol: "2", L: "4" }, bad: [{ mol: "-2" }, { L: "-4" }] },
+    "env_dilution": { ok: { C1: "2", V1: "3", C2: "1" }, bad: [{ C1: "-2" }, { V1: "-3" }, { C2: "-1" }] },
+    "ed_gpa": { ok: { totalGP: "18", totalCredits: "6" }, bad: [{ totalCredits: "-1" }, { totalGP: "-1" }, { totalGP: "90", totalCredits: "6" }] },
+  } as const;
+  for (const [id, spec] of Object.entries(fx)) {
+    it(`accepts a valid input and rejects out-of-domain inputs for ${id}`, () => {
+      expect(parseOf(id, spec.ok as Record<string, string>)).toMatchObject({ error: null });
+      for (const bad of spec.bad) {
+        const result = parseOf(id, bad as Record<string, string>);
+        expect(result.error, `${id} ${JSON.stringify(bad)}`).toBe(ERR.invalidInput);
+      }
+    });
+  }
+
+  it("accepts zero dimensions as degenerate but non-negative", () => {
+    expect(parseOf("geo_sq", { s: "0" })).toMatchObject({ parsed: { s: 0 }, error: null });
+  });
+
+  it("derivative of a constant is 0 even at x = 0", () => {
+    expect(getFormulaById("deriv_power")!.fn({ c: 2, n: 0, x: 0 })).toBe(0);
+    expect(getFormulaById("deriv_power")!.fn({ c: 2, n: 3, x: 2 })).toBe(24);
+  });
+
+  it("tan near 90 degrees stays finite and is undefined only at the pole", () => {
+    const near = getFormulaById("trig_sin")!.fn({ deg: 89.99999999999 }) as Record<string, number>;
+    expect(Number.isFinite(near.tan)).toBe(true);
+    for (const deg of [90, 270, -90, 450]) {
+      const pole = getFormulaById("trig_sin")!.fn({ deg }) as Record<string, number>;
+      expect(Number.isNaN(pole.tan), `deg ${deg}`).toBe(true);
+    }
+  });
+
+  it("keeps directional force and loss-making ROI valid", () => {
+    expect(parseOf("ph_newton2", { m: "2", a: "-3" })).toMatchObject({ error: null });
+    expect(getFormulaById("ph_newton2")!.fn({ m: 2, a: -3 })).toBe(-6);
+    expect(parseOf("ba_roi", { gain: "50", cost: "100" })).toMatchObject({ error: null });
+    expect(getFormulaById("ba_roi")!.fn({ gain: 50, cost: 100 })).toBe(-50);
+  });
+});
+
 describe("F-04/F-05/F-06 per-formula domain guards", () => {
   const fx = {
     "biz_compound_interest": { ok: { p: "1000", r: "10", n: "1", t: "2" }, bad: [{ n: "-1" }, { p: "-1" }, { t: "-1" }] },
