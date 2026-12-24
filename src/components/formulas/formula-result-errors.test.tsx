@@ -117,4 +117,31 @@ describe("FormulaCard finite result errors", () => {
     expect(JSON.stringify(alert.props.children)).toContain("Div by 0");
     expect(state.results).toEqual([]);
   });
+
+  it("saves every named result and unit for a multi-result formula", () => {
+    const card = openCard("trig_sin");
+    card.submit({ deg: "30" });
+    expect(state.results).toHaveLength(1);
+    expect(state.results[0].result).toBe("0.5");
+    expect(state.results[0].results).toEqual([
+      { key: "sin", label: "sin θ", value: "0.5", unit: "" },
+      { key: "cos", label: "cos θ", value: "0.866025", unit: "" },
+      { key: "tan", label: "tan θ", value: "0.57735", unit: "" },
+    ]);
+  });
+
+  it("carries the formula unit to every result of Bernoulli", () => {
+    const card = openCard("ce_bernoulli");
+    card.submit({ p1: "0", v1: "0", z1: "0", p2: "0", v2: "0", z2: "0", rho: "1000" });
+    const results = state.results[0].results ?? [];
+    expect(results.map((entry) => entry.key)).toEqual(["totalHead1", "totalHead2"]);
+    expect(results.every((entry) => entry.unit === "m")).toBe(true);
+  });
+
+  it("shows the NPV scope note that the calculation sums Years 1-3 only", () => {
+    const card = openCard("biz_npv");
+    const tree = card.submit({ c0: "1000", r: "10", c1: "1100", c2: "0", c3: "0" });
+    const scope = find(tree, (element) => element.props["data-testid"] === "formula-scope");
+    expect(JSON.stringify(scope.props.children)).toContain("3 periods");
+  });
 });

@@ -141,6 +141,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+.itemResults {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.itemResultPair {
+  overflow-wrap: anywhere;
+}
+
 .itemTime {
   font-size: var(--fs-xs);
   color: var(--text-secondary);

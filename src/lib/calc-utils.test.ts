@@ -56,6 +56,19 @@ describe("formatNum", () => {
   it("negative Infinity keeps its sign instead of rendering as Infinity", () => {
     expect(formatNum(-Infinity)).toBe("-Infinity");
   });
+
+  it.each([
+    [1e-8, "1e-8"],
+    [-1e-8, "-1e-8"],
+    [0.0001 ** 2, "1e-8"],
+    [5e-7, "5e-7"],
+    [0, "0"],
+    [-0, "0"],
+    [0.001, "0.001"],
+    [1234.5, "1,234.5"],
+  ])("formats %s as %j without rounding to zero", (value, expected) => {
+    expect(formatNum(value)).toBe(expected);
+  });
 });
 
 describe("F-01 parser grammar", () => {

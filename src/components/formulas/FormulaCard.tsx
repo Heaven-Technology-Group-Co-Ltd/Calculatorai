@@ -23,7 +23,7 @@ import {
   Box,
   type LucideIcon,
 } from "lucide-react";
-import type { FormulaDef, FormulaResult } from "@/types/formulas";
+import type { FormulaDef, FormulaResult, FormulaResultEntry } from "@/types/formulas";
 import type { Lang } from "@/types/locale";
 import { formatNum, resultFault, validateInputs } from "@/lib/calc-utils";
 import { uiTranslations } from "@/lib/translations";
@@ -100,6 +100,15 @@ function computeOutcome(formula: FormulaDef, lang: Lang, parsed: Record<string, 
   if (fault === "outOfRange") return { kind: "error", message: uiTranslations.outOfRange[lang] };
   if (typeof res === "object" && res !== null) return { kind: "multi", values: res };
   return { kind: "single", value: res };
+}
+
+function resultEntries(formula: FormulaDef, lang: Lang, values: Record<string, number>): FormulaResultEntry[] {
+  return Object.entries(values).map(([key, value]) => ({
+    key,
+    label: formula.resultLabels?.[key]?.[lang] ?? key,
+    value: formatNum(value),
+    unit: formula.unit,
+  }));
 }
 
 /* ─── Component ─── */
@@ -192,12 +201,14 @@ function FormulaCardInner({
       setError(null);
       setResult(outcome.kind === "single" ? formatted : null);
       setMultiResult(outcome.kind === "multi" ? outcome.values : null);
+      const results = outcome.kind === "multi" ? resultEntries(formula, lang, outcome.values) : undefined;
       onResult?.({
         calcId: formula.id,
         calcTitle: formula.title[lang],
         inputs: validation.rawSaved,
         result: formatted,
         unit: formula.unit,
+        ...(results ? { results } : {}),
       });
     } catch {
       showError(uiTranslations.calcError[lang], []);
@@ -293,6 +304,10 @@ function FormulaCardInner({
             className={styles.expandedFormula}
           >
             <div className={styles.divider} />
+
+            {formula.scope && (
+              <p className={styles.scopeNote} data-testid="formula-scope">{formula.scope[lang]}</p>
+            )}
 
             <form className={styles.content} onSubmit={(event) => {
               event.preventDefault();

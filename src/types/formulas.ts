@@ -36,6 +36,13 @@ export type FormulaFn = (
   v: Record<string, number>,
 ) => number | Record<string, number>;
 
+export interface FormulaResultEntry {
+  key: string;
+  label: string;
+  value: string;
+  unit: string;
+}
+
 export interface FormulaDef {
   id: string;
   level: "elementary" | "middleSchool" | "highSchool" | "university";
@@ -44,6 +51,8 @@ export interface FormulaDef {
   icon: string;
   title: Translation;
   fStr: string;
+  /** Scope/precision note shown with the formula, e.g. number of cash-flow periods. */
+  scope?: Translation;
   vars: CalcVar[];
   unit: string;
   fn: FormulaFn;
@@ -67,4 +76,6 @@ export interface FormulaResult {
   inputs: Record<string, string>;
   result: string;
   unit: string;
+  /** All results for multi-result formulas; absent for single-result entries and legacy rows. */
+  results?: FormulaResultEntry[];
 }

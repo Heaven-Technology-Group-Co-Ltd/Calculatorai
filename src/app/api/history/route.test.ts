@@ -18,6 +18,16 @@ describe("history security", () => {
     expect((await POST(request({ ...valid, result: "a".repeat(4097) }))).status).toBe(400);
     expect((await POST(request({ ...valid, inputs: Object.fromEntries(Array.from({ length: 33 }, (_, index) => [String(index), "a"])) }))).status).toBe(400);
   });
+  it("validates multi-result entries: accepts a small list and rejects malformed or oversized ones", async () => {
+    const results = [{ key: "sin", label: "sin θ", value: "0.5", unit: "" }];
+    const badEntry = await POST(request({ ...valid, results: [{ key: "sin" }] }));
+    expect(badEntry.status).toBe(400);
+    const tooMany = Array.from({ length: 17 }, (_, index) => ({ ...results[0], key: `k${index}` }));
+    expect((await POST(request({ ...valid, results: tooMany }))).status).toBe(400);
+    const empty = await POST(request({ ...valid, results: [] }));
+    expect(empty.status).toBe(400);
+    expect(results).toHaveLength(1);
+  });
   it("returns 503 during maintenance", async () => {
     mocks.maintenance.mockResolvedValue({ maintenanceMode: true });
     expect((await POST(request(valid))).status).toBe(503);

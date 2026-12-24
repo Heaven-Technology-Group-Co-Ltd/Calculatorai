@@ -212,4 +212,32 @@ describe("HistorySidebar accessibility & action isolation (D-2)", () => {
     expect(html).toContain("Reload history");
     expect(html).toContain("Remove temporary result from this page");
   });
+  it("renders every named result of a multi-result history entry", () => {
+    const props = makeProps();
+    const multi = {
+      ...sampleItem,
+      id: "hist-multi",
+      calcId: "trig_sin",
+      calcTitle: "Trigonometry",
+      result: "0.5",
+      results: [
+        { key: "sin", label: "sin θ", value: "0.5", unit: "" },
+        { key: "cos", label: "cos θ", value: "0.866025", unit: "" },
+        { key: "tan", label: "tan θ", value: "0.57735", unit: "" },
+      ],
+    };
+    const html = renderToStaticMarkup(React.createElement(HistorySidebar, {
+      ...props, state: { ...props.state, history: [multi] },
+    }));
+    expect(html).toContain("sin θ: 0.5");
+    expect(html).toContain("cos θ: 0.866025");
+    expect(html).toContain("tan θ: 0.57735");
+    expect(html).not.toMatch(/>0\.5</);
+  });
+  it("renders legacy single-result entries unchanged", () => {
+    const props = makeProps();
+    const html = renderToStaticMarkup(React.createElement(HistorySidebar, props));
+    expect(html).toContain("hs-item-result");
+    expect(html).toContain("x = 2, -3");
+  });
 });

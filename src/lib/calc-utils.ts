@@ -4,10 +4,15 @@ const DECIMAL_PATTERN = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i;
 const TIMES_POWER_TEN_PATTERN = /^([+-]?(?:\d+(?:\.\d+)?|\.\d+))[xX×*]10\^([+-]?\d+)$/;
 const POWER_TEN_PATTERN = /^([+-]?)10\^([+-]?\d+)$/;
 
+const TINY_THRESHOLD = 1e-6;
+
 export function formatNum(n: number): string {
   if (Number.isNaN(n)) return "—";
   if (!Number.isFinite(n)) return n < 0 ? "-Infinity" : "Infinity";
+  if (n === 0) return "0";
   const p = Number.parseFloat(n.toPrecision(10));
+  if (p === 0) return "0";
+  if (Math.abs(p) < TINY_THRESHOLD) return p.toExponential();
   if (Number.isInteger(p)) return p.toLocaleString("en-US");
   return p.toLocaleString("en-US", {
     minimumFractionDigits: 0,

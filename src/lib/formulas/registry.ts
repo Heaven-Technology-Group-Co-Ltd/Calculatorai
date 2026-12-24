@@ -246,7 +246,14 @@ const registeredFormulas: FormulaDef[] = [
     cat: { th: "การลงทุน", en: "Investment", jp: "投資", ch: "投资", ko: "투자" },
     subject: "investment", icon: "fa-chart-line",
     title: { th: "มูลค่าปัจจุบันสุทธิ (NPV)", en: "Net Present Value (NPV)", jp: "正味現在価値 (NPV)", ch: "净现值 (NPV)", ko: "순현재가치 (NPV)" },
-    fStr: "NPV = Σ [Cₜ / (1 + r)ᵗ] − C₀",
+    fStr: "NPV = C₁/(1+r) + C₂/(1+r)² + C₃/(1+r)³ − C₀",
+    scope: {
+      th: "คำนวณกระแสเงินสด 3 งวด (ปี 1–3) เท่านั้น ไม่รองรับกระแสเกิน 3 ปี",
+      en: "Sums cash flows for 3 periods (Years 1–3) only; flows beyond Year 3 are not included.",
+      jp: "キャッシュフロー3期間（1〜3年目）のみを合計します。4年目以降は含まれません。",
+      ch: "仅汇总 3 期现金流（第 1–3 年）；不包含第 3 年之后的现金流。",
+      ko: "현금흐름 3개 기간(1~3년)만 합산합니다. 3년 이후 흐름은 포함되지 않습니다.",
+    },
     vars: [
       { id: "c0", label: { th: "เงินลงทุนเริ่มต้น (C₀)", en: "Initial Investment (C₀)", jp: "初期投資 (C₀)", ch: "初始投资 (C₀)", ko: "초기 투자액 (C₀)" } },
       { id: "r", label: { th: "อัตราคิดลด (r%)", en: "Discount Rate (r%)", jp: "割引率 (r%)", ch: "折现率 (r%)", ko: "할인율 (r%)" }, u: "%" },
@@ -656,7 +663,14 @@ const registeredFormulas: FormulaDef[] = [
     cat: { th: "การลงทุน", en: "Investment", jp: "投資", ch: "投资", ko: "투자" },
     subject: "investment_fi", icon: "fa-dollar-sign",
     title: { th: "มูลค่าปัจจุบันสุทธิ", en: "Net Present Value", jp: "正味現在価値", ch: "净现值", ko: "순현재가치" },
-    fStr: "NPV = Σ[Ct / (1+r)^t] - C₀",
+    fStr: "NPV = Ct / (1+r)^t − C₀",
+    scope: {
+      th: "คำนวณกระแสเงินสดเดียวที่ปี t เท่านั้น (รุ่นย้อนหลังสำหรับคืนประวัติ)",
+      en: "Single cash flow at year t only (legacy lookup kept for history restore).",
+      jp: "年 t の単一キャッシュフローのみ（履歴復元用の旧式）。",
+      ch: "仅计算第 t 年的单笔现金流（用于历史恢复的旧版）",
+      ko: "t년의 단일 현금흐름만 계산합니다(기록 복원용 레거시).",
+    },
     vars: [
       { id: "Ct", label: { th: "กระแสเงินสด (Ct)", en: "Cash Flow (Ct)", jp: "キャッシュフロー (Ct)", ch: "现金流 (Ct)", ko: "현금흐름 (Ct)" } },
       { id: "r", label: { th: "อัตราคิดลด (r%)", en: "Discount Rate (r%)", jp: "割引率 (r%)", ch: "折现率 (r%)", ko: "할인율 (r%)" }, u: "%" },

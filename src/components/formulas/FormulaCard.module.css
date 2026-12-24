@@ -183,6 +183,13 @@
 }
 
 /* ── Multi Result Grid ── */
+.scopeNote {
+  margin: 0 var(--space-16);
+  font-size: var(--fs-xs);
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
 .multiResult {
   margin-top: var(--space-12);
   display: grid;

@@ -1,5 +1,5 @@
 import { apiGet, apiPost, apiDelete } from "@/lib/api-client";
-import { decodeHistoryExpression } from "@/lib/history-payload";
+import { decodeHistoryExpression, type HistoryResultEntry } from "@/lib/history-payload";
 
 export type HistoryScope = "checking" | "tab" | `account:${string}`;
 type SaveStatus = "pending" | "unconfirmed";
@@ -11,6 +11,7 @@ export interface HistoryItem {
   inputs: Record<string, string>;
   result: string;
   unit: string;
+  results?: HistoryResultEntry[];
   ts: number;
   saveStatus?: SaveStatus;
 }
@@ -47,7 +48,7 @@ async function historyRequest<T>(request: (signal: AbortSignal) => Promise<T>): 
 function mapApiRow(row: Record<string, unknown>): HistoryItem {
   if (!row || typeof row !== "object" || row.id == null) throw new Error("Invalid history entry");
   const decoded = decodeHistoryExpression(row.expression);
-  return {
+  const mapped: HistoryItem = {
     id: String(row.id),
     calcId: decoded?.calcId ?? "",
     calcTitle: decoded?.calcTitle ?? String(row.expression ?? ""),
@@ -56,6 +57,8 @@ function mapApiRow(row: Record<string, unknown>): HistoryItem {
     unit: decoded?.unit ?? "",
     ts: new Date(String(row.timestamp)).getTime(),
   };
+  if (decoded?.results?.length) mapped.results = decoded.results;
+  return mapped;
 }
 
 function mergeRows(...lists: HistoryItem[][]) {

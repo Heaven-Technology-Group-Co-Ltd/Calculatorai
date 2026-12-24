@@ -10,6 +10,21 @@ export interface HistoryPayload {
   inputs: Record<string, string>;
   result: string;
   unit: string;
+  results?: HistoryResultEntry[];
+}
+
+export interface HistoryResultEntry {
+  key: string;
+  label: string;
+  value: string;
+  unit: string;
+}
+
+function isResultEntry(value: unknown): value is HistoryResultEntry {
+  if (typeof value !== "object" || value === null) return false;
+  const entry = value as Record<string, unknown>;
+  return typeof entry.key === "string" && typeof entry.label === "string"
+    && typeof entry.value === "string" && typeof entry.unit === "string";
 }
 
 export function encodeHistoryPayload(p: HistoryPayload): string {
@@ -36,13 +51,17 @@ export function decodeHistoryExpression(raw: unknown): HistoryPayload | null {
     for (const value of Object.values(inputs)) {
       if (typeof value !== "string") return null;
     }
-    return {
+    const payload: HistoryPayload = {
       calcId: obj.calcId,
       calcTitle: obj.calcTitle,
       inputs: inputs as Record<string, string>,
       result: obj.result,
       unit: obj.unit,
     };
+    if (Array.isArray(obj.results) && obj.results.length > 0 && obj.results.every(isResultEntry)) {
+      payload.results = obj.results;
+    }
+    return payload;
   } catch {
     return null;
   }
