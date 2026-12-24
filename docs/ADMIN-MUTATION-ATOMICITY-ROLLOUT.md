@@ -1,27 +1,57 @@
 # Admin mutation atomicity rollout (migration 024)
 
-OPT-07.9.7. `supabase/migrations/024_admin_mutation_atomicity.sql` adds four SECURITY INVOKER RPCs whose table writes and `admin_audit_log` insert share one transaction: `admin_ban_user`, `admin_unban_user`, `admin_change_plan`, `admin_save_settings`. EXECUTE is revoked from PUBLIC/anon/authenticated and granted only to service_role. The migration ends with `NOTIFY pgrst, 'reload schema'`.
+OPT-07.9.7–07.9.9. `supabase/migrations/024_admin_mutation_atomicity.sql` adds four SECURITY INVOKER RPCs whose table writes and `admin_audit_log` insert share one transaction: `admin_ban_user`, `admin_unban_user`, `admin_change_plan`, `admin_save_settings`. EXECUTE is revoked from PUBLIC/anon/authenticated and granted only to service_role. The migration ends with `NOTIFY pgrst, 'reload schema'`.
 
 Deploy the API routes and migration together: the routes now call these RPCs and do not fall back to table writes.
 
-## Pre-deploy checklist (hosted)
+## Staging deploy steps
 
 1. Confirm migration 023 is applied (`site_settings.updated_by` exists) and record the current schema migration list.
 2. Confirm `service_role` owns the tables the RPCs write (`users`, `ba_sessions`, `user_session_revocations`, `subscriptions`, `site_settings`, `admin_audit_log`) and can INSERT `admin_audit_log`; otherwise every call rolls back.
-3. Apply 024 on staging first; re-running it is idempotent (CREATE OR REPLACE, REVOKE/GRANT).
+3. Apply 024 on staging; re-running it is idempotent (CREATE OR REPLACE, REVOKE/GRANT).
 4. Verify PostgREST reloads and exposes the four functions; check `has_function_privilege('anon', ..., 'EXECUTE')` and `authenticated` are false, `service_role` true.
-5. Smoke on staging: change plan, ban with reason, unban, save both general settings; confirm DB rows, one `admin_audit_log` row each, and dashboard toast/row refresh.
-6. Negative smoke on staging: call each RPC with the anon/authenticated role (must be denied) and with an invalid plan/empty settings array (must fail 422/400 without writes).
-7. Apply to production in a low-traffic window. Additive only; rollback is dropping the four functions and reverting the routes to the previous commit.
-8. Post-deploy: repeat the four UI mutations once on a test account pair, then confirm no unexpected 500s on `/api/users/[id]/ban`, `/api/users/[id]/unban`, `/api/users/[id]/plan`, `/api/settings`.
+5. Deploy the matching application build.
 
-## Local verification
+## Staging smoke test (synthetic/test account pair only)
 
-Disposable loopback PG17 + PostgREST 16.8 + Chromium only; no hosted credentials.
+Positive — through the admin UI:
+
+| Flow | Expect |
+| --- | --- |
+| Change plan to pro | `users.plan=pro`, active subscription `pro/1200`, one `change_plan` audit row, toast + row updated |
+| Ban with reason | `is_banned=true`, reason stored, `user_session_revocations` row, one `ban_user` audit row, row shows Banned |
+| Unban | flags cleared, revocation removed, one `unban_user` audit row, row shows Active |
+| Save general settings | both `site_name` and `description` rows, two `update_setting` audit rows, API reread matches |
+
+Negative:
+
+- Call each RPC directly with the anon/authenticated role → denied (`42501`), no DB change.
+- `/api/users/[id]/plan` with an invalid plan → 422; RPC with invalid plan → `22023`; no user/subscription/audit write.
+- Fake audit failure is covered locally only (trigger injection); staging can skip it if the RPC body is unchanged.
+
+## Production rollout
+
+Apply 024 in a low-traffic window after staging passes. Additive only. Post-deploy: repeat the four UI mutations once on a test account pair, then confirm no unexpected 500s on `/api/users/[id]/ban`, `/api/users/[id]/unban`, `/api/users/[id]/plan`, `/api/settings`.
+
+## Rollback plan
+
+1. Revert the application build to the commit before the routes changed (`fb20764`).
+2. `DROP FUNCTION public.admin_ban_user(text, uuid, text), public.admin_unban_user(text, uuid), public.admin_change_plan(text, uuid, text, integer), public.admin_save_settings(text, jsonb);`
+3. `NOTIFY pgrst, 'reload schema';`
+4. No data backfill needed: 024 creates no tables and changes no rows.
+
+## Local verification (disposable loopback PG17 + PostgREST 16.8 + Chromium; no hosted credentials)
 
 ```sh
 node qa/opt797/admin-atomicity.mjs
-OPT795_MODE=fresh P52_REPORTING_RPC=false P53_ADMIN_STATE_RPC=false node qa/opt793/dashboard-accuracy.mjs
+OPT795_MODE=fresh   P52_REPORTING_RPC=false P53_ADMIN_STATE_RPC=false node qa/opt793/dashboard-accuracy.mjs
+OPT795_MODE=upgrade P52_REPORTING_RPC=false P53_ADMIN_STATE_RPC=false node qa/opt793/dashboard-accuracy.mjs
+node qa/opt794/dashboard-ranges.mjs
+OPT794_REPORTING_RPC=true node qa/opt794/dashboard-ranges.mjs
+pnpm test && pnpm type-check && pnpm lint && pnpm run build
 ```
 
-`qa/opt797/admin-atomicity.mjs` installs a BEFORE INSERT trigger on `admin_audit_log` that raises after the RPC's table writes have run, drives all four flows through the admin UI, and asserts a 500 plus visible error with users/subscriptions/revocations/site_settings/audit unchanged; it then removes the fault and retries each flow. It also seeds a baseline `description` setting so the settings rollback compares both keys directly, verifies anon and authenticated get 42501 `permission denied` on all four RPCs, and checks an invalid plan is rejected 422 by the route and 22023 by the RPC with no write. `qa/opt793/dashboard-accuracy.mjs` and `qa/opt794/dashboard-ranges.mjs` both apply migration 024.
+Last recorded results: `qa/opt797` 13 PASS; `qa/opt793` 22 PASS fresh and 22 PASS upgrade; `qa/opt794` 15 PASS with `P52_REPORTING_RPC=false` and 15 PASS with `true`; Vitest 105 files, 701 passed / 8 skipped (709); type-check, lint (0 errors) and build exit 0; `git diff --check` clean.
+
+- `qa/opt797/admin-atomicity.mjs` installs a BEFORE INSERT trigger on `admin_audit_log` that raises after the RPC's table writes have run, drives all four flows through the admin UI, and asserts a 500 plus visible error with users/subscriptions/revocations/site_settings/audit unchanged; it then removes the fault and retries each flow. It seeds a baseline `description` setting so the settings rollback compares both keys, verifies anon and authenticated get 42501 `permission denied` on all four RPCs, and checks an invalid plan is rejected 422 by the route and 22023 by the RPC with no write.
+- `qa/opt793/dashboard-accuracy.mjs` and `qa/opt794/dashboard-ranges.mjs` both apply migration 024.
