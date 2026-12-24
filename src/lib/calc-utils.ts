@@ -1,8 +1,12 @@
 import { CalcVar } from "@/types/formulas";
 
+const DECIMAL_PATTERN = /^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i;
+const TIMES_POWER_TEN_PATTERN = /^([+-]?(?:\d+(?:\.\d+)?|\.\d+))[xX×*]10\^([+-]?\d+)$/;
+const POWER_TEN_PATTERN = /^([+-]?)10\^([+-]?\d+)$/;
+
 export function formatNum(n: number): string {
   if (Number.isNaN(n)) return "—";
-  if (!Number.isFinite(n)) return "Infinity";
+  if (!Number.isFinite(n)) return n < 0 ? "-Infinity" : "Infinity";
   const p = Number.parseFloat(n.toPrecision(10));
   if (Number.isInteger(p)) return p.toLocaleString("en-US");
   return p.toLocaleString("en-US", {
@@ -16,20 +20,28 @@ function resolveCommas(s: string): string {
   if (/^-?\d{1,3}(,\d{3})+$/.test(s)) return s.replace(/,/g, "");
   // Single comma as decimal separator (locales that write 1,5): "1,5" → "1.5".
   if (/^-?\d+,\d+$/.test(s)) return s.replace(",", ".");
-  // Any other comma use is unsupported; keeping the comma makes Number() yield NaN
-  // so validateInputs rejects instead of silently guessing a value.
+  // Any other comma use is unsupported: the strict decimal check rejects it
+  // instead of silently guessing a value.
+  return s;
+}
+
+function resolvePowerOfTen(s: string): string {
+  const timesTen = TIMES_POWER_TEN_PATTERN.exec(s);
+  if (timesTen) return `${timesTen[1]}e${timesTen[2]}`;
+  const powerTen = POWER_TEN_PATTERN.exec(s);
+  if (powerTen) return `${powerTen[1]}1e${powerTen[2]}`;
   return s;
 }
 
 export function normalizeInput(raw: string): string {
-  let s = raw.replace(/\s/g, "");
-  s = s.replace(/[−–—]/g, "-");
-  s = resolveCommas(s);
-  s = s.replace(/[xX×*]?10\^/g, "e");
-  s = s.replace(/[xX×*]10/g, "e");
-  // Comma stays in the allowed set on purpose: a comma surviving resolveCommas
-  // must survive this strip so Number() sees it and fails.
-  return s.replace(/[^0-9.,eE+\-]/g, "");
+  const trimmed = raw.trim().replace(/[−–—]/g, "-");
+  return resolvePowerOfTen(resolveCommas(trimmed));
+}
+
+export interface ValidationErrorMessages {
+  invalidInput: string;
+  divByZero: string;
+  outOfRange: string;
 }
 
 export interface ValidationResult {
@@ -39,10 +51,53 @@ export interface ValidationResult {
   invalidFields?: readonly string[];
 }
 
+type InputFault = "invalid" | "overflow";
+
+type ParsedNumber = { value: number } | { fault: InputFault };
+
+function parseDecimal(text: string): ParsedNumber {
+  if (!DECIMAL_PATTERN.test(text)) return { fault: "invalid" };
+  const value = Number(text);
+  if (!Number.isFinite(value)) return { fault: "overflow" };
+  return { value };
+}
+
+function parseFraction(normalized: string, slash: number): ParsedNumber & { zeroDivisor?: true } {
+  const numerator = parseDecimal(normalized.slice(0, slash));
+  if ("fault" in numerator) return numerator;
+  const denominator = parseDecimal(normalized.slice(slash + 1));
+  if ("fault" in denominator) return denominator;
+  if (denominator.value === 0) return { fault: "invalid", zeroDivisor: true };
+  const quotient = numerator.value / denominator.value;
+  if (!Number.isFinite(quotient)) return { fault: "overflow" };
+  return { value: quotient };
+}
+
+function parseInput(raw: string): ParsedNumber & { zeroDivisor?: true } {
+  const normalized = normalizeInput(raw);
+  const slash = normalized.indexOf("/");
+  return slash === -1 ? parseDecimal(normalized) : parseFraction(normalized, slash);
+}
+
+function guardValue(entry: string, parsed: Record<string, number>): number {
+  const diff = /^(\w+)-(\w+)$/.exec(entry);
+  if (diff) return parsed[diff[1]] - parsed[diff[2]];
+  const offset = /^(\w+)\+(\d+(?:\.\d+)?)$/.exec(entry);
+  if (offset) return parsed[offset[1]] + Number(offset[2]);
+  return parsed[entry];
+}
+
+function guardFields(entry: string): string[] {
+  const diff = /^(\w+)-(\w+)$/.exec(entry);
+  if (diff) return [diff[1], diff[2]];
+  const offset = /^(\w+)\+/.exec(entry);
+  return offset ? [offset[1]] : [entry];
+}
+
 export function validateInputs(
   vars: CalcVar[],
   inputs: Record<string, string>,
-  errorMessages: { invalidInput: string; divByZero: string },
+  errorMessages: ValidationErrorMessages,
   chk?: string[]
 ): ValidationResult {
   const parsed: Record<string, number> = {};
@@ -52,26 +107,32 @@ export function validateInputs(
     const raw = (inputs[v.id] ?? (v.def !== undefined ? String(v.def) : "")).trim();
     rawSaved[v.id] = raw;
 
-    const normalized = normalizeInput(raw);
-    const val = Number(normalized);
-
-    if (normalized === "" || Number.isNaN(val)) {
-      return { parsed: {}, rawSaved: {}, error: errorMessages.invalidInput, invalidFields: [v.id] };
+    const outcome = parseInput(raw);
+    if ("fault" in outcome) {
+      const message = outcome.zeroDivisor
+        ? errorMessages.divByZero
+        : outcome.fault === "overflow" ? errorMessages.outOfRange : errorMessages.invalidInput;
+      return { parsed: {}, rawSaved: {}, error: message, invalidFields: [v.id] };
     }
-    parsed[v.id] = val;
+    parsed[v.id] = outcome.value;
   }
 
   if (chk) {
-    for (const key of chk) {
-      // "a-b" entries guard a difference divisor (e.g. breakeven's p − vc), since
-      // plain var-id entries can only catch a var that is itself 0.
-      const diff = /^(\w+)-(\w+)$/.exec(key);
-      const val = diff ? parsed[diff[1]] - parsed[diff[2]] : parsed[key];
-      if (val === 0) {
-        return { parsed: {}, rawSaved: {}, error: errorMessages.divByZero, invalidFields: diff ? [diff[1], diff[2]] : [key] };
+    for (const entry of chk) {
+      if (guardValue(entry, parsed) === 0) {
+        return { parsed: {}, rawSaved: {}, error: errorMessages.divByZero, invalidFields: guardFields(entry) };
       }
     }
   }
 
   return { parsed, rawSaved, error: null };
+}
+
+export type ResultFault = "outOfRange" | "undefinedResult";
+
+export function resultFault(res: number | Record<string, number>): ResultFault | null {
+  const values = typeof res === "number" ? [res] : Object.values(res);
+  if (values.some(Number.isNaN)) return "undefinedResult";
+  if (values.some((value) => !Number.isFinite(value))) return "outOfRange";
+  return null;
 }

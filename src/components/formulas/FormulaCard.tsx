@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import type { FormulaDef, FormulaResult } from "@/types/formulas";
 import type { Lang } from "@/types/locale";
-import { formatNum, validateInputs } from "@/lib/calc-utils";
+import { formatNum, resultFault, validateInputs } from "@/lib/calc-utils";
 import { uiTranslations } from "@/lib/translations";
 import { departments } from "@/lib/math-data";
 import { levelMeta } from "@/lib/formulas/registry";
@@ -88,6 +88,20 @@ function getDepartmentForSubject(subject?: string): DeptLabel | undefined {
   };
 }
 
+type CalcOutcome =
+  | { kind: "error"; message: string }
+  | { kind: "single"; value: number }
+  | { kind: "multi"; values: Record<string, number> };
+
+function computeOutcome(formula: FormulaDef, lang: Lang, parsed: Record<string, number>): CalcOutcome {
+  const res = formula.fn(parsed);
+  const fault = resultFault(res);
+  if (fault === "undefinedResult") return { kind: "error", message: uiTranslations.undefinedResult[lang] };
+  if (fault === "outOfRange") return { kind: "error", message: uiTranslations.outOfRange[lang] };
+  if (typeof res === "object" && res !== null) return { kind: "multi", values: res };
+  return { kind: "single", value: res };
+}
+
 /* ─── Component ─── */
 interface FormulaCardProps {
   formula: FormulaDef;
@@ -144,6 +158,12 @@ function FormulaCardInner({
     setExpanded((prev) => !prev);
   }, []);
 
+  const showError = useCallback((message: string, fields: readonly string[]) => {
+    setError({ message, fields });
+    setResult(null);
+    setMultiResult(null);
+  }, []);
+
   const handleCalculate = useCallback(() => {
     const validation = validateInputs(
       formula.vars,
@@ -151,52 +171,38 @@ function FormulaCardInner({
       {
         invalidInput: uiTranslations.invalidInput[lang],
         divByZero: uiTranslations.divByZero[lang],
+        outOfRange: uiTranslations.outOfRange[lang],
       },
       formula.chk,
     );
 
     if (validation.error) {
-      setError({ message: validation.error, fields: validation.invalidFields ?? [] });
-      setResult(null);
-      setMultiResult(null);
+      showError(validation.error, validation.invalidFields ?? []);
       return;
     }
 
     try {
-      const res = formula.fn(validation.parsed);
-      setError(null);
-
-      if (typeof res === "object" && res !== null) {
-        setMultiResult(res as Record<string, number>);
-        setResult(null);
-        const firstKey = Object.keys(res)[0];
-        const firstVal = formatNum((res as Record<string, number>)[firstKey]);
-        onResult?.({
-          calcId: formula.id,
-          calcTitle: formula.title[lang],
-          inputs: validation.rawSaved,
-          result: firstVal,
-          unit: formula.unit,
-        });
-      } else {
-        const val = res as number;
-        const formatted = formatNum(val);
-        setResult(formatted);
-        setMultiResult(null);
-        onResult?.({
-          calcId: formula.id,
-          calcTitle: formula.title[lang],
-          inputs: validation.rawSaved,
-          result: formatted,
-          unit: formula.unit,
-        });
+      const outcome = computeOutcome(formula, lang, validation.parsed);
+      if (outcome.kind === "error") {
+        showError(outcome.message, []);
+        return;
       }
+      const first = outcome.kind === "single" ? outcome.value : Object.values(outcome.values)[0];
+      const formatted = formatNum(first);
+      setError(null);
+      setResult(outcome.kind === "single" ? formatted : null);
+      setMultiResult(outcome.kind === "multi" ? outcome.values : null);
+      onResult?.({
+        calcId: formula.id,
+        calcTitle: formula.title[lang],
+        inputs: validation.rawSaved,
+        result: formatted,
+        unit: formula.unit,
+      });
     } catch {
-      setResult(null);
-      setMultiResult(null);
-      setError({ message: uiTranslations.calcError[lang], fields: [] });
+      showError(uiTranslations.calcError[lang], []);
     }
-  }, [formula, inputs, lang, onResult]);
+  }, [formula, inputs, lang, onResult, showError]);
 
   const handleReset = useCallback(() => {
     const init: Record<string, string> = {};

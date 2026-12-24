@@ -161,7 +161,7 @@ const registeredFormulas: FormulaDef[] = [
     fn: (v) => {
       const r = v.deg * (Math.PI / 180);
       const cosV = Math.cos(r);
-      return { sin: Math.sin(r), cos: cosV, tan: Math.abs(cosV) < 1e-12 ? Infinity : Math.tan(r) };
+      return { sin: Math.sin(r), cos: cosV, tan: Math.abs(cosV) < 1e-12 ? NaN : Math.tan(r) };
     },
   },
 
@@ -253,6 +253,7 @@ const registeredFormulas: FormulaDef[] = [
         + (v.c3 / Math.pow(1 + rate, 3))
         - v.c0;
     },
+    chk: ["r+100"],
   },
   {
     id: "biz_elasticity", level: "university",
@@ -267,7 +268,7 @@ const registeredFormulas: FormulaDef[] = [
       { id: "p2", label: { th: "ราคาใหม่ (P₂)", en: "New Price (P₂)", jp: "新しい価格 (P₂)", ch: "新价格 (P₂)", ko: "새 가격 (P₂)" } },
     ],
     unit: "",
-    chk: ["q1", "p1"],
+    chk: ["q1", "p1", "p2-p1"],
     fn: (v) => ((v.q2 - v.q1) / v.q1) / ((v.p2 - v.p1) / v.p1),
   },
   {
@@ -648,6 +649,7 @@ const registeredFormulas: FormulaDef[] = [
     ],
     unit: "",
     fn: (v) => v.Ct / Math.pow(1 + v.r / 100, v.t) - v.C0,
+    chk: ["r+100"],
   },
 
   // 17. political-science — Gini Coefficient
