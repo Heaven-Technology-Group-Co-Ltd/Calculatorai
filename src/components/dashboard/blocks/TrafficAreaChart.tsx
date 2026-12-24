@@ -6,6 +6,7 @@ import { Panel } from "../ui/Panel";
 import { Skeleton } from "../ui/Skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "../ui/ErrorState";
+import { ScopeBadge } from "../ui/ScopeBadge";
 import { useDashboardStats } from "../hooks/useDashboardStats";
 import { useDashboardT } from "../i18n/useDashboardT";
 import styles from "../styles/dashboard-blocks.module.css";
@@ -31,7 +32,10 @@ export function TrafficAreaChart() {
 
   return (
     <Panel padding="md" className={styles.chartPanel}>
-      <h3 className={styles.sectionTitle}>{t("dashboard.chart.traffic")}</h3>
+      <div className={styles.blockHeader}>
+        <h3 className={styles.sectionTitle}>{t("dashboard.chart.traffic")}</h3>
+        <ScopeBadge scope="calendar7" />
+      </div>
       {isLoading ? (
         <Skeleton variant="chart" height={200} />
       ) : (

@@ -466,13 +466,6 @@
 }
 
 /* ── Loading / Error states ── */
-.centerState {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-16);
-  padding: var(--space-48);
-}
 .spinner {
   width: 32px;
   height: 32px;
@@ -480,10 +473,6 @@
   border-top-color: var(--primary);
   border-radius: 50%;
   animation: spin 1s linear infinite;
-}
-.stateText {
-  font-size: var(--fs-3);
-  color: var(--text-secondary);
 }
 .retryBtn {
   display: flex;
@@ -510,4 +499,23 @@
 }
 @media (max-width: 640px) {
   .services { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+.dataNotice {
+  margin: 0 0 var(--space-12);
+  padding: var(--space-12);
+  border: 1px solid var(--warning-border);
+  border-radius: 8px;
+  color: var(--text);
+  background: var(--warning-bg);
+}
+
+.historySummary {
+  margin: 0 0 var(--space-12);
+  color: var(--text-secondary);
+}
+
+.refreshBtn[aria-disabled="true"] {
+  cursor: wait;
+  opacity: .65;
 }

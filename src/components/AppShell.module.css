@@ -46,3 +46,24 @@
   opacity: 0.5;
   cursor: not-allowed;
 }
+
+.historyWarning:not(:empty) {
+  color: var(--warning);
+  margin-block: var(--space-8);
+  font-size: var(--fs-2);
+}
+
+.skipLink {
+  position: fixed;
+  top: var(--space-8);
+  left: var(--space-8);
+  z-index: var(--z-modal);
+  transform: translateY(-150%);
+  padding: var(--space-8) var(--space-12);
+  background: var(--surface);
+  color: var(--text);
+}
+
+.skipLink:focus {
+  transform: none;
+}

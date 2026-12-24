@@ -1,0 +1,8 @@
+name = "calculatorai-qa-p42-readers"
+main = "reader.mjs"
+compatibility_date = "2026-12-02"
+workers_dev = false
+preview_urls = false
+
+[alias]
+"@" = "../../src"

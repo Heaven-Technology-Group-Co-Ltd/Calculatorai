@@ -1,8 +1,12 @@
 name = "calculatorai-staging"
-main = "vinext/server/fetch-handler"
+main = "src/staging.ts"
 compatibility_date = "2026-12-02"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
+preview_urls = false
+
+[triggers]
+crons = ["* * * * *", "17 3 * * *"]
 
 [assets]
 binding = "ASSETS"
@@ -11,6 +15,8 @@ not_found_handling = "none"
 run_worker_first = ["/*", "!/_next/static/*", "!/*/_next/static/*"]
 
 [vars]
+STATUS_SOURCE = "scheduled"
+STATUS_TIMING = "1"
 EMAIL_FROM = "Premium Math Calculator <noreply@calculatorai.click>"
 TRUSTED_IP_HEADER = "cf-connecting-ip"
 NEXT_PUBLIC_APP_URL = "https://calculatorai-staging.fzaza555gg.workers.dev"

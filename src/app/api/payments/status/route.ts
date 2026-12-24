@@ -66,6 +66,7 @@ export async function GET(request: NextRequest) {
       status: checkoutSession.status,
       paymentStatus: checkoutSession.payment_status,
       amountTotal: checkoutSession.amount_total,
+      currency: checkoutSession.currency,
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);

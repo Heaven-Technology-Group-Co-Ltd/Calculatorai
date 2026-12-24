@@ -50,8 +50,13 @@ export function recordCommand(action: string, by: string): void {
 
 let maintenanceCheckedAt = 0;
 
-export async function readMaintenanceState(): Promise<Readonly<SystemState>> {
-  if (Date.now() - maintenanceCheckedAt < 15_000) return getState();
+export async function readMaintenanceState(
+  observe?: (event: "maintenance_hit" | "maintenance_error") => void,
+): Promise<Readonly<SystemState>> {
+  if (Date.now() - maintenanceCheckedAt < 15_000) {
+    observe?.("maintenance_hit");
+    return getState();
+  }
   try {
     const { data: setting, error } = await getSupabaseAdmin().from("site_settings")
       .select("value").eq("key", "maintenance_mode").maybeSingle();
@@ -59,6 +64,7 @@ export async function readMaintenanceState(): Promise<Readonly<SystemState>> {
     state.maintenanceMode = setting?.value === "true";
     maintenanceCheckedAt = Date.now();
   } catch (error) {
+    observe?.("maintenance_error");
     console.error("[Maintenance] Settings read failed:", error);
   }
   return getState();

@@ -14,11 +14,12 @@ export async function GET(request: NextRequest) {
 
     const nowMs = Date.now();
     const sevenDaysAgo = new Date(nowMs - 7 * 86_400_000).toISOString();
-    const [viewsResponse, calculationsResponse] = await Promise.all([
+    const [viewsResponse, calculationsResponse, planRowsResponse] = await Promise.all([
       supabase.from("page_views").select("session_id, created_at").gte("created_at", sevenDaysAgo).order("created_at", { ascending: false }).limit(10000),
-      supabase.from("formula_usage").select("session_id").gte("created_at", sevenDaysAgo).not("session_id", "is", null).order("created_at", { ascending: false }).limit(10000),
+      supabase.from("formula_usage").select("session_id, formula_id").gte("created_at", sevenDaysAgo).order("created_at", { ascending: false }).limit(10000),
+      supabase.from("users").select("plan"),
     ]);
-    if (viewsResponse.error || calculationsResponse.error) throw new Error("Failed to load session analytics");
+    if (viewsResponse.error || calculationsResponse.error || planRowsResponse.error) throw new Error("Failed to load session analytics");
     const sessions = new Map<string, { count: number; first: number; last: number }>();
     let anonymous = 0;
     let activeAnonymous = 0;
@@ -43,12 +44,32 @@ export async function GET(request: NextRequest) {
     const duration = [...sessions.values()].reduce((sum, session) => sum + session.last - session.first, 0);
     const avgSessionDuration = totalSess ? Math.round(duration / totalSess / 1000) : 0;
 
+    const formulaCounts = new Map<string, number>();
+    for (const row of calcSessions) {
+      const id = row.formula_id;
+      if (typeof id !== "string" || !id) continue;
+      formulaCounts.set(id, (formulaCounts.get(id) ?? 0) + 1);
+    }
+    const formulas = Array.from(formulaCounts, ([name, count]) => ({ name, count }))
+      .sort((left, right) => right.count - left.count || (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
+
+    // Plan Breakdown follows the membership plan shown in Users, including free members.
+    const planCounts = new Map<string, number>();
+    for (const row of planRowsResponse.data ?? []) {
+      const plan = typeof row.plan === "string" && row.plan.trim() ? row.plan.trim() : "free";
+      planCounts.set(plan, (planCounts.get(plan) ?? 0) + 1);
+    }
+    const plans = Array.from(planCounts, ([name, value]) => ({ name, value }))
+      .sort((left, right) => right.value - left.value || (left.name < right.name ? -1 : left.name > right.name ? 1 : 0));
+
     return successResponse({
       totalCalculations,
       activeSessions,
       bounceRate,
       conversionRate,
       avgSessionDuration,
+      formulas,
+      plans,
     });
   });
 }

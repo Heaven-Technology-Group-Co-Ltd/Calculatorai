@@ -10,14 +10,14 @@ export function formatUptime(totalSeconds: number): string {
   return `${totalSeconds}s`;
 }
 
-export function formatTime(iso: string | null): string {
+export function formatTime(iso: string | null, lang?: "th" | "en"): string {
   if (!iso) return "—";
-  return new Date(iso).toLocaleString();
+  return new Date(iso).toLocaleString(lang);
 }
 
-export function formatBucketLabel(iso: string, range: Range): string {
+export function formatBucketLabel(iso: string, range: Range, lang: "th" | "en" = "en"): string {
   const d = new Date(iso);
   if (range === "24h") return `${String(d.getHours()).padStart(2, "0")}:00`;
-  if (range === "7d") return d.toLocaleDateString("en-US", { weekday: "short", day: "numeric" });
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  if (range === "7d") return d.toLocaleDateString(lang, { weekday: "short", day: "numeric" });
+  return d.toLocaleDateString(lang, { month: "short", day: "numeric" });
 }

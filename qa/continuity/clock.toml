@@ -1,0 +1,18 @@
+name = "calculatorai-qa-continuity"
+main = "clock.mjs"
+compatibility_date = "2026-12-02"
+compatibility_flags = ["global_fetch_strictly_public"]
+workers_dev = true
+preview_urls = false
+
+[[services]]
+binding = "READERS"
+service = "calculatorai-qa-p42-readers"
+
+[[durable_objects.bindings]]
+name = "CLOCK"
+class_name = "BenchClock"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["BenchClock"]

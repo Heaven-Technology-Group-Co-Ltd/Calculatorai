@@ -100,27 +100,9 @@
   z-index: 0;
   background: radial-gradient(ellipse at top, var(--primary-subtle), transparent 70%);
 }
-.bestValueBadge svg { margin-right: var(--space-4); }
 .planLoadingIcon { color: var(--text); }
 .planHeaderMain { display: flex; align-items: center; gap: var(--space-12); }
 .checkoutPending { display: flex; align-items: center; justify-content: center; gap: var(--space-8); }
-
-/* ── Best Value Badge ── */
-.bestValueBadge {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  padding: var(--space-4) var(--space-12);
-  border-radius: var(--radius-full);
-  background: var(--border-gold);
-  color: var(--bg);
-  margin-bottom: var(--space-md);
-  z-index: 1;
-}
 
 /* ── Loading Indicator ── */
 .planLoadingIndicator {
@@ -179,35 +161,7 @@
   margin-bottom: var(--space-md);
   line-height: 1.5;
   z-index: 1;
-  flex-grow: 0;
-}
-
-/* ── Features ── */
-.planFeatures {
-  list-style: none;
-  padding: 0;
-  margin: 0 0 var(--space-lg) 0;
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-sm);
-  z-index: 1;
   flex-grow: 1;
-}
-
-.planFeatures li {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  font-size: var(--fs-2);
-  color: var(--text);
-  padding: 2px 0;
-}
-
-.planFeatures li svg {
-  width: 16px;
-  height: 16px;
-  color: var(--primary);
-  flex-shrink: 0;
 }
 
 /* ── Card Select Button ── */
@@ -418,10 +372,6 @@
     font-size: var(--fs-6);
   }
 
-  .planFeatures li {
-    font-size: var(--fs-2);
-  }
-
   .selectCardBtn {
     font-size: var(--fs-5);
     padding: var(--space-12);
@@ -491,15 +441,6 @@
     margin-bottom: var(--space-sm);
   }
 
-  .planFeatures {
-    gap: var(--space-xs);
-    margin-bottom: var(--space-md);
-  }
-
-  .planFeatures li {
-    font-size: var(--fs-1);
-  }
-
   .selectCardBtn {
     font-size: var(--fs-2);
     padding: var(--space-8);
@@ -555,3 +496,63 @@
   color: var(--text-secondary);
 }
 .currentPlanBanner strong { color: var(--primary); }
+
+.planPicker {
+  min-inline-size: 0;
+  border: 0;
+  margin: 0;
+  padding: 0;
+}
+
+.planPicker > legend {
+  color: var(--text);
+  font-weight: 600;
+  margin-block-end: var(--space-12);
+}
+
+.planRadio {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  margin: 0;
+  opacity: 0;
+}
+
+.planRadio:not(:disabled) ~ .selectCardBtn::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.planCard:has(.planRadio:focus-visible),
+.backBtn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 3px;
+}
+
+.checkoutSummary {
+  width: min(100%, 440px);
+  padding: var(--space-16);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  text-align: start;
+}
+
+.checkoutSummary h2 {
+  font-size: var(--fs-4);
+}
+
+.checkoutSummary dl {
+  margin: var(--space-8) 0 0;
+}
+
+.checkoutSummary dt {
+  font-weight: 600;
+  margin-block-start: var(--space-8);
+}
+
+.checkoutSummary dd {
+  margin: 0;
+  color: var(--text-secondary);
+}

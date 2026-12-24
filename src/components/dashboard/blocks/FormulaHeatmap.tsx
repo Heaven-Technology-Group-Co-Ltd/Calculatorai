@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from "react";
 import { Grid, type CellComponentProps } from "react-window";
 import { Panel } from "../ui/Panel";
 import { Skeleton } from "../ui/Skeleton";
+import { ScopeBadge } from "../ui/ScopeBadge";
 import { useAnalytics, type FormulaUsageItem } from "../hooks/useAnalytics";
 import { useDashboardT } from "../i18n/useDashboardT";
 import styles from "../styles/dashboard-blocks.module.css";
@@ -58,7 +59,10 @@ export function FormulaHeatmap() {
   return (
     <Panel>
       <div className={styles.panelHeader}>
-        <span className={styles.panelTitle}>{t("dashboard.formula.heatmap")}</span>
+        <span className={styles.panelHeading}>
+          <span className={styles.panelTitle}>{t("dashboard.formula.heatmap")}</span>
+          <ScopeBadge scope="fixed7" />
+        </span>
         {formulas.length > 50 && (
           <button
             type="button"

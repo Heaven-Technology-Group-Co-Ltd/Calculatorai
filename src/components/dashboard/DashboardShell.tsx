@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { LogOut } from "lucide-react";
 
-import { useState, useCallback, useEffect, type ReactNode } from "react";
+import { useCallback, type ReactNode } from "react";
+import { useDialog } from "@/hooks/useDialog";
+import { useResponsiveMenu } from "@/hooks/useResponsiveMenu";
 import { useRouter } from "next/navigation";
 import {
   LayoutDashboard,
@@ -20,44 +22,37 @@ import { authClient } from "@/lib/auth-client";
 import styles from "./styles/dashboard-shell.module.css";
 
 type TabId = "overview" | "analytics" | "finance" | "users" | "settings";
-type DateRange = "7d" | "30d" | "90d" | "custom";
+type PresetRange = "7d" | "30d" | "90d";
 
 interface DashboardShellProps {
   children: ReactNode;
 }
 
+const MENU_ID = "dashboard-navigation";
+const MENU_BUTTON_ID = "dashboard-navigation-toggle";
+const MAIN_ID = "dashboard-main";
+
 export function DashboardShell({ children }: DashboardShellProps) {
   const { activeTab, setActiveTab, dateRange, setDateRange } = useDashboardContext();
-  const { t } = useDashboardT();
+  const { t, locale } = useDashboardT();
   const router = useRouter();
   const { data: session } = authClient.useSession();
   const adminName = session?.user?.name || "Admin";
   const adminInitial = adminName.charAt(0).toUpperCase();
 
-  const [drawerOpen, setDrawerOpen] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
-    const mobileQuery = window.matchMedia("(max-width: 900px)");
-    const closeDrawer = () => setDrawerOpen(false);
-    mobileQuery.addEventListener("change", closeDrawer);
-    return () => mobileQuery.removeEventListener("change", closeDrawer);
-  }, []);
+  const { open: drawerOpen, close: closeDrawer, toggle: toggleDrawer } = useResponsiveMenu({
+    panelId: MENU_ID, triggerId: MENU_BUTTON_ID, contentId: MAIN_ID,
+  });
+  const { dialogRef, dialogProps } = useDialog({ open: drawerOpen, onClose: closeDrawer });
+  const navLabel = locale === "th" ? "เมนูผู้ดูแล" : "Dashboard navigation";
 
   const handleNav = useCallback(
     (tab: TabId) => {
       setActiveTab(tab);
-      setDrawerOpen(false);
+      closeDrawer();
       router.push(`/dashboard/${tab}`);
     },
-    [setActiveTab, router],
-  );
-
-  const handleDateRange = useCallback(
-    (range: DateRange) => {
-      setDateRange(range);
-    },
-    [setDateRange],
+    [setActiveTab, closeDrawer, router],
   );
 
   const NAV_ITEMS: { id: TabId; label: string; icon: typeof LayoutDashboard }[] = [
@@ -68,11 +63,13 @@ export function DashboardShell({ children }: DashboardShellProps) {
     { id: "settings", label: t("dashboard.nav.settings"), icon: Settings },
   ];
 
-  const DATE_OPTIONS: { value: DateRange; label: string }[] = [
+  const DATE_OPTIONS: { value: PresetRange; label: string }[] = [
     { value: "7d", label: t("dashboard.filter.last7days") },
     { value: "30d", label: t("dashboard.filter.last30days") },
     { value: "90d", label: t("dashboard.filter.last90days") },
   ];
+
+  const rangeLabel = t("dashboard.filter.dateRange");
 
   const activeTitle = NAV_ITEMS.find((n) => n.id === activeTab)?.label ?? t("dashboard.nav.overview");
 
@@ -129,23 +126,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
       </aside>
 
       {/* ── Mobile drawer ── */}
-      <div
-        role="button"
-        tabIndex={0}
-        aria-label="Close navigation menu"
-        className={`${styles.drawerOverlay}${drawerOpen ? ` ${styles.drawerOverlayOpen}` : ""}`}
-        onClick={() => setDrawerOpen(false)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            setDrawerOpen(false);
-          }
-        }}
-      />
-
-      <aside
-        className={`${styles.drawer}${drawerOpen ? ` ${styles.drawerOpen}` : ""}`}
-      >
+      <dialog id={MENU_ID} ref={dialogRef} aria-label={navLabel} className={styles.drawer} {...dialogProps}>
         <div className={styles.drawerHeader}>
           <div className={styles.brand}>
             <div className={styles.brandIcon}>π</div>
@@ -156,8 +137,8 @@ export function DashboardShell({ children }: DashboardShellProps) {
           </div>
           <button
             className={styles.drawerClose}
-            onClick={() => setDrawerOpen(false)}
-            aria-label="Close menu"
+            onClick={closeDrawer}
+            aria-label={locale === "th" ? "ปิดเมนู" : "Close menu"}
           >
             <X size={18} />
           </button>
@@ -181,7 +162,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
             </Link>
           </div>
         </div>
-      </aside>
+      </dialog>
 
       {/* ── Main area ── */}
       <div className={styles.main}>
@@ -189,8 +170,12 @@ export function DashboardShell({ children }: DashboardShellProps) {
         <header className={styles.topbar}>
           <button
             className={styles.hamburger}
-            onClick={() => setDrawerOpen(true)}
-            aria-label="Open menu"
+            id={MENU_BUTTON_ID}
+            onClick={toggleDrawer}
+            aria-label={locale === "th" ? "เปิดเมนู" : "Open menu"}
+            aria-controls={MENU_ID}
+            aria-expanded={drawerOpen}
+            aria-haspopup="dialog"
           >
             <Menu size={20} />
           </button>
@@ -199,23 +184,38 @@ export function DashboardShell({ children }: DashboardShellProps) {
 
           <div className={styles.topbarActions}>
             {/* Date range pills */}
-            <div className={styles.datePills}>
+            <div className={styles.datePills} role="group" aria-label={rangeLabel}>
               {DATE_OPTIONS.map((opt) => (
                 <button
                   key={opt.value}
                   className={`${styles.datePill}${dateRange === opt.value ? ` ${styles.datePillActive}` : ""}`}
-                  onClick={() => handleDateRange(opt.value)}
+                  type="button"
+                  aria-pressed={dateRange === opt.value}
+                  onClick={() => setDateRange(opt.value)}
                 >
                   {opt.label}
                 </button>
               ))}
             </div>
-
+            <select
+              className={styles.dateSelect}
+              aria-label={rangeLabel}
+              value={dateRange}
+              onChange={(event) => {
+                const option = DATE_OPTIONS.find((opt) => opt.value === event.currentTarget.value);
+                if (option) setDateRange(option.value);
+              }}
+            >
+              {dateRange === "custom" && (
+                <option value="custom" disabled>{t("dashboard.filter.custom")}</option>
+              )}
+              {DATE_OPTIONS.map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+            </select>
           </div>
         </header>
 
         {/* Content */}
-        <main className={styles.content}>{children}</main>
+        <main className={styles.content} id={MAIN_ID} tabIndex={-1}>{children}</main>
       </div>
 
       {/* ── Mobile bottom nav ── */}

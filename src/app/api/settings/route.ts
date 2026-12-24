@@ -1,8 +1,12 @@
 import { withAdmin } from "@/lib/admin/with-admin";
 import { NextRequest, NextResponse } from "next/server";
-import { UpdateSettingSchema } from "@/lib/admin/schemas";
+import { SettingEntriesSchema, UpdateSettingSchema } from "@/lib/admin/schemas";
 import { setMaintenance, readMaintenanceState } from "@/lib/admin/state";
 import { successResponse } from "@/lib/api-response";
+
+function validationError(issues: { message: string }[]) {
+  return NextResponse.json({ success: false, error: `Validation failed: ${issues.map((i) => i.message).join("; ")}` }, { status: 422 });
+}
 
 /**
  * GET /api/settings
@@ -30,31 +34,34 @@ export async function GET(request: NextRequest) {
 
 /**
  * POST /api/settings
- * Update a site setting by key/value.
+ * Update one or a batch of site settings atomically with their audit rows.
  * Admin only.
  */
+type SettingPayload = { entries: { key: string; value: string }[]; maintenanceMessage?: string };
+
+function parseSettingPayload(body: Record<string, unknown>): { ok: true; payload: SettingPayload } | { ok: false; issues: { message: string }[] } {
+  const batch = SettingEntriesSchema.safeParse(body);
+  if (batch.success) return { ok: true, payload: { entries: batch.data.entries } };
+  const single = UpdateSettingSchema.safeParse({ key: body.key, value: body.value, message: body.message });
+  if (!single.success) return { ok: false, issues: single.error.issues };
+  return { ok: true, payload: { entries: [{ key: single.data.key, value: single.data.value }], maintenanceMessage: single.data.message } };
+}
+
 export async function POST(request: NextRequest) {
-  return withAdmin(request, async ({ supabase, admin, audit }) => {
+  return withAdmin(request, async ({ supabase, admin }) => {
+    const parsed = parseSettingPayload(await request.json());
+    if (!parsed.ok) return validationError(parsed.issues);
 
-    const body = await request.json();
-    const parsed = UpdateSettingSchema.safeParse({ key: body.key, value: body.value, message: body.message });
-    if (!parsed.success) return NextResponse.json({ success: false, error: `Validation failed: ${parsed.error.issues.map((i) => i.message).join("; ")}` }, { status: 422 });
-
-    const key = parsed.data.key;
-
-    const data = await audit({ action: "update_setting", targetType: "setting", targetId: key, metadata: { value: parsed.data.value } }, async () => {
-    const { data, error } = await supabase
-      .from("site_settings")
-      .upsert({ key, value: parsed.data.value, updated_at: new Date().toISOString(), updated_by: admin.id })
-      .select()
-      .single();
-
-    if (error) throw new Error(error.message);
-    if (key === "maintenance_mode") setMaintenance(parsed.data.value === "true", parsed.data.message || "System under maintenance");
-
-
-      return data;
+    const { entries, maintenanceMessage } = parsed.payload;
+    const { data, error } = await supabase.rpc("admin_save_settings", {
+      p_admin_id: admin.id,
+      p_entries: entries,
     });
-    return successResponse(data);
+    if (error) throw new Error(error.message);
+
+    const maintenance = entries.find((entry) => entry.key === "maintenance_mode");
+    if (maintenance) setMaintenance(maintenance.value === "true", maintenanceMessage || "System under maintenance");
+
+    return successResponse(Array.isArray(data) ? data[0] ?? null : data);
   });
 }

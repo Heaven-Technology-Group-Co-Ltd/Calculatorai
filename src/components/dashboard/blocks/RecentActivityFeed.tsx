@@ -3,6 +3,7 @@
 import { Activity, UserPlus, Calculator, CreditCard, Settings } from "lucide-react";
 import { Panel } from "../ui/Panel";
 import { Skeleton } from "../ui/Skeleton";
+import { ScopeBadge } from "../ui/ScopeBadge";
 import { EmptyState } from "@/components/EmptyState";
 import { useDashboardStats } from "../hooks/useDashboardStats";
 import { useDashboardT } from "../i18n/useDashboardT";
@@ -41,7 +42,10 @@ export function RecentActivityFeed() {
   if (!isLoading && (!data?.recentActivity || data.recentActivity.length === 0)) {
     return (
       <Panel padding="md">
-        <h3 className={styles.sectionTitle}>{t("dashboard.activity.recent")}</h3>
+        <div className={styles.blockHeader}>
+          <h3 className={styles.sectionTitle}>{t("dashboard.activity.recent")}</h3>
+          <ScopeBadge scope="latest6" />
+        </div>
         <EmptyState variant="dashboard" icon={<Activity size={24} />} message={t("dashboard.activity.empty")} />
       </Panel>
     );
@@ -49,7 +53,10 @@ export function RecentActivityFeed() {
 
   return (
     <Panel padding="md">
-      <h3 className={styles.sectionTitle}>{t("dashboard.activity.recent")}</h3>
+      <div className={styles.blockHeader}>
+        <h3 className={styles.sectionTitle}>{t("dashboard.activity.recent")}</h3>
+        <ScopeBadge scope="latest6" />
+      </div>
       {isLoading ? (
         <div className={styles.activityList}>
           {Array.from({ length: 4 }).map((_, i) => (

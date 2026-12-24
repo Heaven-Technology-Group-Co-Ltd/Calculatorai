@@ -55,7 +55,6 @@
 .sectionTitle { font-size: var(--fs-4); font-weight: 600; color: var(--text); }
 .sectionTitleSpaced { margin-bottom: var(--space-20); }
 .sectionTitleCompact { margin-bottom: var(--space-16); }
-.emptyCell { text-align: center; padding: var(--space-24); color: var(--text-secondary); }
 .paginationIconLeft { margin-right: 2px; }
 .paginationIconRight { margin-left: 2px; }
 .tableWrap::-webkit-scrollbar { height: 8px; }

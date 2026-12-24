@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { NextRequest } from "next/server";
 const mocks = vi.hoisted(() => ({ from: vi.fn(), calls: [] as string[] }));
 vi.mock("@/lib/supabase-client", () => ({ getSupabaseAdmin: () => ({ from: mocks.from }) }));
@@ -6,6 +6,8 @@ vi.mock("@/lib/admin/admin-gate", () => ({ checkAdminGate: vi.fn().mockResolvedV
 import { GET } from "./route";
 
 describe("GET /api/stats", () => {
+  afterEach(() => vi.restoreAllMocks());
+
   it("uses one page view range for live visitors and daily devices", async () => {
     mocks.calls.length = 0;
     const now = new Date().toISOString();
@@ -32,5 +34,32 @@ describe("GET /api/stats", () => {
     expect(body.data.deviceData[1]).toMatchObject({ count: 1, value: 100 });
     expect(mocks.calls.filter((table) => table === "page_views")).toHaveLength(2);
     expect(mocks.calls).not.toContain("sessions");
+  });
+
+  it("counts devices by numeric instant across raw offsets and ±1s of the rolling 7-day cutoff", async () => {
+    const now = Date.parse("2026-12-23T12:00:00.000Z");
+    vi.spyOn(Date, "now").mockReturnValue(now);
+    const views = [
+      { session_id: "west-in", user_agent: "Windows Chrome desktop", created_at: "2026-12-16T07:00:01.000-05:00" },
+      { session_id: "east-in", user_agent: "iPhone Mobile Safari", created_at: "2026-12-16T19:00:02.000+07:00" },
+      { session_id: "east-out", user_agent: "iPad tablet", created_at: "2026-12-16T18:59:59.000+07:00" },
+      { session_id: "west-out", user_agent: "Android mobile", created_at: "2026-12-16T06:59:58.000-05:00" },
+    ];
+    mocks.from.mockImplementation((table: string) => {
+      let columns = "";
+      const chain = {
+        select: (selection: string) => { columns = selection; return chain; },
+        gte: () => chain, eq: () => chain, in: () => chain, order: () => chain, limit: () => chain, range: () => chain,
+        then: (resolve: (value: unknown) => void) => resolve({
+          data: table === "page_views" && columns.includes("session_id") ? views : [], count: table === "page_views" ? views.length : 0, error: null,
+        }),
+      };
+      return chain;
+    });
+    const response = await GET(new NextRequest("https://example.com/api/stats?days=30"));
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.data.deviceData.map(({ device, count, value }: { device: string; count: number; value: number }) => ({ device, count, value })))
+      .toEqual([{ device: "Desktop", count: 1, value: 50 }, { device: "Mobile", count: 1, value: 50 }, { device: "Tablet", count: 0, value: 0 }]);
   });
 });

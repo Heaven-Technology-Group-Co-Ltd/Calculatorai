@@ -1,8 +1,9 @@
+import { financeList } from "../finance-list";
 import { withAdmin } from "@/lib/admin/with-admin";
 /**
  * GET /api/finance/subscriptions
  *
- * Lists the most recent 100 subscriptions with user info.
+ * Returns the latest 100 by default. Use page and per_page for exact pagination.
  * Requires admin authentication.
  */
 /**
@@ -16,18 +17,7 @@ import { successResponse } from "@/lib/api-response";
 import { CreateSubscriptionSchema } from "@/lib/admin/schemas";
 
 export async function GET(request: NextRequest) {
-  return withAdmin(request, async ({ supabase }) => {
-
-    const { data, error } = await supabase
-      .from("subscriptions")
-      .select("id, user_id, plan, amount_monthly, status, started_at, cancelled_at, created_at, users(name, email)")
-      .order("created_at", { ascending: false })
-      .limit(100);
-
-    if (error) throw new Error(error.message);
-
-    return successResponse(data ?? []);
-  });
+  return withAdmin(request, ({ supabase }) => financeList(supabase, "subscriptions", request.nextUrl.searchParams));
 }
 
 export async function POST(request: NextRequest) {

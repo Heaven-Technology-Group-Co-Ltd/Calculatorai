@@ -168,7 +168,6 @@ describe("CI Guardrails & Quality Gates (G8-G11)", () => {
       "src/components/dashboard/blocks/RevenueChart.tsx": 2,
       "src/components/dashboard/blocks/TrafficAreaChart.tsx": 4,
       "src/components/dashboard/pages/UsersPage.tsx": 1,
-      "src/components/dashboard/tables/RefundTable.tsx": 1,
       "src/components/login/LoginClient.tsx": 5,
       "src/components/signup/SignUpClient.tsx": 4,
     };
@@ -305,7 +304,7 @@ describe("CI Guardrails & Quality Gates (G8-G11)", () => {
       return content.includes('role="dialog"') || content.includes("<dialog");
     });
 
-    expect(dialogFiles.length).toBe(7);
+    expect(dialogFiles.length).toBe(9);
     expect(readFileSync("src/hooks/useDialog.ts", "utf8")).toContain("dialog.showModal()");
 
     for (const file of dialogFiles) {

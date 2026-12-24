@@ -5,6 +5,7 @@ import { Panel } from "../ui/Panel";
 import { Skeleton } from "../ui/Skeleton";
 import { EmptyState } from "@/components/EmptyState";
 import { ErrorState } from "../ui/ErrorState";
+import { ScopeBadge } from "../ui/ScopeBadge";
 import { useTraffic } from "../hooks/useTraffic";
 import { useDashboardT } from "../i18n/useDashboardT";
 import styles from "../styles/dashboard-blocks.module.css";
@@ -17,7 +18,10 @@ export function TopPagesTable() {
   if (!isLoading && (!data?.topPages || data.topPages.length === 0)) {
     return (
       <Panel padding="md">
-        <h3 className={styles.sectionTitle}>{t("dashboard.table.topPages")}</h3>
+        <div className={styles.blockHeader}>
+          <h3 className={styles.sectionTitle}>{t("dashboard.table.topPages")}</h3>
+          <ScopeBadge scope="fixed30" />
+        </div>
         <EmptyState variant="dashboard" icon={<ExternalLink size={24} />} message={t("dashboard.table.topPages.empty")} />
       </Panel>
     );
@@ -25,7 +29,10 @@ export function TopPagesTable() {
 
   return (
     <Panel padding="md">
-      <h3 className={styles.sectionTitle}>{t("dashboard.table.topPages")}</h3>
+      <div className={styles.blockHeader}>
+        <h3 className={styles.sectionTitle}>{t("dashboard.table.topPages")}</h3>
+        <ScopeBadge scope="fixed30" />
+      </div>
       {isLoading ? (
         <Skeleton variant="chart" height={200} />
       ) : (
