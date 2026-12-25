@@ -60,7 +60,7 @@ export function RecentActivityFeed() {
       {isLoading ? (
         <div className={styles.activityList}>
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} variant="text" width={360} height={36} />
+            <Skeleton key={i} variant="text" width="100%" height={36} />
           ))}
         </div>
       ) : (

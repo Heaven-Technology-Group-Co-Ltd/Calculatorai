@@ -7,9 +7,10 @@
   right: 0;
   left: auto;
   bottom: auto;
-  height: 100vh;
-  max-height: 100vh;
-  width: 320px;
+  height: 100svh;
+  max-height: 100svh;
+  width: min(320px, 88vw);
+  max-width: 88vw;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -21,8 +22,9 @@
 }
 
 .drawerInner {
-  width: 320px;
-  height: 100vh;
+  width: 100%;
+  min-width: 0;
+  height: 100svh;
   padding: var(--space-24);
   display: flex;
   flex-direction: column;
@@ -334,7 +336,7 @@
   }
 
   .list {
-    max-height: calc(100vh - 130px);
+    max-height: calc(100svh - 130px);
   }
 }
 

@@ -19,7 +19,7 @@
   border: none;
   outline: none;
   color: var(--text);
-  font-size: var(--fs-2);
+  font-size: var(--fs-input);
   width: 100%;
   font-family: inherit;
 }
@@ -32,7 +32,7 @@
   border-radius: 10px;
   padding: var(--space-8) var(--space-16);
   color: var(--text);
-  font-size: var(--fs-2);
+  font-size: var(--fs-input);
   font-family: inherit;
   outline: none;
   cursor: pointer;
@@ -193,7 +193,7 @@
 /* ── Responsive ── */
 @media (max-width: 640px) {
   .searchWrap { max-width: 100%; }
-  .searchInput { font-size: var(--fs-2); }
+  .searchInput { font-size: var(--fs-input); }
   .table { font-size: var(--fs-1); }
   .table th, .table td { padding: var(--space-8) var(--space-12); }
 }

@@ -15,7 +15,7 @@
 .tabsRow > * { flex-shrink: 0; }
 
 /* Keep desktop wrap behavior */
-@media (min-width: 900px) {
+@media (min-width: 901px) {
   .tabsRow {
     flex-wrap: wrap;
     overflow-x: visible;

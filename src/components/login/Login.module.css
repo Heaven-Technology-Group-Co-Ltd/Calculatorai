@@ -5,7 +5,7 @@
 
 /* ── Page Shell ── */
 .shell {
-  min-height: 100vh;
+  min-height: 100svh;
   min-height: 100svh;
   display: flex;
   flex-direction: column;
@@ -102,7 +102,7 @@
   border: 1px solid var(--border);
   border-radius: 10px;
   color: var(--text);
-  font-size: var(--fs-3);
+  font-size: var(--fs-input);
   font-family: inherit;
   outline: none;
   transition: border-color var(--transition-base), box-shadow var(--transition-base);
@@ -304,7 +304,7 @@
 
   .input {
     padding: var(--space-12) var(--space-12);
-    font-size: var(--fs-3);
+    font-size: var(--fs-input);
   }
 
   .submitBtn {

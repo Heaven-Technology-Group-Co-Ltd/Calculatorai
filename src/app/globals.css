@@ -110,8 +110,8 @@
   --level-glow: rgba(236, 204, 168, 0.06);
 
   /* ── Compatibility Aliases (Old → New Mapping) ── */
-  --font-body: var(--font-inter), 'Inter', system-ui, sans-serif;
-  --font-title: var(--font-outfit), 'Outfit', system-ui, sans-serif;
+  --font-body: var(--font-inter), var(--font-noto-thai), 'Inter', system-ui, sans-serif;
+  --font-title: var(--font-outfit), var(--font-noto-thai), 'Outfit', system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', monospace;
   --primary-soft: var(--primary-subtle);
   --primary-glow: rgba(232, 184, 150, 0.08);
@@ -238,7 +238,7 @@ body {
   background: var(--bg);
   color: var(--text);
   line-height: 1.6;
-  min-height: 100vh;
+  min-height: 100svh;
 }
 a { color: inherit; text-decoration: none; }
 button { cursor: pointer; font-family: inherit; background: none; border: none; color: inherit; }
@@ -254,7 +254,8 @@ input, textarea { font-family: inherit; }
 
 .app-wrapper {
   width: 100%;
-  max-width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
   padding: var(--space-xl) var(--space-2xl);
   display: flex;
   flex-direction: column;
@@ -274,7 +275,7 @@ input, textarea { font-family: inherit; }
   display: flex;
   flex-direction: column;
   gap: var(--space-lg);
-  height: 100vh;
+  height: 100svh;
   position: sticky;
   top: 0;
   overflow: hidden;
@@ -293,7 +294,7 @@ input, textarea { font-family: inherit; }
     top: 0;
     left: 0;
     bottom: 0;
-    height: 100vh;
+    height: 100svh;
     z-index: var(--z-drawer);
     box-shadow: var(--shadow-lg);
   }
@@ -494,7 +495,7 @@ button.sidebar-bottom-profile {
   border: 1px solid var(--border-hover);
   border-radius: var(--radius-sm);
   color: var(--text);
-  font-size: 0.85rem;
+  font-size: var(--fs-input);
   transition: border-color var(--transition-base), box-shadow var(--transition-base);
   width: 100%;
 }
@@ -820,19 +821,12 @@ dialog.m-info-container[open] {
    RESPONSIVE
    ═══════════════════════════════════════════════════════════════ */
 
-/* Wide Desktop (≥1600px) */
-@media (min-width: 1600px) {
-}
-/* Tablet Landscape (≤1200px) */
-@media (max-width: 1200px) {
-  .sidebar-premium { width: 240px; padding: var(--space-md); }
-}
 /* Tablet Portrait (≤900px) */
 @media (max-width: 900px) {
   .app-wrapper { padding: var(--space-md); gap: var(--space-md); }
   .sidebar-premium {
     position: fixed; left: var(--space-md); top: var(--space-md); bottom: var(--space-md);
-    z-index: var(--z-drawer); width: 280px; max-height: none;
+    z-index: var(--z-drawer); width: min(280px, 85vw); max-width: 85vw; max-height: none;
     box-shadow: var(--shadow-lg); transform: translateX(0);
   }
   .sidebar-premium.closed { transform: translateX(-320px); }
@@ -844,9 +838,6 @@ dialog.m-info-container[open] {
   .footer-premium { flex-direction: column; text-align: center; }
   .footer-left { justify-content: center; }
 
-}
-/* Mobile sidebar overlay */
-@media (max-width: 900px) {
 }
 /* ── Hero Premium ── */
 .hero {
@@ -899,7 +890,7 @@ dialog.m-info-container[open] {
   background: none;
   border: none;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--fs-input);
   font-family: "Inter", sans-serif;
   outline: none;
 }
@@ -948,7 +939,7 @@ dialog.m-info-container[open] {
   width: 100%;
   max-width: 100%;
   display: flex;
-  min-height: 100vh;
+  min-height: 100svh;
   position: relative;
   background: var(--bg);
 }

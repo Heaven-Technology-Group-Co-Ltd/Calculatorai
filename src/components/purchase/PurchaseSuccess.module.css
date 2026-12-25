@@ -141,5 +141,32 @@
   outline-offset: 2px;
 }
 
+@media (max-width: 640px) {
+  .container {
+    padding: var(--space-32) var(--space-16);
+    min-height: 70svh;
+  }
+  .iconBox,
+  .iconBoxCircle {
+    width: 72px;
+    height: 72px;
+    border-radius: 22px;
+  }
+  .titleSmall {
+    font-size: var(--fs-4);
+  }
+  .btnRow {
+    flex-direction: column;
+    width: 100%;
+  }
+  .btnSecondary {
+    width: 100%;
+    padding: var(--space-12) var(--space-16);
+  }
+  .homeLink {
+    min-height: var(--tap-target-mobile);
+  }
+}
+
 
 

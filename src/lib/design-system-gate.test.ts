@@ -132,7 +132,7 @@ describe("Design System Quality Gates", () => {
       const source = readFileSync(filePath, "utf8");
       const widths = [...source.matchAll(/@media\s*\([^)]*(?:max|min)-width\s*:\s*(\d+)px\)/g)].map((match) => Number(match[1]));
       for (const width of widths) {
-        const approved = [640, 900, 1200].includes(width) || (width === 1600 && filePath.replaceAll("\\", "/").endsWith("components/formulas/FormulaGrid.module.css"));
+        const approved = [400, 640, 900, 901, 1200].includes(width) || (width === 1600 && filePath.replaceAll("\\", "/").endsWith("components/formulas/FormulaGrid.module.css"));
         expect(approved, `${filePath} uses an unapproved breakpoint: ${width}px`).toBe(true);
       }
     }

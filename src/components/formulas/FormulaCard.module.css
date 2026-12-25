@@ -273,7 +273,8 @@
   }
 }
 
-@media (max-width: 640px) {
+/* Small Phone (≤400px) */
+@media (max-width: 400px) {
   .headerMeta {
     flex-direction: column;
     align-items: flex-start;

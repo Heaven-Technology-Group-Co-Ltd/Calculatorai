@@ -305,7 +305,7 @@
    ═══════════════════════════════════════════════════════════════ */
 
 /* ── Desktop Default (≥901px) ── */
-@media (min-width: 900px) {
+@media (min-width: 901px) {
   .planGrid {
     grid-template-columns: repeat(3, 1fr);
   }
@@ -409,10 +409,9 @@
 }
 
 /* ── Small Phone (≤400px) ── */
-@media (max-width: 640px) {
+@media (max-width: 400px) {
   .container {
     padding: var(--space-16) var(--space-12);
-    padding-bottom: calc(var(--space-16) + var(--space-80));
   }
 
   .planGrid {
