@@ -56,7 +56,7 @@ it("reuses the shared entry in a separate reader and refreshes after 8 seconds",
 
 it("expires green by observation time even during a valid cache TTL", async () => {
   const { scope, read } = setup();
-  read.mockResolvedValue(fixture(119_000));
+  read.mockResolvedValue(fixture(179_000));
   await edgeSnapshot(scope);
   vi.advanceTimersByTime(2000);
   const latest = await edgeSnapshot(scope);
@@ -64,7 +64,7 @@ it("expires green by observation time even during a valid cache TTL", async () =
   expect(publicReport(latest.report, Date.now(), Date.now())).toMatchObject({ stale: true, status: "degraded" });
 });
 
-it.each([null, fixture(130_000), fixture(-60000)])("never stores missing or out-of-bounds snapshots %#", async report => {
+it.each([null, fixture(181_000), fixture(-60000)])("never stores missing or out-of-bounds snapshots %#", async report => {
   const { scope, cache, read } = setup();
   read.mockResolvedValue(report);
   const entry = await edgeSnapshot(scope);

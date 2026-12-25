@@ -62,7 +62,7 @@ describe("scheduled status GET", () => {
   it("expires a green snapshot even inside the local cache lifetime", async () => {
     const read = await reader();
     const snapshot = sample();
-    snapshot.observedAt = new Date(Date.now() - 119_000).toISOString();
+    snapshot.observedAt = new Date(Date.now() - 179_000).toISOString();
     respond(snapshot);
     await read();
     vi.advanceTimersByTime(2000);

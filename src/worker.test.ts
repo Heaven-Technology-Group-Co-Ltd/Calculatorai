@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   fetch: vi.fn(),
@@ -14,7 +14,7 @@ import worker from "./worker";
 
 const env = { STATUS_WRITER_TOKEN: "raw-token" };
 const publish = { scheduledTime: Date.parse("2026-12-20T12:01:21Z"), cron: "* * * * *" };
-const prune = { scheduledTime: Date.parse("2026-12-20T03:17:05Z"), cron: "17 3 * * *" };
+const dailyPrune = { scheduledTime: Date.parse("2026-12-20T03:17:00Z"), cron: "* * * * *" };
 
 beforeEach(() => {
   vi.resetAllMocks();
@@ -22,6 +22,10 @@ beforeEach(() => {
   mocks.header.mockReturnValue({ abortSignal: mocks.limit });
   mocks.limit.mockResolvedValue({ data: true, error: null });
   mocks.probe.mockResolvedValue({ supabase: { status: "ok", latencyMs: 1 } });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 describe("production status worker", () => {
@@ -42,14 +46,27 @@ describe("production status worker", () => {
     expect(mocks.header).toHaveBeenCalledWith("x-status-writer", "raw-token");
   });
 
-  it("prunes on the retention schedule, on the daily 03:17 UTC tick, and reports publish failures", async () => {
+  it("captures observed after probes finish so observed_at reflects check completion", async () => {
+    vi.useFakeTimers();
+    const start = Date.parse("2026-12-20T12:01:21Z");
+    vi.setSystemTime(start);
+    mocks.probe.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 5000));
+      return { supabase: { status: "ok", latencyMs: 1 } };
+    });
+    const pending = worker.scheduled(publish, env);
+    await vi.advanceTimersByTimeAsync(5000);
+    await pending;
+    const [, params] = mocks.rpc.mock.calls[0];
+    expect(params.p_observed).toBe(new Date(start + 5000).toISOString());
+  });
+
+  it("prunes on the daily 03:17 UTC tick, rejects the removed prune cron, and reports publish failures", async () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    await worker.scheduled(prune, env);
-    expect(mocks.rpc).toHaveBeenCalledWith("status_p2_prune");
-    expect(mocks.probe).not.toHaveBeenCalled();
-    mocks.rpc.mockClear();
-    await worker.scheduled({ scheduledTime: Date.parse("2026-12-20T03:17:00Z"), cron: "* * * * *" }, env);
+    await worker.scheduled(dailyPrune, env);
     expect(mocks.rpc.mock.calls.map(([name]) => name)).toEqual(["status_p2_publish", "status_p2_prune"]);
+    await expect(worker.scheduled({ ...publish, cron: "17 3 * * *" }, env)).rejects.toThrow("Unknown status schedule");
+    mocks.rpc.mockClear();
     mocks.limit.mockResolvedValueOnce({ data: null, error: new Error("Invalid publish window: stale") });
     await expect(worker.scheduled(publish, env)).rejects.toThrow("Status snapshot publication failed");
     expect(console.error).toHaveBeenCalledWith(

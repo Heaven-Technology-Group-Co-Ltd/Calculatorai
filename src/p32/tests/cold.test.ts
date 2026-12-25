@@ -68,7 +68,7 @@ it("serves an edge miss without calling Supabase or publishing stale green", asy
   const first = await call("/api/status");
   expect(first.headers.get("server-timing")).toContain("edge_miss");
   expect((await first.json()).data.status).toBe("operational");
-  cache.match.mockResolvedValue(Response.json(fixture(121000)));
+  cache.match.mockResolvedValue(Response.json(fixture(181000)));
   expect((await (await call("/api/status")).json()).data.status).toBe("degraded");
   expect(remote).not.toHaveBeenCalled();
 });

@@ -33,7 +33,7 @@ function emptyStats() {
 
 export function publicReport(report: Snapshot | null, now: number, start: number): StatusData {
   const age = report ? now - Date.parse(report.observedAt) : Infinity;
-  const stale = age > 120_000 || age < -5000;
+  const stale = age > 180_000 || age < -5000;
   const checks = !report || stale ? unknownChecks() : report.checks;
   const maintenanceMode = report?.maintenanceMode ?? false;
   const healthy = SERVICES.every(key => checks[key].status === "ok");

@@ -7,7 +7,6 @@ type Bindings = Record<string, string | undefined>;
 type Schedule = { scheduledTime: number; cron: string };
 
 const PUBLISH_CRON = "* * * * *";
-const PRUNE_CRON = "17 3 * * *";
 
 function dailyPruneDue(scheduledTime: number) {
   const at = new Date(scheduledTime);
@@ -32,8 +31,8 @@ async function runPrune(db: ReturnType<typeof getSupabaseAdmin>, token: string) 
 }
 
 async function publishSnapshot(db: ReturnType<typeof getSupabaseAdmin>, token: string, event: Schedule) {
-  const observed = new Date();
   const checks = await collectChecks(db, new StatusTiming(), true);
+  const observed = new Date();
   const { data: published, error } = await db.rpc("status_p2_publish", {
     p_slot: new Date(Math.floor(event.scheduledTime / 60_000) * 60_000).toISOString(),
     p_observed: observed.toISOString(),
@@ -50,16 +49,12 @@ async function publishSnapshot(db: ReturnType<typeof getSupabaseAdmin>, token: s
 }
 
 async function runSchedule(event: Schedule, env: Bindings) {
-  if (event.cron !== PUBLISH_CRON && event.cron !== PRUNE_CRON) {
+  if (event.cron !== PUBLISH_CRON) {
     console.error("[Status] Unknown status schedule:", event.cron);
     throw new Error("Unknown status schedule");
   }
   const token = requireToken(env);
   const db = getSupabaseAdmin();
-  if (event.cron === PRUNE_CRON) {
-    await runPrune(db, token);
-    return;
-  }
   await publishSnapshot(db, token, event);
   if (dailyPruneDue(event.scheduledTime)) await runPrune(db, token);
 }
