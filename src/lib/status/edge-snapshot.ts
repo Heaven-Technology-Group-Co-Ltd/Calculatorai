@@ -20,7 +20,7 @@ export interface EdgeScope {
 export function usable(record: Entry, now: number) {
   const age = now - Date.parse(record.report.observedAt);
   const elapsed = now - record.readAt;
-  return elapsed >= 0 && elapsed < 18_000 && age >= -5000 && age <= 120_000;
+  return elapsed >= 0 && elapsed < 18_000 && age >= -5000 && age <= 180_000;
 }
 
 async function lookup(scope: EdgeScope) {
