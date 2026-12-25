@@ -215,7 +215,7 @@
   font-weight: 700;
   font-size: var(--fs-4);
   background: var(--primary);
-  color: var(--text);
+  color: var(--bg);
   cursor: pointer;
   display: flex;
   align-items: center;

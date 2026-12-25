@@ -174,8 +174,9 @@
   color: var(--error);
 }
 
-/* ── Focus Visible ── */
-button:focus-visible {
+/* ── Focus Visible (scoped: delete actions only) ── */
+.itemDeleteBtn:focus-visible,
+.deleteBtn:focus-visible {
   outline: 2px solid var(--error);
   outline-offset: 2px;
 }

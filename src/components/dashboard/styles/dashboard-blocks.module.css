@@ -10,6 +10,26 @@
 }
 .panel_hover { cursor: pointer; transition: border-color var(--transition-base); }
 .panel_hover:hover { border-color: var(--ursa-primary-alpha-25); }
+.panel_glass { background: var(--ursa-overlay-alpha-40); }
+.panel_solid { background: var(--surface); }
+.panel_outlined { background: transparent; border: 1px solid var(--border); }
+.panel_pad_sm { padding: var(--space-12); }
+.panel_pad_md { padding: var(--space-16); }
+.panel_pad_lg { padding: var(--space-20); }
+
+@keyframes kpiFlashUp {
+  from { color: var(--success); }
+  to { color: inherit; }
+}
+@keyframes kpiFlashDown {
+  from { color: var(--error); }
+  to { color: inherit; }
+}
+.kpiFlash_up { animation: kpiFlashUp 0.6s ease-out; }
+.kpiFlash_down { animation: kpiFlashDown 0.6s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .kpiFlash_up, .kpiFlash_down { animation: none; }
+}
 
 /* ── KPI Card ── */
 .kpiHeader { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-8); }

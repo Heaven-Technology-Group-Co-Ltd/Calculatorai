@@ -78,7 +78,7 @@ export function KpiCard({
         <div className={`${styles.kpiIconWrap} ${iconClass}`}>{icon}</div>
       </div>
       <div
-        className={`${styles.kpiValue} ${flash ? styles[`kpiFlash_${flash}`] : ""}`}
+        className={`${styles.kpiValue} ${flash === "up" ? styles.kpiFlash_up : flash === "down" ? styles.kpiFlash_down : ""}`}
       >
         {displayValue}
       </div>

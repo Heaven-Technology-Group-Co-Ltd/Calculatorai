@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useCallback, type FormEvent } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { Panel } from "../ui/Panel";
 import { Skeleton } from "../ui/Skeleton";
@@ -32,19 +32,22 @@ export function WebhookManager() {
   const [webhookUrl, setWebhookUrl] = useState("");
   const [webhookEvent, setWebhookEvent] = useState("custom");
   const [creating, setCreating] = useState(false);
+  const [loadError, setLoadError] = useState(false);
 
-  useEffect(() => {
+  const loadWebhooks = useCallback(() => {
+    setLoading(true);
+    setLoadError(false);
     fetcher("/api/settings/webhooks")
       .then((d) => {
-        if (Array.isArray(d)) {
-          setWebhooks(d as Webhook[]);
-        } else {
-          setWebhooks([]);
-        }
+        setWebhooks(Array.isArray(d) ? (d as Webhook[]) : []);
       })
-      .catch(() => setWebhooks([]))
+      .catch(() => setLoadError(true))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    loadWebhooks();
+  }, [loadWebhooks]);
 
   const runAction = async (id: string, action: "test" | "delete") => {
     setActiveWebhook(id);
@@ -116,6 +119,11 @@ export function WebhookManager() {
           <Skeleton variant="text" height={48} />
           <Skeleton variant="text" height={48} />
           <Skeleton variant="text" height={48} />
+        </div>
+      ) : loadError ? (
+        <div className={styles.webhookError} role="alert">
+          <span>{t("dashboard.error.loadFailed")}</span>
+          <button type="button" onClick={loadWebhooks}>{t("dashboard.error.retry")}</button>
         </div>
       ) : safeWebhooks.length === 0 ? (
         <EmptyState variant="inline" message={t("dashboard.settings.webhooks.empty")} />

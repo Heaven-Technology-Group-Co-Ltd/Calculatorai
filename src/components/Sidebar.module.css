@@ -170,6 +170,48 @@
 
 
 
+.modalCard {
+  position: relative;
+  width: min(92vw, 400px);
+  max-width: 400px;
+  padding: var(--space-24);
+  margin: auto;
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  text-align: center;
+}
+
+.modalCloseBtn {
+  position: absolute;
+  top: var(--space-12);
+  right: var(--space-12);
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background var(--transition-base), color var(--transition-base);
+}
+
+.modalCloseBtn:hover {
+  background: var(--surface-hover);
+  color: var(--text);
+}
+
+@media (pointer: coarse), (max-width: 900px) {
+  .modalCloseBtn { width: var(--tap-target-mobile); height: var(--tap-target-mobile); }
+}
+
 .modalCard::backdrop {
   background: var(--ursa-overlay-alpha-65);
   backdrop-filter: blur(8px);
@@ -192,6 +234,7 @@
   color: var(--text);
   margin-bottom: var(--space-8);
 }
+
 
 .modalText {
   font-size: var(--fs-2);
@@ -224,10 +267,10 @@
 .signOutConfirmBtn {
   flex: 1;
   padding: var(--space-12) var(--space-16);
-  background: linear-gradient(135deg, var(--error), var(--error));
+  background: var(--error);
   border: none;
   border-radius: 12px;
-  color: var(--text);
+  color: var(--bg);
   font-size: var(--fs-2);
   font-weight: 700;
   cursor: pointer;
