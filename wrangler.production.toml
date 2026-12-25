@@ -1,8 +1,11 @@
 name = "calculatorai"
-main = "vinext/server/fetch-handler"
+main = "src/worker.ts"
 compatibility_date = "2026-12-02"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = false
+
+[triggers]
+crons = ["* * * * *"]
 
 [assets]
 binding = "ASSETS"
