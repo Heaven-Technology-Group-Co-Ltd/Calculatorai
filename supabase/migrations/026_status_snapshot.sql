@@ -8,12 +8,13 @@
 -- Idempotent: CREATE ... IF NOT EXISTS / CREATE OR REPLACE, so re-running the
 -- migration is safe and does not error on existing objects.
 --
--- Phase 2 requirement: the writer Worker must send an `x-status-writer` header
--- whose value is the SHA-256 hex digest of the provisioned access key. The
--- digest is provisioned separately via a trusted SQL session into
--- `calculator_status_prod.access_key` (length 64 hex); no secret is hardcoded
--- here. Publish window policy: `p_slot` must be minute-aligned, `p_observed`
--- must be within [now - 120s, now + 5s], and `p_observed >= p_slot`.
+-- Phase 2 requirement: generate a random writer token, store `sha256(token)`
+-- (hex digest) in `calculator_status_prod.access_key.digest` via a trusted SQL
+-- session, and configure the writer Worker to send the **raw token** in the
+-- `x-status-writer` header. `authorize()` hashes the incoming header before
+-- comparing, so the Worker must not pre-hash it. No secret is hardcoded here.
+-- Publish window policy: `p_slot` must be minute-aligned, `p_observed` must be
+-- within [now - 120s, now + 5s], and `p_observed >= p_slot`.
 --
 -- Safety: this file only creates objects. Do not run against production DB,
 -- do not flip STATUS_SOURCE=scheduled, and do not enable the production cron
