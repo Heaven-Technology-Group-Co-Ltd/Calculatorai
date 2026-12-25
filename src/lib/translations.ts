@@ -118,6 +118,25 @@ export type UiTranslationKey =
   | "notFoundDomain"
   | "notFoundDesc"
   | "notFoundCTA"
+  | "navClose"
+  | "navHowTo"
+  | "navAdmin"
+  | "navLoading"
+  | "navProfile"
+  | "navOnline"
+  | "navSignOut"
+  | "navGuest"
+  | "navSignIn"
+  | "navSkip"
+  | "navMenuHide"
+  | "navMenuShow"
+  | "navHome"
+  | "navLevels"
+  | "navHistory"
+  | "navInfo"
+  | "navAbout"
+  | "navStatus"
+  | "navAllDepartments"
 ;
 
 export const uiTranslations = {
@@ -952,4 +971,25 @@ export const uiTranslations = {
     ko: '계산기로 돌아가기',
   },
 
+
+  /* ── Navigation labels for jp/ch/ko (Thai/English handled by existing ternaries) ── */
+  navClose: { th: 'ปิดเมนู', en: 'Close sidebar', jp: 'サイドバーを閉じる', ch: '关闭侧边栏', ko: '사이드바 닫기' },
+  navHowTo: { th: 'วิธีใช้งาน', en: 'How to Use', jp: '使い方', ch: '使用方法', ko: '사용 방법' },
+  navAdmin: { th: 'แดชบอร์ดแอดมิน', en: 'Admin Dashboard', jp: '管理者ダッシュボード', ch: '管理仪表板', ko: '관리자 대시보드' },
+  navLoading: { th: 'กำลังโหลด...', en: 'Loading...', jp: '読み込み中...', ch: '加载中...', ko: '로딩 중...' },
+  navProfile: { th: 'ดูข้อมูลส่วนตัว', en: 'View Profile', jp: 'プロフィールを表示', ch: '查看个人资料', ko: '프로필 보기' },
+  navOnline: { th: 'ออนไลน์', en: 'Online', jp: 'オンライン', ch: '在线', ko: '온라인' },
+  navSignOut: { th: 'ออกจากระบบ', en: 'Sign out', jp: 'サインアウト', ch: '退出登录', ko: '로그아웃' },
+  navGuest: { th: 'ผู้ใช้ทั่วไป', en: 'Guest', jp: 'ゲスト', ch: '访客', ko: '게스트' },
+  navSignIn: { th: 'เข้าสู่ระบบ', en: 'Sign in', jp: 'サインイン', ch: '登录', ko: '로그인' },
+  navSkip: { th: 'ข้ามไปส่วนเครื่องคำนวณ', en: 'Skip to calculator', jp: '計算機へスキップ', ch: '跳到计算器', ko: '계산기로 건너뛰기' },
+  navMenuHide: { th: 'ซ่อนเมนู', en: 'Hide Menu', jp: 'メニューを隠す', ch: '隐藏菜单', ko: '메뉴 숨기기' },
+  navMenuShow: { th: 'เปิดเมนู', en: 'Open Menu', jp: 'メニューを開く', ch: '打开菜单', ko: '메뉴 열기' },
+  navHome: { th: 'หน้าแรก', en: 'Home', jp: 'ホーム', ch: '首页', ko: '홈' },
+  navLevels: { th: 'เมนูระดับชั้น', en: 'Levels', jp: 'レベル', ch: '级别', ko: '레벨' },
+  navHistory: { th: 'ประวัติ', en: 'History', jp: '履歴', ch: '历史', ko: '기록' },
+  navInfo: { th: 'ข้อมูล', en: 'Info', jp: '情報', ch: '信息', ko: '정보' },
+  navAbout: { th: 'เกี่ยวกับ', en: 'About', jp: '概要', ch: '关于', ko: '소개' },
+  navStatus: { th: 'สถานะระบบ', en: 'Status', jp: 'ステータス', ch: '状态', ko: '상태' },
+  navAllDepartments: { th: 'ทั้งหมด', en: 'All Departments', jp: 'すべての部門', ch: '所有部门', ko: '모든 부서' },
 } satisfies Record<UiTranslationKey, Translation>;

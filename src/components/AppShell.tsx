@@ -241,7 +241,7 @@ export function AppShell() {
   return (
     <div className="appShell">
       <a className={styles.skipLink} href={`#${MAIN_ID}`}>
-        {lang === "th" ? "ข้ามไปส่วนเครื่องคำนวณ" : "Skip to calculator"}
+        {uiTranslations.navSkip[lang]}
       </a>
       {/* Sidebar */}
       <Sidebar
@@ -319,10 +319,10 @@ export function AppShell() {
                   }}
                   aria-controls={MENU_ID}
                   aria-expanded={showSidebar}
-                  title={showSidebar ? (lang === "th" ? "ซ่อนเมนู" : "Hide Sidebar") : (lang === "th" ? "เปิดเมนู" : "Show Sidebar")}
+                  title={showSidebar ? uiTranslations.navMenuHide[lang] : uiTranslations.navMenuShow[lang]}
                 >
                   <Menu size={16} />
-                  <span>{showSidebar ? (lang === "th" ? "ซ่อนเมนู" : "Hide Menu") : (lang === "th" ? "เปิดเมนู" : "Open Menu")}</span>
+                  <span>{showSidebar ? uiTranslations.navMenuHide[lang] : uiTranslations.navMenuShow[lang]}</span>
                 </button>
                 <div className="topbar-breadcrumb">
                   {getBreadcrumb()}
@@ -342,7 +342,7 @@ export function AppShell() {
                   aria-label="History"
                 >
                   <Clock size={14} />
-                  <span>{lang === "th" ? "ประวัติ" : "History"}</span>
+                  <span>{uiTranslations.navHistory[lang]}</span>
                 </button>
               </div>
             </>
@@ -407,11 +407,11 @@ export function AppShell() {
               </button>
               <button className="tb-btn" onClick={() => setShowModal(true)}>
                 <Info size={14} />
-                <span>{lang === "th" ? "เกี่ยวกับ" : "About"}</span>
+                <span>{uiTranslations.navAbout[lang]}</span>
               </button>
               <a href="/status" className={`tb-btn ${styles.statusLink}`}>
                 <Activity size={14} />
-                <span>{lang === "th" ? "สถานะระบบ" : "Status"}</span>
+                <span>{uiTranslations.navStatus[lang]}</span>
               </a>
               <div className="footer-credit">
                 <span className={styles.footerCreditSpan}>Developed By</span>
@@ -456,7 +456,7 @@ export function AppShell() {
             onClick={() => { setActiveLevel("all"); setActiveDepartment("all"); setSearch(""); setShowHistory(false); setShowModal(false); if (showSidebar) closeSidebar(); }}
           >
             <svg width={20} height={20} className="mb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-            <span>{lang === "th" ? "หน้าแรก" : "Home"}</span>
+            <span>{uiTranslations.navHome[lang]}</span>
           </button>
           <button
             id={MENU_BUTTON_ID}
@@ -467,7 +467,7 @@ export function AppShell() {
             onClick={toggleSidebar}
           >
             <Menu size={20} className="mb-icon" />
-            <span>{lang === "th" ? "เมนูระดับชั้น" : "Levels"}</span>
+            <span>{uiTranslations.navLevels[lang]}</span>
           </button>
           <button
             className={`mb-item ${showHistory ? "mb-item-active" : ""}`}
@@ -486,14 +486,14 @@ export function AppShell() {
                 <span className="mb-badge">{history.length}</span>
               )}
             </div>
-            <span>{lang === "th" ? "ประวัติ" : "History"}</span>
+            <span>{uiTranslations.navHistory[lang]}</span>
           </button>
           <button
             className={`mb-item ${showModal ? "mb-item-active" : ""}`}
             onClick={() => setShowModal(true)}
           >
             <Info size={20} className="mb-icon" />
-            <span>{lang === "th" ? "ข้อมูล" : "Info"}</span>
+            <span>{uiTranslations.navInfo[lang]}</span>
           </button>
         </nav>
       )}

@@ -97,7 +97,7 @@ function SidebarInner({
           <button
             onClick={onCloseSidebar}
             className={`modal-close ${styles.closeBtn}`}
-            aria-label={lang === "th" ? "ปิดเมนู" : "Close sidebar"}
+            aria-label={uiTranslations.navClose[lang]}
           >
             <X size={14} aria-hidden="true" focusable="false" />
           </button>
@@ -116,9 +116,7 @@ function SidebarInner({
             onClick={() => setActiveLevel("all")}
             title={
               collapsed
-                ? lang === "th"
-                  ? "ทุกระดับ"
-                  : "All Levels"
+                ? uiTranslations.allLevels[lang]
                 : undefined
             }
           >
@@ -163,9 +161,7 @@ function SidebarInner({
             </span>
             <span className="navLabel">
               {" "}
-              {lang === "th"
-                ? "ทั้งหมด"
-                : "All Departments"}
+              {uiTranslations.navAllDepartments?.[lang] || "All Departments"}
             </span>
             <span className={styles.subjectCount}>{formulas.length}</span>
           </button>
@@ -201,9 +197,7 @@ function SidebarInner({
             onClick={onShowHistory}
             title={
               collapsed
-                ? lang === "th"
-                  ? "ประวัติ"
-                  : "History"
+                ? uiTranslations.navHistory[lang]
                 : undefined
             }
           >
@@ -220,14 +214,12 @@ function SidebarInner({
             onClick={onShowInfo}
             title={
               collapsed
-                ? lang === "th"
-                  ? "วิธีใช้งาน"
-                  : "How to Use"
+                ? uiTranslations.navHowTo[lang]
                 : undefined
             }
           >
             <Info size={14} />
-            <span className="navLabel"> {lang === "th" ? "วิธีใช้งาน" : "How to Use"}</span>
+            <span className="navLabel"> {uiTranslations.navHowTo[lang]}</span>
           </button>
 
           {/* Purchase */}
@@ -251,14 +243,12 @@ function SidebarInner({
               className="sidebar-footer-item"
               title={
                 collapsed
-                  ? lang === "th"
-                    ? "แดชบอร์ดแอดมิน"
-                    : "Admin Dashboard"
+                  ? uiTranslations.navAdmin[lang]
                   : undefined
               }
             >
               <LayoutDashboard size={14} color="var(--primary)" />
-              <span className="navLabel"> {lang === "th" ? "แดชบอร์ดแอดมิน" : "Admin Dashboard"}</span>
+              <span className="navLabel"> {uiTranslations.navAdmin[lang]}</span>
             </Link>
           )}
 
@@ -268,7 +258,7 @@ function SidebarInner({
               <div className="profile-avatar"><User size={16} /></div>
               <div className="profile-info">
                 <div className="profile-name">
-                  {lang === "th" ? "กำลังโหลด..." : "Loading..."}
+                  {uiTranslations.navLoading[lang]}
                 </div>
               </div>
             </div>
@@ -278,7 +268,7 @@ function SidebarInner({
                 type="button"
                 className="sidebar-profile-trigger"
                 onClick={() => setShowProfileModal(true)}
-                title={lang === "th" ? "ดูข้อมูลส่วนตัว" : "View Profile"}
+                title={uiTranslations.navProfile[lang]}
               >
                 <span className="profile-avatar">
                   {session.user.image ? (
@@ -292,15 +282,15 @@ function SidebarInner({
                     {session.user.name || session.user.email || "User"}
                   </span>
                   <span className="profile-email">
-                    {session.user.email || (lang === "th" ? "ออนไลน์" : "Online")}
+                    {session.user.email || uiTranslations.navOnline[lang]}
                   </span>
                 </span>
               </button>
               <button
                 type="button"
                 className={styles.logoutBtn}
-                aria-label={lang === "th" ? "ออกจากระบบ" : "Sign out"}
-                title={lang === "th" ? "ออกจากระบบ" : "Sign out"}
+                aria-label={uiTranslations.navSignOut[lang]}
+                title={uiTranslations.navSignOut[lang]}
                 onClick={() => setShowLogoutConfirm(true)}
               >
                 <LogOut size={14} />
@@ -315,10 +305,10 @@ function SidebarInner({
               <span className="profile-avatar"><User size={16} /></span>
               <span className="profile-info">
                 <span className="profile-name">
-                  {lang === "th" ? "ผู้ใช้ทั่วไป" : "Guest"}
+                  {uiTranslations.navGuest[lang]}
                 </span>
                 <span className="profile-email">
-                  {lang === "th" ? "เข้าสู่ระบบ" : "Sign in"}
+                  {uiTranslations.navSignIn[lang]}
                 </span>
               </span>
             </button>

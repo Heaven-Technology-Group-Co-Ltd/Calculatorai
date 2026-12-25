@@ -6,6 +6,7 @@ import type { Lang } from "@/types/locale";
 import { formulas } from "@/lib/formulas/registry";
 import { levels } from "@/lib/math-data";
 import styles from "./HomeHero.module.css";
+import { uiTranslations } from "@/lib/translations";
 
 interface HomeHeroProps {
   lang: Lang;
@@ -105,7 +106,7 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
         </div>
         <div className="hero-stat">
           <strong>{levels.length}</strong>{" "}
-          {isThai ? "ระดับชั้น" : "Levels"}
+          {isThai ? "ระดับชั้น" : lang === "en" ? "Levels" : uiTranslations.navLevels[lang]}
         </div>
         <div className="hero-stat">
           <strong>{formulas.length}</strong>{" "}
