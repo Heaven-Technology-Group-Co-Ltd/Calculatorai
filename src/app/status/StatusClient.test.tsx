@@ -7,6 +7,7 @@ vi.mock("swr", () => ({ default: (key: string) => key === "/api/status"
   ? { data: swr.status, error: undefined, isLoading: swr.isLoading, isValidating: false, mutate: vi.fn() }
   : { data: swr.history, error: undefined, isValidating: false, mutate: vi.fn() } }));
 vi.mock("@/lib/LanguageContext", () => ({ useLanguage: () => ({ language: "en" }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("next/link", () => ({ default: ({ children, ...rest }: Record<string, unknown>) => <a {...rest}>{children as React.ReactNode}</a> }));
 import { StatusClient } from "./StatusClient";
 

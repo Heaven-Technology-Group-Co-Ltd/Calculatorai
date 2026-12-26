@@ -113,6 +113,7 @@ function SidebarInner({
         >
           <button
             className={`sidebar-nav-item ${activeLevel === "all" ? "active" : ""}`}
+            aria-pressed={activeLevel === "all"}
             onClick={() => setActiveLevel("all")}
             title={
               collapsed

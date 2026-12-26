@@ -4,6 +4,7 @@ import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
 import { useCallback, useMemo, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, CheckCircle, Clock, RefreshCw, Wrench } from "lucide-react";
 import useSWR from "swr";
 import { useLanguage } from "@/lib/LanguageContext";
@@ -27,7 +28,16 @@ export function StatusClient() {
   const { language } = useLanguage();
   const lang = language === "th" ? "th" : "en";
   const t = (th: string, en: string) => statusText(lang, th, en);
-  const [range, setRange] = useState<Range>("24h");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialRange = (["24h", "7d", "30d"].includes(searchParams?.get("range") ?? "") ? searchParams?.get("range") : "24h") as Range;
+  const [range, setRangeState] = useState<Range>(initialRange);
+  const setRange = useCallback((next: Range) => {
+    setRangeState(next);
+    const params = new URLSearchParams(searchParams?.toString() ?? "");
+    params.set("range", next);
+    router.replace(`/status?${params.toString()}`, { scroll: false });
+  }, [router, searchParams]);
   // SWR owns the fetch lifecycle (mount, range change, hourly refresh, focus
   // revalidation), so the page keeps no effect-driven state machine.
   const {

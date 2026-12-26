@@ -57,7 +57,7 @@ const SidebarSectionInner: React.FC<SidebarSectionProps> = ({
         className={`${styles.sectionTrigger} ${isOpen ? styles.sectionTriggerOpen : ""}`}
         aria-expanded={isOpen}
         aria-controls={contentId}
-        aria-label={`Toggle ${label} section`}
+        aria-label={label}
         layout="position"
         transition={sectionSpring}
       >

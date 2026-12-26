@@ -199,5 +199,8 @@
   "dashboard.geography.empty": "ยังไม่มีข้อมูลประเทศ",
   "dashboard.plan.empty": "ยังไม่มีข้อมูลแพ็กเกจ",
   "dashboard.heatmap.empty": "ยังไม่มีข้อมูลสูตร",
-  "dashboard.finance.churnUnavailable": "ไม่มีการติดตาม"
+  "dashboard.finance.churnUnavailable": "ไม่มีการติดตาม",
+  "dashboard.settings.tabsLabel": "แท็บการตั้งค่า",
+  "dashboard.settings.unsavedWarning": "มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก ต้องการสลับแท็บหรือไม่?",
+  "dashboard.settings.discardSwitch": "ทิ้งและสลับ"
 }

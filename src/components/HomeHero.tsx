@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Search, X } from "lucide-react";
 import type { Lang } from "@/types/locale";
 import { formulas } from "@/lib/formulas/registry";
@@ -33,6 +33,12 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
 }) => {
   const isThai = lang === "th";
   const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const [shortcutLabel, setShortcutLabel] = useState("Ctrl K");
+  useEffect(() => {
+    if (typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)) {
+      setShortcutLabel("⌘K");
+    }
+  }, []);
   const searchPlaceholder = isThai
     ? "ค้นหาชื่อสูตร หมวดหมู่ หรือนิพจน์…"
     : "Search names, categories, or expressions…";
@@ -83,7 +89,7 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
             <X size={14} />
           </button>
         ) : (
-          !isSearchFocused && <kbd className="search-kbd">⌘K</kbd>
+          !isSearchFocused && <kbd className="search-kbd">{shortcutLabel}</kbd>
         )}
       </div>
       {(activeFilters.length > 0 || searchQuery.trim()) && (
