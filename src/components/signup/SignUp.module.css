@@ -481,8 +481,8 @@
 
   .inputField {
     padding: var(--space-12) var(--space-12);
-    font-size: var(--fs-2);
-    min-height: 42px;
+    font-size: var(--fs-input);
+    min-height: 44px;
     border-radius: var(--radius-sm);
   }
 

@@ -832,12 +832,11 @@ dialog.m-info-container[open] {
   .sidebar-premium.closed { transform: translateX(-320px); }
 }
 /* Mobile (≤600px) */
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .app-wrapper { padding: var(--space-sm); }
   .tile-input-row { grid-template-columns: 1fr; }
   .footer-premium { flex-direction: column; text-align: center; }
   .footer-left { justify-content: center; }
-
 }
 /* ── Hero Premium ── */
 .hero {
@@ -916,7 +915,7 @@ dialog.m-info-container[open] {
   transition: color var(--transition-fast);
 }
 .search-clear-btn:hover { color: var(--text); }
-@media (max-width: 768px) {
+@media (max-width: 640px) {
   .hero { padding: 18px 16px 10px; }
   .hero h1 { font-size: 22px; line-height: 1.3; }
   .hero p { font-size: 13px; opacity: 0.8; }
@@ -928,9 +927,6 @@ dialog.m-info-container[open] {
 }
 @media (max-width: 640px) {
   .modal-close { min-width: var(--tap-target-mobile); min-height: var(--tap-target-mobile); display: inline-flex; align-items: center; justify-content: center; }
-}
-@media (max-width: 480px) {
-  .hero h1 { font-size: 20px; }
 }
 /* ═══════════════════════════════════════════════════════════════
    APP SHELL (New Layout — replaces .app-wrapper structure)

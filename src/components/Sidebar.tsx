@@ -161,7 +161,7 @@ function SidebarInner({
             </span>
             <span className="navLabel">
               {" "}
-              {uiTranslations.navAllDepartments?.[lang] || "All Departments"}
+              {uiTranslations.navAllDepartments[lang]}
             </span>
             <span className={styles.subjectCount}>{formulas.length}</span>
           </button>

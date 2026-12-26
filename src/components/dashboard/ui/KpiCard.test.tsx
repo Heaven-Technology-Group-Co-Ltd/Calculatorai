@@ -11,3 +11,16 @@ describe("KPI values", () => {
     expect(markup).not.toContain("Infinity");
   });
 });
+
+describe("KPI trend colors", () => {
+  it("applies the up trend class for rising metrics", () => {
+    const markup = renderToStaticMarkup(<KpiCard icon={null} label="Users" value={10} trend={{ direction: "up", value: "+5%" }} />);
+    expect(markup).toMatch(/kpiTrend_up/);
+    expect(markup).not.toMatch(/kpiTrend_down/);
+  });
+
+  it("applies the down trend class for falling metrics", () => {
+    const markup = renderToStaticMarkup(<KpiCard icon={null} label="Churn" value={10} trend={{ direction: "down", value: "-2%" }} />);
+    expect(markup).toMatch(/kpiTrend_down/);
+  });
+});

@@ -116,9 +116,6 @@
   align-items: center;
   gap: var(--space-8);
 }
-@media (max-width: 640px) {
-  .cellUrl { max-width: 200px; }
-}
 .planBadge {
   display: inline-block;
   padding: var(--space-4) var(--space-12);
@@ -148,11 +145,6 @@
 .actionBtn:hover {
   background: var(--ursa-primary-alpha-15);
   color: var(--primary);
-}
-@media (max-width: 640px) {
-  .table { min-width: 700px; }
-  .actionBtn { min-width: var(--tap-target-mobile); min-height: var(--tap-target-mobile); display: inline-flex; align-items: center; justify-content: center; }
-  .pageBtn { min-height: var(--tap-target-mobile); }
 }
 
 /* ── Pagination ── */
@@ -192,8 +184,11 @@
 
 /* ── Responsive ── */
 @media (max-width: 640px) {
+  .cellUrl { max-width: 200px; }
   .searchWrap { max-width: 100%; }
   .searchInput { font-size: var(--fs-input); }
-  .table { font-size: var(--fs-1); }
+  .table { min-width: 700px; font-size: var(--fs-1); }
   .table th, .table td { padding: var(--space-8) var(--space-12); }
+  .actionBtn { min-width: var(--tap-target-mobile); min-height: var(--tap-target-mobile); display: inline-flex; align-items: center; justify-content: center; }
+  .pageBtn { min-height: var(--tap-target-mobile); }
 }

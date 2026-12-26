@@ -6,7 +6,6 @@
 /* ── Page Shell ── */
 .shell {
   min-height: 100svh;
-  min-height: 100svh;
   display: flex;
   flex-direction: column;
   align-items: center;

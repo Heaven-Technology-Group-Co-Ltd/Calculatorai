@@ -106,7 +106,7 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
         </div>
         <div className="hero-stat">
           <strong>{levels.length}</strong>{" "}
-          {isThai ? "ระดับชั้น" : lang === "en" ? "Levels" : uiTranslations.navLevels[lang]}
+          {isThai ? "ระดับชั้น" : uiTranslations.navLevels[lang]}
         </div>
         <div className="hero-stat">
           <strong>{formulas.length}</strong>{" "}

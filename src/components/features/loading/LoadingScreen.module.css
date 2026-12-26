@@ -6,7 +6,6 @@
 
 .container {
   min-height: 100svh;
-  min-height: 100svh;
   display: grid;
   place-items: center;
   padding: var(--space-24);
