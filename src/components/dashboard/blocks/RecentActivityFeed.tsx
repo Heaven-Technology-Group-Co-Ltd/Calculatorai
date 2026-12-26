@@ -5,6 +5,7 @@ import { Panel } from "../ui/Panel";
 import { Skeleton } from "../ui/Skeleton";
 import { ScopeBadge } from "../ui/ScopeBadge";
 import { EmptyState } from "@/components/EmptyState";
+import { ErrorState } from "../ui/ErrorState";
 import { useDashboardStats } from "../hooks/useDashboardStats";
 import { useDashboardT } from "../i18n/useDashboardT";
 import styles from "../styles/dashboard-blocks.module.css";
@@ -36,9 +37,9 @@ export function formatActivityTime(timestamp: string, locale: string, now = Date
 
 export function RecentActivityFeed() {
   const { t, locale } = useDashboardT();
-  const { data, error, isLoading } = useDashboardStats();
+  const { data, error, isLoading, mutate } = useDashboardStats();
 
-  if (error) return null; // non-critical, hide on error
+  if (error) return <ErrorState message={t("dashboard.error.loadFailed")} onRetry={() => void mutate()} />;
   if (!isLoading && (!data?.recentActivity || data.recentActivity.length === 0)) {
     return (
       <Panel padding="md">
@@ -60,7 +61,7 @@ export function RecentActivityFeed() {
       {isLoading ? (
         <div className={styles.activityList}>
           {Array.from({ length: 4 }).map((_, i) => (
-            <Skeleton key={i} variant="text" width={360} height={36} />
+            <Skeleton key={i} variant="text" width="100%" height={36} />
           ))}
         </div>
       ) : (

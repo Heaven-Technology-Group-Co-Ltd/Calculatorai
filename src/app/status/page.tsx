@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { StatusClient } from "./StatusClient";
+import { StatusSkeleton } from "./StatusSkeleton";
 
 export const metadata: Metadata = {
   title: "สถานะระบบ | System Status",
@@ -7,5 +9,5 @@ export const metadata: Metadata = {
 };
 
 export default function StatusPage() {
-  return <StatusClient />;
+  return <Suspense fallback={<StatusSkeleton />}><StatusClient /></Suspense>;
 }

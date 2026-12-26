@@ -11,7 +11,7 @@ import { useDashboardStats } from "../hooks/useDashboardStats";
 import { useDashboardT } from "../i18n/useDashboardT";
 import styles from "../styles/dashboard-blocks.module.css";
 
-const COLORS = ["#E8B896", "#D4A045", "#8B7D6B", "#5C5A55", "#3A3A3A"];
+const COLORS = ["#E8B896", "#D4A045", "#70b4ff", "#4ade80", "#F87171"];
 
 export function DevicePieChart() {
   const { t } = useDashboardT();

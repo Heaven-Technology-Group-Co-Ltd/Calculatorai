@@ -4,15 +4,12 @@
   "dashboard.nav.finance": "การเงิน",
   "dashboard.nav.users": "ผู้ใช้",
   "dashboard.nav.settings": "ตั้งค่า",
-
   "dashboard.kpi.pageViews": "Page Views",
   "dashboard.kpi.activeUsers": "ผู้ใช้ที่ใช้งาน",
   "dashboard.kpi.totalUsers": "ผู้ใช้ทั้งหมด",
   "dashboard.kpi.conversionRate": "อัตรา Conversion",
   "dashboard.kpi.bounceRate": "Bounce Rate",
-
   "dashboard.trend.fromLastWeek": "จากสัปดาห์ที่แล้ว",
-
   "dashboard.chart.traffic": "ปริมาณการเข้าใช้",
   "dashboard.chart.traffic.empty": "ยังไม่มีข้อมูลการเข้าใช้",
   "dashboard.chart.devices": "อุปกรณ์",
@@ -20,27 +17,22 @@
   "dashboard.chart.devices.desktop": "เดสก์ท็อป",
   "dashboard.chart.devices.mobile": "มือถือ",
   "dashboard.chart.devices.tablet": "แท็บเล็ต",
-
   "dashboard.chart.monthlyRevenue": "ยอดชำระรวมตามช่วงที่เลือก",
   "dashboard.chart.monthlyRevenue.empty": "ยังไม่มีข้อมูลรายได้",
   "dashboard.chart.monthlyRevenue.tooltip": "รายได้",
-
   "dashboard.table.topPages": "หน้าที่เข้าชมมากที่สุด",
   "dashboard.table.topPages.headerPage": "หน้า",
   "dashboard.table.topPages.headerViews": "ครั้ง",
   "dashboard.table.topPages.empty": "ยังไม่มีข้อมูลหน้าที่เข้าชม",
-
   "dashboard.funnel.conversion": "Conversion Funnel",
   "dashboard.funnel.visit": "เยี่ยมชม",
   "dashboard.funnel.calculate": "คำนวณ",
   "dashboard.funnel.signUp": "สมัครสมาชิก",
   "dashboard.funnel.premium": "พรีเมียม",
   "dashboard.funnel.empty": "ยังไม่มีข้อมูล funnel",
-
   "dashboard.activity.recent": "กิจกรรมล่าสุด",
   "dashboard.activity.viewAll": "ดูทั้งหมด",
   "dashboard.activity.empty": "ไม่มีกิจกรรมล่าสุด",
-
   "dashboard.health.system": "สถานะระบบ",
   "dashboard.health.api": "API Response",
   "dashboard.health.uptime": "Uptime",
@@ -48,20 +40,15 @@
   "dashboard.health.database": "ฐานข้อมูล",
   "dashboard.health.revenue": "ยอดชำระรวมตามช่วงที่เลือก",
   "dashboard.health.serverTime": "เวลาเซิร์ฟเวอร์",
-
   "dashboard.plan.breakdown": "แผนสมาชิก",
-
   "dashboard.geography.title": "ประเทศ",
-
   "dashboard.formula.heatmap": "ความนิยมสูตร",
   "dashboard.formula.showAll": "แสดงทั้งหมด",
   "dashboard.formula.showTop50": "แสดง 50 อันดับแรก",
-
   "dashboard.finance.mrr": "ยอดชำระรวมตามช่วงที่เลือก",
   "dashboard.finance.arpu": "ARPU",
   "dashboard.finance.churn": "Churn",
   "dashboard.finance.refunds": "การคืนเงิน",
-
   "dashboard.filter.dateRange": "ช่วงวันที่",
   "dashboard.filter.last7days": "7 วัน",
   "dashboard.filter.last30days": "30 วัน",
@@ -76,14 +63,11 @@
   "dashboard.scope.allTime": "ทั้งหมด",
   "dashboard.scope.live5m": "สด · 5 นาทีล่าสุด",
   "dashboard.scope.latest6": "ทั้งหมด · ล่าสุด 6 รายการ",
-
   "dashboard.common.save": "บันทึก",
   "dashboard.common.cancel": "ยกเลิก",
   "dashboard.common.close": "ปิด",
-
   "dashboard.table.status": "สถานะ",
   "dashboard.table.actions": "จัดการ",
-
   "dashboard.users.table.user": "ผู้ใช้",
   "dashboard.users.table.email": "อีเมล",
   "dashboard.users.table.plan": "แพ็กเกจ",
@@ -100,7 +84,6 @@
   "dashboard.users.pagination.next": "ถัดไป",
   "dashboard.users.empty": "ไม่พบผู้ใช้",
   "dashboard.users.error": "โหลดข้อมูลผู้ใช้ไม่สำเร็จ",
-
   "dashboard.settings.general": "ทั่วไป",
   "dashboard.settings.security": "ความปลอดภัย",
   "dashboard.settings.billing": "การเรียกเก็บเงิน",
@@ -127,7 +110,6 @@
   "dashboard.settings.webhooks.empty": "ยังไม่มี webhook",
   "dashboard.settings.webhooks.test": "ทดสอบ",
   "dashboard.settings.webhooks.delete": "ลบ",
-
   "dashboard.empty.noData": "ไม่มีข้อมูลในช่วงนี้",
   "dashboard.error.loadFailed": "โหลดข้อมูลไม่สำเร็จ",
   "dashboard.error.loadUsersFailed": "โหลดข้อมูลผู้ใช้ไม่สำเร็จ",
@@ -138,23 +120,17 @@
   "dashboard.error.banFailed": "แบนผู้ใช้ไม่สำเร็จ",
   "dashboard.error.unbanFailed": "ยกเลิกแบนไม่สำเร็จ",
   "dashboard.error.changePlanFailed": "เปลี่ยนแพ็กเกจไม่สำเร็จ กรุณาลองอีกครั้ง",
-
   "dashboard.greeting": "สวัสดี",
   "dashboard.greeting.subtitle": "นี่คือภาพรวมของวันนี้",
-
   "dashboard.search.placeholder": "ค้นหาผู้ใช้...",
-
   "dashboard.actions.viewDetails": "ดูรายละเอียด →",
   "dashboard.actions.viewAll": "ทั้งหมด →",
-
   "dashboard.user.role.viewer": "ผู้ดู",
   "dashboard.user.role.editor": "บรรณาธิการ",
   "dashboard.user.role.admin": "ผู้ดูแลระบบ",
-
   "dashboard.status.active": "ใช้งาน",
   "dashboard.status.suspended": "ระงับ",
   "dashboard.status.banned": "แบน",
-
   "dashboard.modal.close": "ปิด",
   "dashboard.modal.cancel": "ยกเลิก",
   "dashboard.modal.userDetails.title": "รายละเอียดผู้ใช้",
@@ -167,13 +143,11 @@
   "dashboard.modal.userDetails.calculations": "การคำนวณ",
   "dashboard.modal.userDetails.banReason": "เหตุผลการแบน",
   "dashboard.modal.userDetails.empty": "ไม่มีข้อมูล",
-
   "dashboard.modal.message.title": "ส่งข้อความ",
   "dashboard.modal.message.to": "ส่งข้อความถึง {name}",
   "dashboard.modal.message.placeholder": "เขียนข้อความของคุณ...",
   "dashboard.modal.message.sending": "กำลังส่ง…",
   "dashboard.modal.message.send": "ส่งข้อความ",
-
   "dashboard.modal.ban.title": "แบนผู้ใช้",
   "dashboard.modal.ban.titleUnban": "ยกเลิกแบน",
   "dashboard.modal.ban.description": "คุณแน่ใจหรือไม่ว่าต้องการแบน {name}? พวกเขาจะถูกระงับการเข้าถึงทันที",
@@ -183,7 +157,6 @@
   "dashboard.modal.ban.unbanning": "กำลังยกเลิกแบน…",
   "dashboard.modal.ban.ban": "แบนผู้ใช้",
   "dashboard.modal.ban.unban": "ยกเลิกแบน",
-
   "dashboard.modal.plan.title": "เปลี่ยนแพ็กเกจ",
   "dashboard.modal.plan.forUser": "เปลี่ยนแพ็กเกจสำหรับ {name}",
   "dashboard.modal.plan.basic": "Basic — $5/เดือน",
@@ -213,5 +186,21 @@
   "dashboard.settings.webhooks.backup": "สำรองข้อมูล",
   "dashboard.settings.webhooks.analytics": "การวิเคราะห์",
   "dashboard.settings.webhooks.errorAlert": "แจ้งเตือนข้อผิดพลาด",
-  "dashboard.settings.webhooks.custom": "กำหนดเอง"
+  "dashboard.settings.webhooks.custom": "กำหนดเอง",
+  "dashboard.confirm.impersonate.title": "เข้าสู่ระบบในฐานะ {name}?",
+  "dashboard.confirm.impersonate.message": "คุณจะใช้งานแอปในฐานะ {name} การกระทำนี้ถูกบันทึกและยกเลิกได้จากแถบแจ้งเตือน",
+  "dashboard.confirm.impersonate.confirm": "เข้าสู่ระบบแทน",
+  "dashboard.confirm.webhook.title": "ลบ webhook?",
+  "dashboard.confirm.webhook.message": "ลบ {url}? ไม่สามารถย้อนกลับได้",
+  "dashboard.confirm.webhook.confirm": "ลบ webhook",
+  "dashboard.confirm.plan.title": "เปลี่ยนแพ็กเกจของ {name}?",
+  "dashboard.confirm.plan.message": "เปลี่ยน {name} จาก {from} เป็น {to}?",
+  "dashboard.confirm.plan.confirm": "เปลี่ยนแพ็กเกจ",
+  "dashboard.geography.empty": "ยังไม่มีข้อมูลประเทศ",
+  "dashboard.plan.empty": "ยังไม่มีข้อมูลแพ็กเกจ",
+  "dashboard.heatmap.empty": "ยังไม่มีข้อมูลสูตร",
+  "dashboard.finance.churnUnavailable": "ไม่มีการติดตาม",
+  "dashboard.settings.tabsLabel": "แท็บการตั้งค่า",
+  "dashboard.settings.unsavedWarning": "มีการเปลี่ยนแปลงที่ยังไม่ได้บันทึก ต้องการสลับแท็บหรือไม่?",
+  "dashboard.settings.discardSwitch": "ทิ้งและสลับ"
 }

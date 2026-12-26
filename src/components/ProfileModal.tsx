@@ -2,7 +2,7 @@
 
 import React from "react";
 import Link from "next/link";
-import { User } from "lucide-react";
+import { User, X } from "lucide-react";
 import type { Lang } from "@/types/locale";
 import styles from "./Sidebar.module.css";
 import { useDialog } from "@/hooks/useDialog";
@@ -36,12 +36,20 @@ return (
       className={styles.modalCard}
       {...dialogProps}
     >
+      <button
+        type="button"
+        className={styles.modalCloseBtn}
+        onClick={onClose}
+        aria-label={lang === "th" ? "ปิด" : "Close"}
+      >
+        <X size={18} aria-hidden="true" focusable="false" />
+      </button>
       <div className={styles.profileModalHeader}>
         <div className={styles.largeAvatar}>
           {user.image ? (
             <img src={user.image} alt="Avatar" className={styles.avatarImage} />
           ) : (
-            <User size={32} />
+            <User size={32} aria-hidden="true" focusable="false" />
           )}
         </div>
         <h3 id="profile-modal-title" className={styles.modalTitle}>

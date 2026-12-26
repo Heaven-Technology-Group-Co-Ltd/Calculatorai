@@ -23,5 +23,7 @@
   cursor: pointer;
 }
 .filterButton svg { flex-shrink: 0; }
+@media (hover: hover) {
 .filterButton:hover { background: var(--ursa-primary-alpha-12); }
+}
 .filterButton:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }

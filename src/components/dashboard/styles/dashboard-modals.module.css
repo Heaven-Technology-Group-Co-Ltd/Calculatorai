@@ -1,6 +1,7 @@
 /* src/components/dashboard/styles/dashboard-modals.module.css */
 /* Task 12 — modal overlay, card, animations */
 .actionError { color: var(--error); }
+.confirmBox { margin: var(--space-12) 0; padding: var(--space-12); border-radius: var(--radius-sm); background: var(--ursa-error-alpha-10); border: 1px solid var(--ursa-error-alpha-20); color: var(--text); font-size: var(--fs-2); }
 .emptyDetails { color: var(--text-secondary); text-align: center; padding: var(--space-24); }
 
 @keyframes fadeIn {
@@ -23,7 +24,7 @@
   margin: auto;
   width: calc(100% - 32px);
   max-width: 520px;
-  max-height: 85vh;
+  max-height: 85dvh;
   overflow-y: auto;
   animation: slideUp 200ms ease;
   box-shadow: 0 20px 60px var(--ursa-overlay-alpha-40);
@@ -58,9 +59,11 @@
   border-radius: 6px;
   transition: color var(--transition-fast), background var(--transition-fast);
 }
+@media (hover: hover) {
 .closeBtn:hover {
   color: var(--text);
   background: var(--ursa-primary-alpha-06);
+}
 }
 
 .body {
@@ -99,7 +102,7 @@
   border-radius: 10px;
   padding: var(--space-12) var(--space-16);
   color: var(--text);
-  font-size: var(--fs-2);
+  font-size: var(--fs-input);
   font-family: inherit;
   outline: none;
   resize: vertical;
@@ -122,7 +125,7 @@
   border-radius: 10px;
   padding: var(--space-12) var(--space-16);
   color: var(--text);
-  font-size: var(--fs-2);
+  font-size: var(--fs-input);
   font-family: inherit;
   outline: none;
   box-sizing: border-box;
@@ -153,9 +156,11 @@
   cursor: pointer;
   transition: all var(--transition-fast);
 }
+@media (hover: hover) {
 .btnCancel:hover {
   background: var(--ursa-primary-alpha-06);
   color: var(--text);
+}
 }
 
 .btnPrimary {
@@ -170,8 +175,10 @@
   cursor: pointer;
   transition: all var(--transition-fast);
 }
+@media (hover: hover) {
 .btnPrimary:hover {
   background: var(--ursa-primary-alpha-22);
+}
 }
 .btnPrimary:disabled {
   opacity: 0.4;
@@ -190,8 +197,10 @@
   cursor: pointer;
   transition: all var(--transition-fast);
 }
+@media (hover: hover) {
 .btnDanger:hover {
   background: var(--ursa-error-alpha-22);
+}
 }
 .btnDanger:disabled {
   opacity: 0.4;

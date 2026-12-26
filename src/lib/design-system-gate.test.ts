@@ -132,9 +132,15 @@ describe("Design System Quality Gates", () => {
       const source = readFileSync(filePath, "utf8");
       const widths = [...source.matchAll(/@media\s*\([^)]*(?:max|min)-width\s*:\s*(\d+)px\)/g)].map((match) => Number(match[1]));
       for (const width of widths) {
-        const approved = [640, 900, 1200].includes(width) || (width === 1600 && filePath.replaceAll("\\", "/").endsWith("components/formulas/FormulaGrid.module.css"));
+        const approved = [400, 640, 900, 901].includes(width);
         expect(approved, `${filePath} uses an unapproved breakpoint: ${width}px`).toBe(true);
       }
+    }
+    // globals.css uses only the core 640/900 breakpoints (see DECISIONS.md 2026-12-26).
+    const globals = readFileSync("src/app/globals.css", "utf8");
+    const globalWidths = [...globals.matchAll(/@media\s*\([^)]*(?:max|min)-width\s*:\s*(\d+)px\)/g)].map((match) => Number(match[1]));
+    for (const width of globalWidths) {
+      expect([640, 900].includes(width), `globals.css uses an unapproved breakpoint: ${width}px`).toBe(true);
     }
   });
 

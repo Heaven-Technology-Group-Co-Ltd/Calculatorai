@@ -37,7 +37,9 @@
   font-family: inherit;
   scroll-snap-align: start;
 }
+@media (hover: hover) {
 .filterChip:hover { border-color: var(--ursa-text-alpha-12); }
+}
 .filterChip:active { transform: scale(0.96); }
 .filterChip:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .filterChipActive {

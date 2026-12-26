@@ -109,7 +109,7 @@ describe("HistorySidebar accessibility & action isolation (D-2)", () => {
   it("renders zero nested button or role=button ancestors around buttons", () => {
     const props = makeProps();
     const html = renderToStaticMarkup(React.createElement(HistorySidebar, props));
-    expect(html).toContain('aria-label="Delete"');
+    expect(html).toContain('aria-label="Delete: Quadratic Solver"');
     expect(html).not.toMatch(/role="button"[^>]*>[\s\S]*?<button/);
 
     const SidebarComp = (HistorySidebar as unknown as { type: (p: HistorySidebarProps) => React.ReactNode }).type;
@@ -124,7 +124,7 @@ describe("HistorySidebar accessibility & action isolation (D-2)", () => {
 
     const restoreButtons = findElements(
       tree,
-      (el) => el.type === "button" && el.props["aria-label"] !== "Delete" && el.props["aria-label"] !== "Close history" && String(el.props.className ?? "").includes("itemRestoreBtn")
+      (el) => el.type === "button" && !String(el.props["aria-label"] ?? "").startsWith("Delete") && el.props["aria-label"] !== "Close history" && String(el.props.className ?? "").includes("itemRestoreBtn")
     );
     expect(restoreButtons).toHaveLength(1);
 
@@ -151,7 +151,7 @@ describe("HistorySidebar accessibility & action isolation (D-2)", () => {
 
     const deleteButtons = findElements(
       tree,
-      (el) => el.type === "button" && el.props["aria-label"] === "Delete"
+      (el) => el.type === "button" && String(el.props["aria-label"] ?? "").startsWith("Delete")
     );
     expect(deleteButtons).toHaveLength(1);
 
@@ -177,7 +177,7 @@ describe("HistorySidebar accessibility & action isolation (D-2)", () => {
     const buttons = findElements(renderExpandedTree(SidebarComp(props)), (el) => el.type === "button");
     const close = buttons.find((el) => el.props.children === "Close history");
     const restore = buttons.find((el) => el.props.children === "Restore inputs");
-    const remove = buttons.find((el) => el.props["aria-label"] === "Delete");
+    const remove = buttons.find((el) => String(el.props["aria-label"] ?? "").startsWith("Delete"));
     expect(close && restore && remove).toBeTruthy();
     (close?.props.onClick as () => void)();
     expect(props.onClose).toHaveBeenCalledOnce();

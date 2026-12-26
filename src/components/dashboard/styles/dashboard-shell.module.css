@@ -4,7 +4,7 @@
 /* ── Layout ── */
 .layout {
   display: flex;
-  min-height: 100vh;
+  min-height: 100svh;
   background: var(--sidebar-bg);
   color: var(--text);
 }
@@ -21,7 +21,7 @@
   gap: var(--space-4);
   position: sticky;
   top: 0;
-  height: 100vh;
+  height: 100svh;
   overflow-y: auto;
 }
 
@@ -79,9 +79,11 @@
   text-align: left;
 }
 
+@media (hover: hover) {
 .navItem:hover {
   background: var(--ursa-primary-alpha-06);
   color: var(--text);
+}
 }
 
 .navItemActive {
@@ -197,7 +199,9 @@
   transition: all var(--transition-fast);
 }
 
+@media (hover: hover) {
 .datePill:hover { color: var(--text); }
+}
 
 .datePillActive {
   background: var(--ursa-primary-alpha-15);
@@ -210,6 +214,9 @@
 .content {
   padding: var(--space-24);
   flex: 1;
+  width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
 }
 
 /* ── Bottom nav (mobile) ── */
@@ -242,7 +249,9 @@
   transition: all var(--transition-fast);
 }
 
+@media (hover: hover) {
 .bottomNavItem:hover { color: var(--text); }
+}
 
 .bottomNavItemActive { color: var(--primary); }
 
@@ -250,7 +259,7 @@
 .drawer {
   position: fixed;
   inset: 0 auto 0 0;
-  width: 240px;
+  width: min(240px, 85vw);
   max-width: 100%;
   height: 100%;
   max-height: none;
@@ -300,7 +309,9 @@
   .navItem, .bottomNavItem { min-height: var(--tap-target-mobile); }
 }
 
+@media (hover: hover) {
 .drawerClose:hover { background: var(--ursa-primary-alpha-08); color: var(--text); }
+}
 
 /* ── Responsive ── */
 @media (max-width: 900px) {

@@ -58,6 +58,7 @@ export function AppShell() {
   const [activeLevel, setActiveLevel] = useState<string>("all");
   const [activeDepartment, setActiveDepartment] = useState<string>("all");
   const [showFormulas, setShowFormulas] = useState(true);
+  const [railCollapsed, setRailCollapsed] = useState(false);
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [showModal, setShowModal] = useState(false);
@@ -69,6 +70,17 @@ export function AppShell() {
   const { isMobile, open: showSidebar, close: closeSidebar, toggle: toggleSidebar } = useResponsiveMenu({
     panelId: MENU_ID, triggerId: MENU_BUTTON_ID, contentId: MAIN_ID, initialOpen: true,
   });
+
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return;
+    const query = window.matchMedia("(min-width: 901px) and (max-width: 1100px)");
+    const update = () => setRailCollapsed(query.matches);
+    if (query.matches) update();
+    query.addEventListener("change", update);
+    return () => query.removeEventListener("change", update);
+  }, []);
+
+  const handleDesktopRailToggle = useCallback(() => setRailCollapsed((v) => !v), []);
 
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const clearSearchAndFilters = useCallback(() => {
@@ -218,6 +230,8 @@ export function AppShell() {
   ];
   const clearLabel = lang === "th" ? "ล้างการค้นหาและตัวกรอง" : "Clear search and filters";
 
+  const homeActive = activeLevel === "all" && activeDepartment === "all" && !search.trim();
+
   const getBreadcrumb = useCallback(() => {
     const isThai = lang === "th";
     if (search.trim()) {
@@ -241,7 +255,7 @@ export function AppShell() {
   return (
     <div className="appShell">
       <a className={styles.skipLink} href={`#${MAIN_ID}`}>
-        {lang === "th" ? "ข้ามไปส่วนเครื่องคำนวณ" : "Skip to calculator"}
+        {uiTranslations.navSkip[lang]}
       </a>
       {/* Sidebar */}
       <Sidebar
@@ -251,15 +265,15 @@ export function AppShell() {
         activeDepartment={activeDepartment}
         setActiveDepartment={(department) => { setActiveDepartment(department); if (isMobile) closeSidebar(); }}
         departments={departments}
-        onShowHistory={() => setShowHistory(true)}
-        onShowInfo={() => setShowModal(true)}
+        onShowHistory={() => { if (isMobile) closeSidebar(); setShowHistory(true); }}
+        onShowInfo={() => { if (isMobile) closeSidebar(); setShowModal(true); }}
         onCloseSidebar={closeSidebar}
         isOpen={showSidebar}
         isMobile={isMobile}
         panelId={MENU_ID}
         historyCount={history.length}
         onClearHistory={openConfirm}
-        collapsed={false}
+        collapsed={railCollapsed}
       />
 
       {/* Main Content Column */}
@@ -310,7 +324,7 @@ export function AppShell() {
                 <button
                   className="tb-btn"
                   id={MENU_BUTTON_ID}
-                  onClick={toggleSidebar}
+                  onClick={() => { if (isMobile) toggleSidebar(); else handleDesktopRailToggle(); }}
                   onKeyDown={(event) => {
                     if (event.key === "Escape" && showSidebar) {
                       event.preventDefault();
@@ -319,14 +333,19 @@ export function AppShell() {
                   }}
                   aria-controls={MENU_ID}
                   aria-expanded={showSidebar}
-                  title={showSidebar ? (lang === "th" ? "ซ่อนเมนู" : "Hide Sidebar") : (lang === "th" ? "เปิดเมนู" : "Show Sidebar")}
+                  title={railCollapsed ? uiTranslations.navMenuShow[lang] : uiTranslations.navMenuHide[lang]}
                 >
                   <Menu size={16} />
-                  <span>{showSidebar ? (lang === "th" ? "ซ่อนเมนู" : "Hide Menu") : (lang === "th" ? "เปิดเมนู" : "Open Menu")}</span>
+                  <span>{railCollapsed ? uiTranslations.navMenuShow[lang] : uiTranslations.navMenuHide[lang]}</span>
                 </button>
-                <div className="topbar-breadcrumb">
+                <button
+                  type="button"
+                  className="topbar-breadcrumb"
+                  onClick={() => { setActiveLevel("all"); setActiveDepartment("all"); setSearch(""); setShowHistory(false); setShowModal(false); }}
+                  title={uiTranslations.navHome[lang]}
+                >
                   {getBreadcrumb()}
-                </div>
+                </button>
               </div>
               <div className="topbar-right">
                 <LanguageDropdown
@@ -339,10 +358,10 @@ export function AppShell() {
                 <button
                   className="tb-btn"
                   onClick={() => setShowHistory(true)}
-                  aria-label="History"
+                  aria-label={uiTranslations.navHistory[lang]}
                 >
                   <Clock size={14} />
-                  <span>{lang === "th" ? "ประวัติ" : "History"}</span>
+                  <span>{uiTranslations.navHistory[lang]}</span>
                 </button>
               </div>
             </>
@@ -407,11 +426,11 @@ export function AppShell() {
               </button>
               <button className="tb-btn" onClick={() => setShowModal(true)}>
                 <Info size={14} />
-                <span>{lang === "th" ? "เกี่ยวกับ" : "About"}</span>
+                <span>{uiTranslations.navAbout[lang]}</span>
               </button>
               <a href="/status" className={`tb-btn ${styles.statusLink}`}>
                 <Activity size={14} />
-                <span>{lang === "th" ? "สถานะระบบ" : "Status"}</span>
+                <span>{uiTranslations.navStatus[lang]}</span>
               </a>
               <div className="footer-credit">
                 <span className={styles.footerCreditSpan}>Developed By</span>
@@ -452,11 +471,12 @@ export function AppShell() {
       {isMobile && (
         <nav className="mobileBottomNav">
           <button
-            className={`mb-item ${!showHistory && !showModal && !showSidebar && activeLevel === "all" ? "mb-item-active" : ""}`}
+            className={`mb-item ${!showHistory && !showModal && !showSidebar && homeActive ? "mb-item-active" : ""}`}
+            aria-current={!showHistory && !showModal && !showSidebar && homeActive ? "page" : undefined}
             onClick={() => { setActiveLevel("all"); setActiveDepartment("all"); setSearch(""); setShowHistory(false); setShowModal(false); if (showSidebar) closeSidebar(); }}
           >
             <svg width={20} height={20} className="mb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>
-            <span>{lang === "th" ? "หน้าแรก" : "Home"}</span>
+            <span>{uiTranslations.navHome[lang]}</span>
           </button>
           <button
             id={MENU_BUTTON_ID}
@@ -467,13 +487,14 @@ export function AppShell() {
             onClick={toggleSidebar}
           >
             <Menu size={20} className="mb-icon" />
-            <span>{lang === "th" ? "เมนูระดับชั้น" : "Levels"}</span>
+            <span>{uiTranslations.navLevels[lang]}</span>
           </button>
           <button
             className={`mb-item ${showHistory ? "mb-item-active" : ""}`}
             aria-controls={MOBILE_HISTORY_ID}
             aria-expanded={showHistory}
             aria-haspopup="dialog"
+            aria-current={showHistory ? "page" : undefined}
             onClick={(event) => {
               // Preserve the native dialog's return target even when pointer clicks do not focus buttons.
               event.currentTarget.focus({ preventScroll: true });
@@ -486,14 +507,17 @@ export function AppShell() {
                 <span className="mb-badge">{history.length}</span>
               )}
             </div>
-            <span>{lang === "th" ? "ประวัติ" : "History"}</span>
+            <span>{uiTranslations.navHistory[lang]}</span>
           </button>
           <button
             className={`mb-item ${showModal ? "mb-item-active" : ""}`}
             onClick={() => setShowModal(true)}
+            aria-haspopup="dialog"
+            aria-expanded={showModal}
+            aria-current={showModal ? "page" : undefined}
           >
             <Info size={20} className="mb-icon" />
-            <span>{lang === "th" ? "ข้อมูล" : "Info"}</span>
+            <span>{uiTranslations.navInfo[lang]}</span>
           </button>
         </nav>
       )}

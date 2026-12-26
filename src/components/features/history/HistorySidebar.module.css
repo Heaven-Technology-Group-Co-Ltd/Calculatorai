@@ -7,9 +7,10 @@
   right: 0;
   left: auto;
   bottom: auto;
-  height: 100vh;
-  max-height: 100vh;
-  width: 320px;
+  height: 100svh;
+  max-height: 100svh;
+  width: min(320px, 88vw);
+  max-width: 88vw;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -21,8 +22,9 @@
 }
 
 .drawerInner {
-  width: 320px;
-  height: 100vh;
+  width: 100%;
+  min-width: 0;
+  height: 100svh;
   padding: var(--space-24);
   display: flex;
   flex-direction: column;
@@ -64,8 +66,13 @@
   justify-content: center;
 }
 
+@media (hover: hover) {
 .closeBtn:hover {
   color: var(--text);
+}
+}
+@media (pointer: coarse), (max-width: 900px) {
+  .closeBtn { min-width: var(--tap-target-mobile); min-height: var(--tap-target-mobile); display: inline-flex; align-items: center; justify-content: center; }
 }
 
 /* ── Clear Button ── */
@@ -81,9 +88,11 @@
   white-space: nowrap;
 }
 
+@media (hover: hover) {
 .clearBtn:hover {
   color: var(--error);
   background: var(--error-bg);
+}
 }
 
 .clearBtn:focus-visible {
@@ -170,12 +179,15 @@
   flex-shrink: 0;
 }
 
+@media (hover: hover) {
 .itemDeleteBtn:hover {
   color: var(--error);
 }
+}
 
-/* ── Focus Visible ── */
-button:focus-visible {
+/* ── Focus Visible (scoped: delete actions only) ── */
+.itemDeleteBtn:focus-visible,
+.deleteBtn:focus-visible {
   outline: 2px solid var(--error);
   outline-offset: 2px;
 }
@@ -289,9 +301,11 @@ button:focus-visible {
   flex-shrink: 0;
 }
 
+@media (hover: hover) {
 .restoreBtn:hover {
   color: var(--primary);
   background: var(--ursa-text-alpha-05);
+}
 }
 
 .deleteBtn {
@@ -308,9 +322,11 @@ button:focus-visible {
   flex-shrink: 0;
 }
 
+@media (hover: hover) {
 .deleteBtn:hover {
   color: var(--error);
   background: var(--error-bg);
+}
 }
 
 .sheetCloseBtn, .sheetHeader .clearBtn, .restoreBtn, .deleteBtn {
@@ -333,7 +349,7 @@ button:focus-visible {
   }
 
   .list {
-    max-height: calc(100vh - 130px);
+    max-height: calc(100svh - 130px);
   }
 }
 

@@ -57,6 +57,8 @@ export function SignUpClient() {
   const [confirmPassword, setConfirmPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const [googleError, setGoogleError] = useState(false);
   const [invalidField, setInvalidField] = useState<SignUpField | null>(null);
   const [message, setMessage] = useState<{ type: "success" } | { type: "error"; key: AccountCopyKey | "signUpPasswordMismatch"; detail?: string } | null>(null);
 
@@ -96,7 +98,7 @@ export function SignUpClient() {
       setMessage({ type: "error", key: "required" });
       return;
     }
-    if (!isValidEmailAddress(email)) {
+    if (!isValidEmailAddress(email.trim())) {
       setInvalidField("email");
       setMessage({ type: "error", key: "emailInvalid" });
       return;
@@ -119,7 +121,7 @@ export function SignUpClient() {
 
     setLoading(true);
     try {
-      await apiPost("/api/auth/register", { name, email, password });
+      await apiPost("/api/auth/register", { name: name.trim(), email: email.trim(), password });
 
       setMessage({ type: "success" });
     } catch (err) {
@@ -131,6 +133,21 @@ export function SignUpClient() {
     }
   };
 
+  const successHeadingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    if (message?.type === "success") successHeadingRef.current?.focus();
+  }, [message]);
+  const handleGoogleSignUp = async () => {
+    if (googleLoading || loading) return;
+    setGoogleLoading(true);
+    setGoogleError(false);
+    try {
+      await authClient.signIn.social({ provider: "google", callbackURL: "/" });
+    } catch {
+      setGoogleError(true);
+      setGoogleLoading(false);
+    }
+  };
   /* ─── Loading spinner ─── */
   if (session === undefined) {
     return (
@@ -164,6 +181,8 @@ export function SignUpClient() {
               <CheckCircle size={36} color="var(--success)" />
             </motion.div>
             <motion.h1
+              ref={successHeadingRef}
+              tabIndex={-1}
               role="status"
               className={styles.successTitle}
               variants={fadeSlideUp}
@@ -363,7 +382,8 @@ export function SignUpClient() {
         <motion.button
           className={styles.googleBtn}
           type="button"
-          onClick={() => authClient.signIn.social({ provider: "google", callbackURL: "/" })}
+          onClick={() => void handleGoogleSignUp()}
+          disabled={googleLoading || loading}
           variants={fadeSlideUp}
           custom={7}
           initial="hidden"
@@ -377,9 +397,10 @@ export function SignUpClient() {
             <path fill="#FBBC05" d="M5.84 14.09a6.6 6.6 0 0 1-.35-2.09c0-.73.12-1.44.35-2.09V7.12H2.18a11 11 0 0 0 0 9.76l3.66-2.79z"/>
             <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15A10.9 10.9 0 0 0 12 1a10.98 10.98 0 0 0-9.82 6.12l3.66 2.79A6.6 6.6 0 0 1 12 5.38z"/>
           </svg>
-          {t("signUpGoogle")}
+          {googleLoading ? t("loading") : t("signUpGoogle")}
         </motion.button>
 
+        {googleError && <p role="alert" className={styles.googleError}>{accountText(lang, "network")}</p>}
         {/* Footer */}
         <motion.p className={styles.footer} variants={fadeSlideUp} custom={8} initial="hidden" animate="visible">
           {t("signUpHasAccount")}{" "}

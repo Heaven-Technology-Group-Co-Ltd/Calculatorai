@@ -38,8 +38,10 @@
   transition: all var(--transition-fast);
 }
 
+@media (hover: hover) {
 .impersonationExitBtn:hover:not(:disabled) {
   border-color: var(--border-gold-hover);
+}
 }
 
 .impersonationExitBtn:disabled {

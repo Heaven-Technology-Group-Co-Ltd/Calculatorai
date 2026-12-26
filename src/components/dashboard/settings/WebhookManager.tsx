@@ -32,19 +32,33 @@ export function WebhookManager() {
   const [webhookUrl, setWebhookUrl] = useState("");
   const [webhookEvent, setWebhookEvent] = useState("custom");
   const [creating, setCreating] = useState(false);
+  const [loadError, setLoadError] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Webhook | null>(null);
+
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
+    let cancelled = false;
     fetcher("/api/settings/webhooks")
       .then((d) => {
-        if (Array.isArray(d)) {
-          setWebhooks(d as Webhook[]);
-        } else {
-          setWebhooks([]);
-        }
+        if (!cancelled) setWebhooks(Array.isArray(d) ? (d as Webhook[]) : []);
       })
-      .catch(() => setWebhooks([]))
-      .finally(() => setLoading(false));
-  }, []);
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  const retryLoad = () => {
+    setLoading(true);
+    setLoadError(false);
+    setReloadKey((key) => key + 1);
+  };
 
   const runAction = async (id: string, action: "test" | "delete") => {
     setActiveWebhook(id);
@@ -91,6 +105,13 @@ export function WebhookManager() {
         {t("dashboard.settings.webhooks.title")}
       </h3>
       {actionError && <p role="alert">{actionError}</p>}
+      {pendingDelete && (
+        <div role="alert" className={styles.webhookError}>
+          <span>{t("dashboard.confirm.webhook.message", { url: pendingDelete.url })}</span>
+          <button type="button" onClick={() => { const target = pendingDelete; setPendingDelete(null); void runAction(target.id, "delete"); }}>{t("dashboard.confirm.webhook.confirm")}</button>
+          <button type="button" onClick={() => setPendingDelete(null)}>{t("dashboard.common.cancel")}</button>
+        </div>
+      )}
       <form className={styles.webhookForm} onSubmit={createWebhook}>
         <label className={styles.formGroup}>
           <span className={styles.formLabel}>{t("dashboard.settings.webhooks.name")}</span>
@@ -116,6 +137,11 @@ export function WebhookManager() {
           <Skeleton variant="text" height={48} />
           <Skeleton variant="text" height={48} />
           <Skeleton variant="text" height={48} />
+        </div>
+      ) : loadError ? (
+        <div className={styles.webhookError} role="alert">
+          <span>{t("dashboard.error.loadFailed")}</span>
+          <button type="button" onClick={retryLoad}>{t("dashboard.error.retry")}</button>
         </div>
       ) : safeWebhooks.length === 0 ? (
         <EmptyState variant="inline" message={t("dashboard.settings.webhooks.empty")} />
@@ -153,7 +179,7 @@ export function WebhookManager() {
                         <button
                           className={tableStyles.actionBtn}
                           title={t("dashboard.settings.webhooks.test")}
-                          aria-label={t("dashboard.settings.webhooks.test")}
+                          aria-label={`${t("dashboard.settings.webhooks.test")}: ${wh.name || wh.url}`}
                           disabled={activeWebhook !== null}
                           onClick={() => void runAction(wh.id, "test")}
                         >
@@ -162,9 +188,9 @@ export function WebhookManager() {
                         <button
                           className={tableStyles.actionBtn}
                           title={t("dashboard.settings.webhooks.delete")}
-                          aria-label={t("dashboard.settings.webhooks.delete")}
+                          aria-label={`${t("dashboard.settings.webhooks.delete")}: ${wh.name || wh.url}`}
                           disabled={activeWebhook !== null}
-                          onClick={() => void runAction(wh.id, "delete")}
+                          onClick={() => setPendingDelete(wh)}
                         >
                           <Trash2 size={16} aria-hidden="true" focusable="false" />
                         </button>
