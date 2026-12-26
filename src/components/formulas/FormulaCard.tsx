@@ -350,16 +350,21 @@ function FormulaCardInner({
 
               {/* Calculate / Reset buttons */}
               <div className={styles.actions}>
-                <button className="p-calc-btn" type="submit">
-                  <Calculator size={16} />
+                <button
+                  className="p-calc-btn"
+                  type="submit"
+                  aria-label={`${uiTranslations.calculate[lang]} — ${formula.title[lang]}`}
+                >
+                  <Calculator size={16} aria-hidden="true" />
                   {uiTranslations.calculate[lang]}
                 </button>
                 <button
                   className={`p-calc-btn ${styles.btnSecondary}`}
                   onClick={handleReset}
                   type="button"
+                  aria-label={`${uiTranslations.reset[lang]} — ${formula.title[lang]}`}
                 >
-                  <RotateCw size={16} />
+                  <RotateCw size={16} aria-hidden="true" />
                   {uiTranslations.reset[lang]}
                 </button>
               </div>

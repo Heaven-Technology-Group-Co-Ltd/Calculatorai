@@ -1,0 +1,41 @@
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const swr = vi.hoisted(() => ({ status: undefined as unknown, history: undefined as unknown, isLoading: false }));
+vi.mock("swr", () => ({ default: (key: string) => key === "/api/status"
+  ? { data: swr.status, error: undefined, isLoading: swr.isLoading, isValidating: false, mutate: vi.fn() }
+  : { data: swr.history, error: undefined, isValidating: false, mutate: vi.fn() } }));
+vi.mock("@/lib/LanguageContext", () => ({ useLanguage: () => ({ language: "en" }) }));
+vi.mock("next/link", () => ({ default: ({ children, ...rest }: Record<string, unknown>) => <a {...rest}>{children as React.ReactNode}</a> }));
+import { StatusClient } from "./StatusClient";
+
+const now = Date.now();
+const checks = Object.fromEntries(["supabase", "stripe", "smtp", "nextjs"].map((k) => [k, { status: "ok", latencyMs: 10 }]));
+const baseStats = { uptimePct: 100, avgLatencyMs: 10, checks: 10, incidents: 0, services: {} };
+
+describe("StatusClient loading and stale states", () => {
+  beforeEach(() => { swr.status = undefined; swr.history = undefined; swr.isLoading = false; });
+
+  it("renders an initial skeleton with 4 service and 3 KPI placeholders while loading", () => {
+    swr.isLoading = true;
+    const html = renderToStaticMarkup(<StatusClient />);
+    expect(html).toContain('data-testid="status-skeleton"');
+    const skeleton = html.slice(html.indexOf('data-testid="status-skeleton"'), html.indexOf('data-testid="status-skeleton"') + 3000);
+    expect((skeleton.match(/skeletonLine/g) ?? []).length).toBeGreaterThanOrEqual(7);
+    expect(html).not.toContain("All Systems Operational");
+  });
+
+  it("shows the snapshot age for a fresh snapshot", () => {
+    swr.status = { status: "operational", maintenanceMode: false, maintenanceMessage: null, checks, stats: { "24h": baseStats, "7d": baseStats, "30d": baseStats }, totalLatencyMs: 20, timestamp: new Date(now).toISOString(), observedAt: new Date(now - 12_000).toISOString(), stale: false };
+    const html = renderToStaticMarkup(<StatusClient />);
+    expect(html).toMatch(/snapshot \d+s ago/);
+    expect(html).not.toContain("Status data may be stale");
+  });
+
+  it("warns when the snapshot is stale", () => {
+    swr.status = { status: "operational", maintenanceMode: false, maintenanceMessage: null, checks, stats: { "24h": baseStats, "7d": baseStats, "30d": baseStats }, totalLatencyMs: 20, timestamp: new Date(now).toISOString(), observedAt: new Date(now - 600_000).toISOString(), stale: true };
+    const html = renderToStaticMarkup(<StatusClient />);
+    expect(html).toContain("Status data may be stale");
+  });
+});

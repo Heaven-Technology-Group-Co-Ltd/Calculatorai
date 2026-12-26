@@ -400,7 +400,7 @@ export function SignUpClient() {
           {googleLoading ? t("loading") : t("signUpGoogle")}
         </motion.button>
 
-        {googleError && <p role="alert" className={styles.googleError}>{t("loginErrorFailed")}</p>}
+        {googleError && <p role="alert" className={styles.googleError}>{accountText(lang, "network")}</p>}
         {/* Footer */}
         <motion.p className={styles.footer} variants={fadeSlideUp} custom={8} initial="hidden" animate="visible">
           {t("signUpHasAccount")}{" "}

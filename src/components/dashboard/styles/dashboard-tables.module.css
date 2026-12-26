@@ -190,7 +190,9 @@
 
 /* ── Responsive ── */
 @media (max-width: 640px) {
-  .table td:first-child, .table th:first-child { position: sticky; left: 0; z-index: 1; background: var(--bg); }
+  .table td:first-child, .table th:first-child { position: sticky; left: 0; z-index: 1; background: var(--ursa-overlay-alpha-80); background-clip: padding-box; }
+  .table th:first-child { background: color-mix(in srgb, var(--ursa-overlay-alpha-80) 100%, var(--surface)); }
+  .table tr:hover td:first-child { background: color-mix(in srgb, var(--ursa-primary-alpha-03) 100%, var(--ursa-overlay-alpha-80)); }
   .cellUrl { max-width: 200px; }
   .searchWrap { max-width: 100%; }
   .searchInput { font-size: var(--fs-input); }

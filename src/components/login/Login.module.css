@@ -36,7 +36,6 @@
   font-family: 'JetBrains Mono', 'Fira Code', monospace;
   font-size: var(--fs-2);
   color: var(--text-secondary);
-  opacity: 0.7;
   letter-spacing: 0.05em;
 }
 
@@ -101,7 +100,7 @@
   width: 100%;
   padding: var(--space-12) var(--space-16);
   background: var(--ursa-overlay-alpha-20);
-  border: 1px solid var(--border);
+  border: 1px solid color-mix(in srgb, var(--primary) 55%, var(--bg));
   border-radius: 10px;
   color: var(--text);
   font-size: var(--fs-input);
@@ -180,7 +179,7 @@
 
 .messageError {
   background: var(--ursa-error-alpha-12);
-  color: var(--error);
+  color: color-mix(in srgb, var(--error) 70%, white);
   border: 1px solid var(--ursa-error-alpha-25);
 }
 

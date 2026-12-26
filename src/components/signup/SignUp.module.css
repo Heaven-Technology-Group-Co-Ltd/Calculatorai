@@ -103,7 +103,7 @@
   padding: var(--space-12) var(--space-16);
   border-radius: var(--radius-sm);
   background: var(--bg);
-  border: 1.5px solid var(--border);
+  border: 1.5px solid color-mix(in srgb, var(--primary) 55%, var(--bg));
   color: var(--text);
   font-size: var(--fs-input);
   font-family: inherit;
@@ -138,7 +138,7 @@
 .messageError {
   background: var(--error-bg);
   border: 1px solid var(--error-border);
-  color: var(--error);
+  color: color-mix(in srgb, var(--error) 70%, white);
 }
 
 /* ── Submit Button ── */

@@ -107,6 +107,7 @@ export function StatusClient() {
   };
   const banner = banners[bannerState];
   const BannerIcon = banner.icon;
+  const initialLoading = isLoading && !status;
 
   return (
     <div className={styles.container} lang={lang}>
@@ -194,8 +195,19 @@ export function StatusClient() {
         </div>
       )}
 
+      {initialLoading && (
+        <div className={styles.skeletonWrap} aria-hidden="true" data-testid="status-skeleton">
+          <div className={`${styles.banner} ${styles.skeletonBanner}`} />
+          <div className={styles.kpis}>
+            {Array.from({ length: 3 }).map((_, i) => <div key={i} className={`${styles.panel} ${styles.kpiCard} ${styles.skeletonLine}`} />)}
+          </div>
+          <div className={styles.services}>
+            {Array.from({ length: 4 }).map((_, i) => <div key={i} className={`${styles.panel} ${styles.kpiCard} ${styles.skeletonLine}`} />)}
+          </div>
+        </div>
+      )}
       {/* Overall banner */}
-      <div
+      {!initialLoading && (<div
         className={`${styles.banner} ${styles.fade}`}
         style={
           {
@@ -232,13 +244,13 @@ export function StatusClient() {
             <div className={styles.bannerUptimeLabel}>{t("เวลาที่พร้อมใช้งาน", "Uptime")} · {statusRanges[lang][range]}</div>
           </div>
         )}
-      </div>
+      </div>)}
 
       {/* KPI row */}
-      {overall && <KPIBar lang={lang} stats={overall} incidentCount={historyHasSamples ? incidents.length : null} />}
+      {!initialLoading && overall && <KPIBar lang={lang} stats={overall} incidentCount={historyHasSamples ? incidents.length : null} />}
 
       {/* Service cards */}
-      <section className={styles.fade}>
+      {!initialLoading && (<section className={styles.fade}>
         <h3 className={styles.sectionTitle}>{t("บริการ", "Services")}</h3>
         <div className={styles.services}>
           {SERVICE_META.map((m) => (
@@ -251,7 +263,7 @@ export function StatusClient() {
             />
           ))}
         </div>
-      </section>
+      </section>)}
 
       {/* Charts */}
       <div

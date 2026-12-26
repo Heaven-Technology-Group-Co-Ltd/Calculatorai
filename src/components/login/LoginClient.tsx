@@ -195,7 +195,7 @@ export function LoginClient() {
           <motion.div
             className={styles.displayPrompt}
             initial={{ opacity: 0 }}
-            animate={{ opacity: 0.7 }}
+            animate={{ opacity: 1 }}
             transition={{ delay: 0.15, duration: 0.3 }}
           >
             {tr("loginDisplayPrompt")}

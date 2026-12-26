@@ -524,3 +524,9 @@
   cursor: wait;
   opacity: .65;
 }
+
+.skeletonWrap { display: flex; flex-direction: column; gap: var(--space-12); }
+.skeletonBanner { min-height: 88px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); }
+.skeletonLine { min-height: 72px; animation: skeletonPulse 1.2s ease-in-out infinite; }
+@keyframes skeletonPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .skeletonLine { animation: none; } }

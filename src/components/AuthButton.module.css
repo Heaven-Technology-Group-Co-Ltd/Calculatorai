@@ -13,9 +13,6 @@
 /* ── Auth Overlay / Modal (mobile bottom sheet + desktop centered) ── */
 
 
-@media (max-width: 900px) {
-
-}
 
 /* ── Loading Skeleton ── */
 .loadingSkeleton {
