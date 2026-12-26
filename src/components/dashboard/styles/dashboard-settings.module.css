@@ -26,9 +26,11 @@
   white-space: nowrap;
   transition: all var(--transition-fast);
 }
+@media (hover: hover) {
 .settingsTab:hover {
   background: var(--ursa-primary-alpha-06);
   color: var(--text);
+}
 }
 .settingsTabActive {
   background: var(--ursa-primary-alpha-12);
@@ -109,8 +111,10 @@
   min-height: var(--control-md);
 }
 .saveBtnDisabled { opacity: 0.5; cursor: not-allowed; }
+@media (hover: hover) {
 .saveBtn:hover {
   background: var(--ursa-primary-alpha-22);
+}
 }
 
 /* ── Webhook cards ── */

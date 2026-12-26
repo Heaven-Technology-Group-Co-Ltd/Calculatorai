@@ -161,9 +161,11 @@
   gap: var(--space-8);
 }
 
+@media (hover: hover) {
 .submitBtn:hover:not(:disabled) {
   filter: brightness(1.08);
   box-shadow: 0 4px 20px var(--ursa-primary-alpha-25);
+}
 }
 
 .submitBtn:active:not(:disabled) {
@@ -200,6 +202,19 @@
 }
 
 /* ── Google Button ── */
+.googleError {
+  margin-bottom: var(--space-16);
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-sm);
+  background: var(--error-bg);
+  border: 1px solid var(--error-border);
+  color: var(--error);
+  font-size: var(--fs-2);
+}
+.googleBtn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
 .googleBtn {
   width: 100%;
   padding: var(--space-12);
@@ -219,9 +234,11 @@
   min-height: 48px;
 }
 
+@media (hover: hover) {
 .googleBtn:hover {
   background: var(--surface-hover);
   border-color: var(--border-hover);
+}
 }
 
 .googleBtn:active {
@@ -250,8 +267,10 @@
   transition: opacity var(--transition-base);
 }
 
+@media (hover: hover) {
 .footerLink:hover {
   opacity: 0.8;
+}
 }
 
 /* ── Loading Spinner (full-page) ── */

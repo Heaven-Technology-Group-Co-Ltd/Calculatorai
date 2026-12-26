@@ -42,6 +42,7 @@ export function UserDetailModal({ user, onClose }: UserDetailModalProps) {
   const { t } = useDashboardT();
   const { data: session } = authClient.useSession();
   const [impersonating, setImpersonating] = useState(false);
+  const [confirmingImpersonate, setConfirmingImpersonate] = useState(false);
   const [impersonateError, setImpersonateError] = useState<string | null>(null);
   const { data, error, isLoading: loading, mutate } = useSWR<DetailedUser>(
     `/api/users/${user.id}`,
@@ -61,6 +62,7 @@ export function UserDetailModal({ user, onClose }: UserDetailModalProps) {
 
   const handleImpersonate = async () => {
     if (!detail || cannotImpersonate) return;
+    if (!confirmingImpersonate) { setConfirmingImpersonate(true); return; }
     setImpersonating(true);
     setImpersonateError(null);
     try {
@@ -148,6 +150,11 @@ export function UserDetailModal({ user, onClose }: UserDetailModalProps) {
                 <span className={styles.detailValue}>{detail.calculations_count}</span>
               </div>
             )}
+            {confirmingImpersonate && (
+              <div role="alert" className={styles.confirmBox}>
+                <p>{t("dashboard.confirm.impersonate.message", { name: detail.name ?? detail.email ?? "" })}</p>
+              </div>
+            )}
             {impersonateError && (
               <div role="alert" className={styles.impersonateError}>
                 {impersonateError}
@@ -160,7 +167,7 @@ export function UserDetailModal({ user, onClose }: UserDetailModalProps) {
                 disabled={impersonating || cannotImpersonate}
                 onClick={handleImpersonate}
               >
-                {impersonating ? "Impersonating..." : "Impersonate"}
+                {impersonating ? "Impersonating..." : confirmingImpersonate ? t("dashboard.confirm.impersonate.confirm") : "Impersonate"}
               </button>
             </div>
           </>

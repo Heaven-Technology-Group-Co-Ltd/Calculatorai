@@ -38,7 +38,7 @@
 
   /* ── Text ── */
   --text: #F2E6DA;
-  --text-secondary: rgba(242, 230, 218, 0.62);
+  --text-secondary: rgba(242, 230, 218, 0.68);
 
   /* ── Radius ── */
   --radius-sm: 8px;
@@ -75,8 +75,8 @@
   --fs-4: 17px;
   --fs-5: 21px;
   --fs-6: 27px;
-  --fs-2xs: 10px;
-  --fs-xs: 11px;
+  --fs-2xs: 12px;
+  --fs-xs: 12px;
   --fs-display-sm: clamp(2rem, 4vw, 3rem);
   --fs-display-lg: clamp(2.5rem, 7vw, 5rem);
   /* 16px prevents automatic page zoom when focusing inputs in iOS Safari. */
@@ -895,7 +895,7 @@ dialog.m-info-container[open] {
 }
 .search-row input::placeholder { color: var(--text-secondary); }
 .search-kbd {
-  font-size: 10px; padding: 2px 7px;
+  font-size: 12px; padding: 2px 7px;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border);
@@ -915,12 +915,15 @@ dialog.m-info-container[open] {
   transition: color var(--transition-fast);
 }
 .search-clear-btn:hover { color: var(--text); }
+@media (pointer: coarse), (max-width: 900px) {
+  .search-clear-btn { min-width: var(--tap-target-mobile); min-height: var(--tap-target-mobile); }
+}
 @media (max-width: 640px) {
   .hero { padding: 18px 16px 10px; }
   .hero h1 { font-size: 22px; line-height: 1.3; }
-  .hero p { font-size: 13px; opacity: 0.8; }
+  .hero p { font-size: 13px; }
   .hero-stats { gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-  .hero-stat { font-size: 11px; padding: 3px 8px; background: rgba(255,255,255,0.03); border-radius: var(--radius-sm); border: 1px solid var(--border); }
+  .hero-stat { font-size: 12px; padding: 3px 8px; background: rgba(255,255,255,0.03); border-radius: var(--radius-sm); border: 1px solid var(--border); }
   .search-row { max-width: 100%; height: 46px; }
   .search-row input { font-size: var(--fs-input); }
   input.p-input { font-size: var(--fs-input); height: var(--control-height-md); }

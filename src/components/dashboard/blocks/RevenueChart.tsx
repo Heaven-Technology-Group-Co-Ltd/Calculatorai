@@ -43,11 +43,14 @@ export function RevenueChart() {
         <Skeleton variant="chart" height={220} />
       ) : (
         <div className={styles.chartWrap}>
+          <p className={styles.srOnly}>
+            {chartData.map((d) => `${d.month}: $${d.revenue}`).join("; ")}
+          </p>
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={chartData}>
               <XAxis
                 dataKey="month"
-                tick={{ fontSize: 10, fill: "var(--text-secondary)" }}
+                tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
                 axisLine={{ stroke: "rgba(232,184,150,0.08)" }}
                 tickLine={false}
                 interval="preserveStartEnd"

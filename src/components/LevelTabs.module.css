@@ -42,9 +42,11 @@
   transition: all var(--transition-base);
 }
 
+@media (hover: hover) {
 .chip:hover {
   color: var(--text);
   background: var(--surface-hover);
+}
 }
 
 .chipActive {

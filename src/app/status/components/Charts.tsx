@@ -74,7 +74,7 @@ export function Charts({
               <CartesianGrid stroke="rgba(232,184,150,0.06)" vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
+                tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
                 axisLine={{ stroke: "rgba(232,184,150,0.08)" }}
                 tickLine={{ stroke: "rgba(232,184,150,0.25)" }}
                 interval="preserveStartEnd"
@@ -82,7 +82,7 @@ export function Charts({
               />
               <YAxis
                 domain={uptimeDomain}
-                tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
+                tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
                 axisLine={false}
                 tickLine={false}
                 width={48}
@@ -124,14 +124,14 @@ export function Charts({
               <CartesianGrid stroke="rgba(232,184,150,0.06)" vertical={false} />
               <XAxis
                 dataKey="label"
-                tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
+                tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
                 axisLine={{ stroke: "rgba(232,184,150,0.08)" }}
                 tickLine={{ stroke: "rgba(232,184,150,0.25)" }}
                 interval="preserveStartEnd"
                 minTickGap={6}
               />
               <YAxis
-                tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
+                tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
                 axisLine={false}
                 tickLine={false}
                 width={48}
@@ -145,7 +145,7 @@ export function Charts({
                   String(name),
                 ]}
               />
-              <Legend wrapperStyle={{ fontSize: 11, color: "var(--text-secondary)" }} iconType="line" />
+              <Legend wrapperStyle={{ fontSize: 12, color: "var(--text-secondary)" }} iconType="line" />
               {SERVICE_META.map((m) => (
                 <Line
                   key={m.id}

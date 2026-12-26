@@ -33,6 +33,7 @@ export function WebhookManager() {
   const [webhookEvent, setWebhookEvent] = useState("custom");
   const [creating, setCreating] = useState(false);
   const [loadError, setLoadError] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<Webhook | null>(null);
 
   const loadWebhooks = useCallback(() => {
     setLoading(true);
@@ -94,6 +95,13 @@ export function WebhookManager() {
         {t("dashboard.settings.webhooks.title")}
       </h3>
       {actionError && <p role="alert">{actionError}</p>}
+      {pendingDelete && (
+        <div role="alert" className={styles.webhookError}>
+          <span>{t("dashboard.confirm.webhook.message", { url: pendingDelete.url })}</span>
+          <button type="button" onClick={() => { const target = pendingDelete; setPendingDelete(null); void runAction(target.id, "delete"); }}>{t("dashboard.confirm.webhook.confirm")}</button>
+          <button type="button" onClick={() => setPendingDelete(null)}>{t("dashboard.common.cancel")}</button>
+        </div>
+      )}
       <form className={styles.webhookForm} onSubmit={createWebhook}>
         <label className={styles.formGroup}>
           <span className={styles.formLabel}>{t("dashboard.settings.webhooks.name")}</span>
@@ -161,7 +169,7 @@ export function WebhookManager() {
                         <button
                           className={tableStyles.actionBtn}
                           title={t("dashboard.settings.webhooks.test")}
-                          aria-label={t("dashboard.settings.webhooks.test")}
+                          aria-label={`${t("dashboard.settings.webhooks.test")}: ${wh.name || wh.url}`}
                           disabled={activeWebhook !== null}
                           onClick={() => void runAction(wh.id, "test")}
                         >
@@ -170,9 +178,9 @@ export function WebhookManager() {
                         <button
                           className={tableStyles.actionBtn}
                           title={t("dashboard.settings.webhooks.delete")}
-                          aria-label={t("dashboard.settings.webhooks.delete")}
+                          aria-label={`${t("dashboard.settings.webhooks.delete")}: ${wh.name || wh.url}`}
                           disabled={activeWebhook !== null}
-                          onClick={() => void runAction(wh.id, "delete")}
+                          onClick={() => setPendingDelete(wh)}
                         >
                           <Trash2 size={16} aria-hidden="true" focusable="false" />
                         </button>

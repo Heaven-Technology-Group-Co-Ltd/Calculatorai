@@ -40,9 +40,11 @@
   white-space: nowrap;
 }
 
+@media (hover: hover) {
 .deviceTab:hover {
   color: var(--text);
   background: var(--surface-hover);
+}
 }
 
 .deviceTabActive {

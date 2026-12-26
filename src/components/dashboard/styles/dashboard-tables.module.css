@@ -92,8 +92,10 @@
   color: var(--text);
   vertical-align: middle;
 }
+@media (hover: hover) {
 .table tr:hover td {
   background: var(--ursa-primary-alpha-03);
+}
 }
 
 /* Cell variants */
@@ -142,9 +144,11 @@
   transition: all var(--transition-fast);
   line-height: 1;
 }
+@media (hover: hover) {
 .actionBtn:hover {
   background: var(--ursa-primary-alpha-15);
   color: var(--primary);
+}
 }
 
 /* ── Pagination ── */
@@ -167,9 +171,11 @@
   font-family: inherit;
   transition: all var(--transition-fast);
 }
+@media (hover: hover) {
 .pageBtn:hover:not(:disabled) {
   background: var(--ursa-primary-alpha-10);
   color: var(--primary);
+}
 }
 .pageBtn:disabled {
   opacity: 0.35;
@@ -184,6 +190,7 @@
 
 /* ── Responsive ── */
 @media (max-width: 640px) {
+  .table td:first-child, .table th:first-child { position: sticky; left: 0; z-index: 1; background: var(--bg); }
   .cellUrl { max-width: 200px; }
   .searchWrap { max-width: 100%; }
   .searchInput { font-size: var(--fs-input); }

@@ -75,6 +75,9 @@
 }
 .forgotLink { display: inline-flex; align-items: center; min-height: var(--tap-target-mobile); color: var(--primary); cursor: pointer; font-size: var(--fs-1); padding: 0; }
 .passwordToggle { display: flex; align-items: center; color: var(--text-secondary); cursor: pointer; padding: var(--space-4); }
+@media (pointer: coarse), (max-width: 900px) {
+  .passwordToggle { min-width: var(--tap-target-mobile); min-height: var(--tap-target-mobile); justify-content: center; }
+}
 .forgotForm { display: flex; flex-direction: column; gap: var(--space-12); }
 .messageActions { display: flex; flex-direction: column; gap: var(--space-4); width: 100%; }
 .resendWrap { margin-top: var(--space-4); }
@@ -143,9 +146,11 @@
   margin-top: var(--space-24);
 }
 
+@media (hover: hover) {
 .submitBtn:hover:not(:disabled) {
   background: var(--primary-light);
   box-shadow: 0 4px 16px var(--ursa-primary-alpha-30);
+}
 }
 
 .submitBtn:active:not(:disabled) {
@@ -217,9 +222,11 @@
   gap: var(--space-12);
 }
 
+@media (hover: hover) {
 .googleBtn:hover {
   background: var(--ursa-text-alpha-04);
   border-color: var(--text-secondary);
+}
 }
 
 .googleBtn:focus-visible {
@@ -254,9 +261,11 @@
   transition: opacity var(--transition-base);
 }
 
+@media (hover: hover) {
 .footerLink:hover {
   opacity: 0.8;
   text-decoration: underline;
+}
 }
 
 /* ── Spinner ── */
@@ -351,8 +360,10 @@
   gap: var(--space-8);
   margin-top: var(--space-4);
 }
+@media (hover: hover) {
 .forgotBtn:hover:not(:disabled) {
   background: var(--primary-light);
+}
 }
 .forgotBtn:disabled {
   opacity: 0.6;
@@ -379,8 +390,10 @@
   transition: color var(--transition-base);
   width: 100%;
 }
+@media (hover: hover) {
 .forgotBack:hover {
   color: var(--primary);
+}
 }
 
 /* ── ≤900px Tablet ── */

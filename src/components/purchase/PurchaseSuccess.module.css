@@ -132,8 +132,10 @@
   gap: var(--space-8);
 }
 
+@media (hover: hover) {
 .btnSecondary:hover {
   background: var(--ursa-text-alpha-05);
+}
 }
 
 .btnSecondary:focus-visible {

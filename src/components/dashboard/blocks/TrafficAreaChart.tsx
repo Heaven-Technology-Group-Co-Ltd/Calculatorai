@@ -40,6 +40,9 @@ export function TrafficAreaChart() {
         <Skeleton variant="chart" height={200} />
       ) : (
         <div className={styles.chartWrap}>
+          <p className={styles.srOnly}>
+            {chartData.map((d) => `${d.date}: ${d.views}`).join("; ")}
+          </p>
           <ResponsiveContainer width="100%" height={200}>
             <AreaChart data={chartData}>
               <defs>
@@ -50,7 +53,7 @@ export function TrafficAreaChart() {
               </defs>
               <XAxis
                 dataKey="date"
-                tick={{ fontSize: 11, fill: "var(--text-secondary)" }}
+                tick={{ fontSize: 12, fill: "var(--text-secondary)" }}
                 axisLine={{ stroke: "rgba(232,184,150,0.08)" }}
                 tickLine={false}
               />

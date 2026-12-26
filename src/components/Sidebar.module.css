@@ -137,8 +137,10 @@
   border-radius: 999px;
   transition: background var(--transition-base);
 }
+@media (hover: hover) {
 .scrollNav::-webkit-scrollbar-thumb:hover {
   background: var(--ursa-primary-alpha-30);
+}
 }
 .scrollNav::-webkit-scrollbar-thumb:active {
   background: var(--ursa-primary-alpha-40);
@@ -161,11 +163,16 @@
   cursor: pointer;
   transition: all var(--transition-base);
 }
+@media (pointer: coarse), (max-width: 900px) {
+  .logoutBtn { width: var(--tap-target-mobile); height: var(--tap-target-mobile); }
+}
 
+@media (hover: hover) {
 .logoutBtn:hover {
   background: var(--error-bg);
   border-color: var(--error-border);
   color: var(--error);
+}
 }
 
 
@@ -203,9 +210,11 @@
   transition: background var(--transition-base), color var(--transition-base);
 }
 
+@media (hover: hover) {
 .modalCloseBtn:hover {
   background: var(--surface-hover);
   color: var(--text);
+}
 }
 
 @media (pointer: coarse), (max-width: 900px) {
@@ -260,8 +269,10 @@
   transition: background var(--transition-base);
 }
 
+@media (hover: hover) {
 .cancelBtn:hover {
   background: var(--surface);
+}
 }
 
 .signOutConfirmBtn {
@@ -277,8 +288,10 @@
   transition: opacity var(--transition-base);
 }
 
+@media (hover: hover) {
 .signOutConfirmBtn:hover {
   opacity: 0.9;
+}
 }
 
 /* ── Profile Detail List ── */

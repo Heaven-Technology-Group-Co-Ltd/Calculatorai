@@ -21,7 +21,7 @@ import { ServiceCard } from "./components/ServiceCard";
 import { SystemInfo } from "./components/SystemInfo";
 import styles from "./StatusClient.module.css";
 
-const REFRESH_INTERVAL_MS = 3_600_000;
+const REFRESH_INTERVAL_MS = 60_000;
 
 export function StatusClient() {
   const { language } = useLanguage();
@@ -61,6 +61,13 @@ export function StatusClient() {
   const time = receivedDate && Number.isFinite(receivedDate.getTime())
     ? receivedDate.toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" })
       + " · " + new Intl.DateTimeFormat().resolvedOptions().timeZone
+    : null;
+  const observedDate = status?.observedAt ? new Date(status.observedAt) : null;
+  const observedValid = observedDate && Number.isFinite(observedDate.getTime());
+  const snapshotAgeSeconds = observedValid ? Math.max(0, Math.round((Date.now() - observedDate.getTime()) / 1000)) : null;
+  const snapshotIsStale = status?.stale === true || (snapshotAgeSeconds !== null && snapshotAgeSeconds > 180);
+  const observedTime = observedValid
+    ? observedDate.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", second: "2-digit" })
     : null;
   const liveNotice = statusFetchError
     ? status
@@ -123,7 +130,8 @@ export function StatusClient() {
             {time ? (
               <span>{t("เวลาตอบกลับล่าสุด", "Last status response at")} <time dateTime={responseTimestamp}>{time}</time></span>
             ) : t("ยังไม่ได้รับข้อมูลสถานะ", "No status response received yet")}
-            {refreshing ? t(" · กำลังอัปเดต…", " · refreshing…") : t(" · อัปเดตอัตโนมัติทุกชั่วโมง", " · auto-refresh 1h")}
+            {refreshing ? t(" · กำลังอัปเดต…", " · refreshing…") : t(" · อัปเดตอัตโนมัติทุก 60 วินาที", " · auto-refresh every 60s")}
+            {snapshotAgeSeconds !== null ? t(` · ข้อมูลเมื่อ ${snapshotAgeSeconds} วินาทีที่แล้ว`, ` · snapshot ${snapshotAgeSeconds}s ago`) : ""}
           </p>
         </div>
         <div className={styles.headerActions}>
@@ -169,6 +177,14 @@ export function StatusClient() {
       </div>
 
       {liveNotice && <p className={styles.dataNotice}>{liveNotice}</p>}
+      {snapshotIsStale && (
+        <p className={styles.dataNotice} role="alert">
+          {t(
+            `ข้อมูลสถานะอาจล่าช้า (บันทึกเมื่อ ${observedTime ?? "ไม่ทราบเวลา"})`,
+            `Status data may be stale (snapshot recorded ${observedTime ?? "at an unknown time"})`,
+          )}
+        </p>
+      )}
 
       {/* Maintenance notice */}
       {status?.maintenanceMode && status.maintenanceMessage && (

@@ -66,8 +66,13 @@
   justify-content: center;
 }
 
+@media (hover: hover) {
 .closeBtn:hover {
   color: var(--text);
+}
+}
+@media (pointer: coarse), (max-width: 900px) {
+  .closeBtn { min-width: var(--tap-target-mobile); min-height: var(--tap-target-mobile); display: inline-flex; align-items: center; justify-content: center; }
 }
 
 /* ── Clear Button ── */
@@ -83,9 +88,11 @@
   white-space: nowrap;
 }
 
+@media (hover: hover) {
 .clearBtn:hover {
   color: var(--error);
   background: var(--error-bg);
+}
 }
 
 .clearBtn:focus-visible {
@@ -172,8 +179,10 @@
   flex-shrink: 0;
 }
 
+@media (hover: hover) {
 .itemDeleteBtn:hover {
   color: var(--error);
+}
 }
 
 /* ── Focus Visible (scoped: delete actions only) ── */
@@ -292,9 +301,11 @@
   flex-shrink: 0;
 }
 
+@media (hover: hover) {
 .restoreBtn:hover {
   color: var(--primary);
   background: var(--ursa-text-alpha-05);
+}
 }
 
 .deleteBtn {
@@ -311,9 +322,11 @@
   flex-shrink: 0;
 }
 
+@media (hover: hover) {
 .deleteBtn:hover {
   color: var(--error);
   background: var(--error-bg);
+}
 }
 
 .sheetCloseBtn, .sheetHeader .clearBtn, .restoreBtn, .deleteBtn {

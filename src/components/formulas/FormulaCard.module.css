@@ -11,9 +11,11 @@
   overflow: hidden;
 }
 
+@media (hover: hover) {
 .card:hover {
   border-color: var(--border-gold);
   box-shadow: 0 2px 16px var(--ursa-overlay-alpha-15);
+}
 }
 
 .card:active {
@@ -30,9 +32,11 @@
   transition: background var(--transition-base), border-color var(--transition-base);
 }
 
+@media (hover: hover) {
 .cardInteractive:hover {
   background: var(--surface-hover);
   border-color: var(--border-primary);
+}
 }
 
 .cardExpanded {

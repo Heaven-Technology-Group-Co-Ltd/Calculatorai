@@ -130,9 +130,11 @@
   cursor: pointer;
 }
 
+@media (hover: hover) {
 .btnPrimary:hover {
   filter: brightness(1.08);
   box-shadow: 0 4px 20px var(--ursa-primary-alpha-25);
+}
 }
 
 .btnPrimary:active {
@@ -158,9 +160,11 @@
   transition: background var(--transition-base), border-color var(--transition-base);
 }
 
+@media (hover: hover) {
 .btnSecondary:hover {
   background: var(--surface-hover);
   border-color: var(--border-hover);
+}
 }
 
 .btnSecondary:active {

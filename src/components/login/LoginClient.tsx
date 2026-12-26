@@ -91,7 +91,7 @@ export function LoginClient() {
     setError(null);
     setInvalidField(null);
 
-    const invalid = !isValidEmailAddress(email) ? "email" : !password.trim() ? "password" : null;
+    const invalid = !isValidEmailAddress(email.trim()) ? "email" : !password.trim() ? "password" : null;
     if (invalid) {
       setInvalidField(invalid);
       setError(!email.trim() || invalid === "password" ? "loginErrorRequired" : "emailInvalid");
@@ -146,8 +146,15 @@ export function LoginClient() {
   };
 
   const handleGoogleSignIn = async () => {
+    if (googleLoading || loading) return;
     setGoogleLoading(true);
-    await authClient.signIn.social({ provider: "google", callbackURL: destination });
+    try {
+      await authClient.signIn.social({ provider: "google", callbackURL: destination });
+    } catch {
+      setError("loginErrorFailed");
+    } finally {
+      setGoogleLoading(false);
+    }
   };
 
   const handleForgotSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -155,7 +162,7 @@ export function LoginClient() {
     setError(null);
     setInvalidField(null);
     setForgotDetail(null);
-    if (!isValidEmailAddress(forgotEmail)) {
+    if (!isValidEmailAddress(forgotEmail.trim())) {
       setInvalidField("forgot-email");
       e.currentTarget.querySelector<HTMLInputElement>("#forgot-email")?.focus();
       setError("emailInvalid");
@@ -163,7 +170,7 @@ export function LoginClient() {
     }
     setForgotLoading(true);
     try {
-      await apiPost("/api/auth/forgot-password", { email: forgotEmail });
+      await apiPost("/api/auth/forgot-password", { email: forgotEmail.trim() });
       setForgotSent(true);
     } catch (failure) {
       const { key, detail } = forgotPasswordError(failure);

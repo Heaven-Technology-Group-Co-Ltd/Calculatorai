@@ -79,9 +79,11 @@
   transition: color var(--transition-fast), background var(--transition-fast);
 }
 
+@media (hover: hover) {
 .entryAction:hover {
   color: var(--bg);
   background: var(--primary);
+}
 }
 
 @media (prefers-reduced-motion: reduce) {

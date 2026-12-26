@@ -41,12 +41,12 @@
 /* ── Layout grids ── */
 .kpis {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: var(--space-12);
 }
 .services {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: var(--space-12);
 }
 .charts {
@@ -125,6 +125,9 @@
   background: var(--primary);
   box-shadow: var(--shadow-glow);
 }
+@media (pointer: coarse), (max-width: 900px) {
+  .tab { min-height: var(--tap-target-mobile); display: inline-flex; align-items: center; justify-content: center; }
+}
 
 /* ── Buttons ── */
 .refreshBtn {
@@ -141,9 +144,11 @@
   cursor: pointer;
   transition: all var(--transition-fast);
 }
+@media (hover: hover) {
 .refreshBtn:hover {
   border-color: var(--primary);
   color: var(--text);
+}
 }
 .refreshBtn:disabled {
   cursor: wait;
@@ -490,8 +495,8 @@
 
 /* ── Responsive ── */
 @media (max-width: 900px) {
-  .services { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .services { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @media (max-width: 900px) {
   .charts { grid-template-columns: 1fr; }
