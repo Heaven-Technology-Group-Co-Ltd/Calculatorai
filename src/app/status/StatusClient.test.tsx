@@ -9,7 +9,7 @@ vi.mock("swr", () => ({ default: (key: string) => key === "/api/status"
 vi.mock("@/lib/LanguageContext", () => ({ useLanguage: () => ({ language: "en" }) }));
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("next/link", () => ({ default: ({ children, ...rest }: Record<string, unknown>) => <a {...rest}>{children as React.ReactNode}</a> }));
-import { StatusClient } from "./StatusClient";
+import { StatusClient, getSnapshotAgeSeconds } from "./StatusClient";
 
 const now = Date.now();
 const checks = Object.fromEntries(["supabase", "stripe", "smtp", "nextjs"].map((k) => [k, { status: "ok", latencyMs: 10 }]));
@@ -27,10 +27,18 @@ describe("StatusClient loading and stale states", () => {
     expect(html).not.toContain("All Systems Operational");
   });
 
-  it("shows the snapshot age for a fresh snapshot", () => {
+  it("computes snapshot age from the server clock and the provided now", () => {
+    const observedAt = new Date(now - 12_000).toISOString();
+    expect(getSnapshotAgeSeconds(observedAt, now)).toBe(12);
+    expect(getSnapshotAgeSeconds(observedAt, null)).toBeNull();
+    expect(getSnapshotAgeSeconds("not-a-date", now)).toBeNull();
+    expect(getSnapshotAgeSeconds(undefined, now)).toBeNull();
+  });
+
+  it("renders the snapshot age only after the client clock is known", () => {
     swr.status = { status: "operational", maintenanceMode: false, maintenanceMessage: null, checks, stats: { "24h": baseStats, "7d": baseStats, "30d": baseStats }, totalLatencyMs: 20, timestamp: new Date(now).toISOString(), observedAt: new Date(now - 12_000).toISOString(), stale: false };
     const html = renderToStaticMarkup(<StatusClient />);
-    expect(html).toMatch(/snapshot \d+s ago/);
+    expect(html).not.toContain("snapshot ");
     expect(html).not.toContain("Status data may be stale");
   });
 

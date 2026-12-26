@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, CheckCircle, Clock, RefreshCw, Wrench } from "lucide-react";
 import useSWR from "swr";
@@ -20,9 +20,29 @@ import { IncidentTimeline } from "./components/IncidentTimeline";
 import { KPIBar } from "./components/KPIBar";
 import { ServiceCard } from "./components/ServiceCard";
 import { SystemInfo } from "./components/SystemInfo";
+import { StatusSkeleton } from "./StatusSkeleton";
 import styles from "./StatusClient.module.css";
 
 const REFRESH_INTERVAL_MS = 60_000;
+
+export function getSnapshotAgeSeconds(observedAt: string | null | undefined, nowMs: number | null): number | null {
+  if (nowMs === null || !observedAt) return null;
+  const observedMs = new Date(observedAt).getTime();
+  return Number.isFinite(observedMs) ? Math.max(0, Math.round((nowMs - observedMs) / 1000)) : null;
+}
+
+function subscribeSecondClock(onTick: () => void) {
+  const timer = setInterval(onTick, 1000);
+  return () => clearInterval(timer);
+}
+
+function getCurrentSecond() {
+  return Math.floor(Date.now() / 1000);
+}
+
+function getServerSecond() {
+  return null;
+}
 
 export function StatusClient() {
   const { language } = useLanguage();
@@ -32,6 +52,7 @@ export function StatusClient() {
   const searchParams = useSearchParams();
   const initialRange = (["24h", "7d", "30d"].includes(searchParams?.get("range") ?? "") ? searchParams?.get("range") : "24h") as Range;
   const [range, setRangeState] = useState<Range>(initialRange);
+  const currentSecond = useSyncExternalStore(subscribeSecondClock, getCurrentSecond, getServerSecond);
   const setRange = useCallback((next: Range) => {
     setRangeState(next);
     const params = new URLSearchParams(searchParams?.toString() ?? "");
@@ -74,7 +95,7 @@ export function StatusClient() {
     : null;
   const observedDate = status?.observedAt ? new Date(status.observedAt) : null;
   const observedValid = observedDate && Number.isFinite(observedDate.getTime());
-  const snapshotAgeSeconds = observedValid ? Math.max(0, Math.round((Date.now() - observedDate.getTime()) / 1000)) : null;
+  const snapshotAgeSeconds = observedValid ? getSnapshotAgeSeconds(status?.observedAt, currentSecond === null ? null : currentSecond * 1000) : null;
   const snapshotIsStale = status?.stale === true || (snapshotAgeSeconds !== null && snapshotAgeSeconds > 180);
   const observedTime = observedValid
     ? observedDate.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", second: "2-digit" })
@@ -205,17 +226,7 @@ export function StatusClient() {
         </div>
       )}
 
-      {initialLoading && (
-        <div className={styles.skeletonWrap} aria-hidden="true" data-testid="status-skeleton">
-          <div className={`${styles.banner} ${styles.skeletonBanner}`} />
-          <div className={styles.kpis}>
-            {Array.from({ length: 3 }).map((_, i) => <div key={i} className={`${styles.panel} ${styles.kpiCard} ${styles.skeletonLine}`} />)}
-          </div>
-          <div className={styles.services}>
-            {Array.from({ length: 4 }).map((_, i) => <div key={i} className={`${styles.panel} ${styles.kpiCard} ${styles.skeletonLine}`} />)}
-          </div>
-        </div>
-      )}
+      {initialLoading && <StatusSkeleton />}
       {/* Overall banner */}
       {!initialLoading && (<div
         className={`${styles.banner} ${styles.fade}`}

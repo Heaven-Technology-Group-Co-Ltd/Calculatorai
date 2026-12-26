@@ -32,8 +32,7 @@ vi.mock("@/lib/LanguageContext", async () => {
 });
 vi.mock("framer-motion", async () => {
   const React = await import("react");
-  const make = (tag: string) => (props: Record<string, unknown>) => {
-    const { children, initial: _i, animate: _a, exit: _e, variants: _v, custom: _c, whileHover: _wh, whileTap: _wt, transition: _t, ...rest } = props;
+  const make = (tag: string) => function MockMotion({ children, initial: _i, animate: _a, exit: _e, variants: _v, custom: _c, whileHover: _wh, whileTap: _wt, transition: _t, ...rest }: Record<string, unknown>) {
     return React.createElement(tag, rest, children as React.ReactNode);
   };
   const motion = new Proxy({}, { get: (_t, key) => make(key === "button" ? "button" : "div") });

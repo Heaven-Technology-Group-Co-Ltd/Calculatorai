@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useCallback, useEffect, type ReactNode } from "react";
+import { createContext, useContext, useState, useCallback, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
 type TabId = "overview" | "analytics" | "finance" | "users" | "settings";
@@ -28,11 +28,11 @@ const TABS: TabId[] = ["overview", "analytics", "finance", "users", "settings"];
 
 export function DashboardProvider({ children, initialTab = "overview" }: DashboardProviderProps) {
   const pathname = usePathname();
-  const [activeTab, setActiveTab] = useState<TabId>(initialTab);
-  useEffect(() => {
-    const segment = pathname?.split("/")[2];
-    if (segment && (TABS as string[]).includes(segment)) setActiveTab(segment as TabId);
-  }, [pathname]);
+  const [pickedTab, setPickedTab] = useState<{ tab: TabId; basePath: string | undefined } | null>(null);
+  const segment = pathname?.split("/")[2];
+  const routeTab = segment && (TABS as string[]).includes(segment) ? (segment as TabId) : null;
+  const activeTab = pickedTab && pickedTab.basePath === pathname ? pickedTab.tab : routeTab ?? initialTab;
+  const setActiveTab = useCallback((tab: TabId) => setPickedTab({ tab, basePath: pathname }), [pathname]);
   const [dateRange, setDateRange] = useState<DateRange>("7d");
   const [customDateRange, setCustomDateRange] = useState<{ from: Date; to: Date } | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);

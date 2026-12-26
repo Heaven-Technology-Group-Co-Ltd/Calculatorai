@@ -17,7 +17,6 @@ vi.mock("react", async (importOriginal) => {
       return [harness.slots[slot], set];
     },
     useEffect: (fn: () => unknown) => { harness.effects.push(fn); },
-    useCallback: <T extends (...args: never[]) => unknown>(fn: T) => fn,
   };
 });
 const apiDelete = vi.hoisted(() => vi.fn(async () => undefined));

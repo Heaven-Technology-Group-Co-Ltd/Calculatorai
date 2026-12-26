@@ -120,7 +120,7 @@ export const GUIDE_STEPS: GuideStep[] = [
     id: "step3",
     device: "pc",
     icon: Keyboard,
-    kbdHint: "⌘K / Enter / Esc",
+    kbdHint: "Ctrl+K / ⌘K · Enter / Esc",
     title: {
       th: "3. ทางลัดคีย์บอร์ด (PC)",
       en: "3. Keyboard Shortcuts (PC)",
@@ -129,11 +129,11 @@ export const GUIDE_STEPS: GuideStep[] = [
       ko: "3. 키보드 단축키 (PC)",
     },
     desc: {
-      th: "กด ⌘K หรือ / เพื่อโฟกัสช่องค้นหาทันที, กด Enter ในช่องกรอกค่าเพื่อคำนวณ และกด Esc เพื่อปิดป๊อปอัพ",
-      en: "Press ⌘K or / to jump to Search, hit Enter in any input field to calculate immediately, and press Esc to close modals.",
-      jp: "⌘K または / で検索バーへ移動、入力中に Enter で即計算、Esc でモーダルを閉じます。",
-      ch: "按 ⌘K 或 / 快速聚焦搜索框，在输入框按 Enter 立即计算，按 Esc 关闭弹窗。",
-      ko: "⌘K 또는 / 로 검색창 이동, 입력창에서 Enter로 즉시 계산, Esc로 팝업을 닫습니다.",
+      th: "กด Ctrl+K หรือ ⌘K หรือ / เพื่อโฟกัสช่องค้นหาทันที, กด Enter ในช่องกรอกค่าเพื่อคำนวณ และกด Esc เพื่อปิดป๊อปอัพ",
+      en: "Press Ctrl+K or ⌘K or / to jump to Search, hit Enter in any input field to calculate immediately, and press Esc to close modals.",
+      jp: "Ctrl+K または ⌘K または / で検索バーへ移動、入力中に Enter で即計算、Esc でモーダルを閉じます。",
+      ch: "按 Ctrl+K 或 ⌘K 或 / 快速聚焦搜索框，在输入框按 Enter 立即计算，按 Esc 关闭弹窗。",
+      ko: "Ctrl+K 또는 ⌘K 또는 / 로 검색창 이동, 입력창에서 Enter로 즉시 계산, Esc로 팝업을 닫습니다.",
     },
   },
   {

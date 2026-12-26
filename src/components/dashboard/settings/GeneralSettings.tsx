@@ -68,9 +68,9 @@ export function GeneralSettings({ onDirtyChange }: GeneralSettingsProps) {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
 
-  useEffect(() => {
-    if (state === "saved" && dirty) setState("idle");
-  }, [dirty, state]);
+  const markEdited = () => {
+    if (state === "saved") setState("idle");
+  };
 
   return (
     <Panel>
@@ -83,7 +83,7 @@ export function GeneralSettings({ onDirtyChange }: GeneralSettingsProps) {
           id="general-site-name"
           className={styles.formInput}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => { setName(e.target.value); markEdited(); }}
         />
       </div>
       <div className={styles.formGroup}>
@@ -94,7 +94,7 @@ export function GeneralSettings({ onDirtyChange }: GeneralSettingsProps) {
           className={styles.formTextarea}
           rows={3}
           value={desc}
-          onChange={(e) => setDesc(e.target.value)}
+          onChange={(e) => { setDesc(e.target.value); markEdited(); }}
         />
       </div>
       {loadState === "error" && (

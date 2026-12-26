@@ -28,8 +28,7 @@ vi.mock("@/lib/api-client", () => ({ apiPost: vi.fn(), apiGet: vi.fn(), ClientAp
 vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn(), replace: vi.fn() }), useSearchParams: () => new URLSearchParams() }));
 vi.mock("framer-motion", async () => {
   const React = await import("react");
-  const make = (tag: string) => (props: Record<string, unknown>) => {
-    const { children, initial: _i, animate: _a, exit: _e, variants: _v, custom: _c, whileHover: _wh, whileTap: _wt, transition: _t, ...rest } = props;
+  const make = (tag: string) => function MockMotion({ children, initial: _i, animate: _a, exit: _e, variants: _v, custom: _c, whileHover: _wh, whileTap: _wt, transition: _t, ...rest }: Record<string, unknown>) {
     return React.createElement(tag, rest, children as React.ReactNode);
   };
   return { motion: new Proxy({}, { get: (_t, key) => make(key === "button" ? "button" : "div") }), AnimatePresence: ({ children }: { children: React.ReactNode }) => React.createElement(React.Fragment, null, children) };

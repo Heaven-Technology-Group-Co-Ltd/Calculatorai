@@ -1,12 +1,25 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useSyncExternalStore } from "react";
 import { Search, X } from "lucide-react";
 import type { Lang } from "@/types/locale";
 import { formulas } from "@/lib/formulas/registry";
 import { levels } from "@/lib/math-data";
 import styles from "./HomeHero.module.css";
 import { uiTranslations } from "@/lib/translations";
+
+const subscribePlatform = () => () => undefined;
+
+function getShortcutLabel() {
+  if (typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)) {
+    return "⌘K";
+  }
+  return "Ctrl K";
+}
+
+function getServerShortcutLabel() {
+  return "Ctrl K";
+}
 
 interface HomeHeroProps {
   lang: Lang;
@@ -33,12 +46,7 @@ export const HomeHero: React.FC<HomeHeroProps> = ({
 }) => {
   const isThai = lang === "th";
   const [isSearchFocused, setIsSearchFocused] = useState(false);
-  const [shortcutLabel, setShortcutLabel] = useState("Ctrl K");
-  useEffect(() => {
-    if (typeof navigator !== "undefined" && /Mac|iPhone|iPad|iPod/i.test(navigator.platform || navigator.userAgent)) {
-      setShortcutLabel("⌘K");
-    }
-  }, []);
+  const shortcutLabel = useSyncExternalStore(subscribePlatform, getShortcutLabel, getServerShortcutLabel);
   const searchPlaceholder = isThai
     ? "ค้นหาชื่อสูตร หมวดหมู่ หรือนิพจน์…"
     : "Search names, categories, or expressions…";

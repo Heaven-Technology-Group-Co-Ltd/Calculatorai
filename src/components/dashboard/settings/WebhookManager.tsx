@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, type FormEvent } from "react";
+import { useState, useEffect, type FormEvent } from "react";
 import { EmptyState } from "@/components/EmptyState";
 import { Panel } from "../ui/Panel";
 import { Skeleton } from "../ui/Skeleton";
@@ -35,20 +35,30 @@ export function WebhookManager() {
   const [loadError, setLoadError] = useState(false);
   const [pendingDelete, setPendingDelete] = useState<Webhook | null>(null);
 
-  const loadWebhooks = useCallback(() => {
-    setLoading(true);
-    setLoadError(false);
-    fetcher("/api/settings/webhooks")
-      .then((d) => {
-        setWebhooks(Array.isArray(d) ? (d as Webhook[]) : []);
-      })
-      .catch(() => setLoadError(true))
-      .finally(() => setLoading(false));
-  }, []);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    loadWebhooks();
-  }, [loadWebhooks]);
+    let cancelled = false;
+    fetcher("/api/settings/webhooks")
+      .then((d) => {
+        if (!cancelled) setWebhooks(Array.isArray(d) ? (d as Webhook[]) : []);
+      })
+      .catch(() => {
+        if (!cancelled) setLoadError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [reloadKey]);
+
+  const retryLoad = () => {
+    setLoading(true);
+    setLoadError(false);
+    setReloadKey((key) => key + 1);
+  };
 
   const runAction = async (id: string, action: "test" | "delete") => {
     setActiveWebhook(id);
@@ -131,7 +141,7 @@ export function WebhookManager() {
       ) : loadError ? (
         <div className={styles.webhookError} role="alert">
           <span>{t("dashboard.error.loadFailed")}</span>
-          <button type="button" onClick={loadWebhooks}>{t("dashboard.error.retry")}</button>
+          <button type="button" onClick={retryLoad}>{t("dashboard.error.retry")}</button>
         </div>
       ) : safeWebhooks.length === 0 ? (
         <EmptyState variant="inline" message={t("dashboard.settings.webhooks.empty")} />
