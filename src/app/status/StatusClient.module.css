@@ -520,8 +520,7 @@
   color: var(--text-secondary);
 }
 
-.refreshBtn[aria-disabled="true"] {
-  cursor: wait;
+.refreshBtn[aria-busy="true"] {
   opacity: .65;
 }
 

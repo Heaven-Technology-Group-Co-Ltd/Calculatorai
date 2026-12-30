@@ -32,8 +32,22 @@ async function readCounts(client: SupabaseClient, users: string, views: string, 
     client.from("page_views").select("id", { count: "exact", head: true }).gte("created_at", views),
     client.from("users").select("id", { count: "exact", head: true }).gte("last_active_at", active),
   ]);
-  if (total.error) throw new Error(`users: ${total.error.message}`);
-  if (activeUsers.error) throw new Error("Failed to load active users");
+  if (total.error) {
+    console.error("[Stats] users total failed:", total.error.message);
+    throw new Error("Failed to load stats");
+  }
+  if (recent.error) {
+    console.error("[Stats] users recent failed:", recent.error.message);
+    throw new Error("Failed to load stats");
+  }
+  if (viewsTotal.error) {
+    console.error("[Stats] page views failed:", viewsTotal.error.message);
+    throw new Error("Failed to load stats");
+  }
+  if (activeUsers.error) {
+    console.error("[Stats] active users failed:", activeUsers.error.message);
+    throw new Error("Failed to load stats");
+  }
   return { totalUsers: total.count, recentUsers: recent.count, views: viewsTotal.count, activeUsers: activeUsers.count };
 }
 
@@ -58,7 +72,18 @@ export async function GET(request: NextRequest) {
       supabase.from("users").select("created_at").gte("created_at", twelveMonthsAgo.toISOString()).order("created_at", { ascending: true }),
       supabase.from("users").select("name, created_at").order("created_at", { ascending: false }).limit(8),
     ]);
-    if (viewRows.error) throw new Error(`page_views: ${viewRows.error.message}`);
+    if (viewRows.error) {
+      console.error("[Stats] page views range failed:", viewRows.error.message);
+      throw new Error("Failed to load stats");
+    }
+    if (signupRows.error) {
+      console.error("[Stats] user signups failed:", signupRows.error.message);
+      throw new Error("Failed to load stats");
+    }
+    if (latest.error) {
+      console.error("[Stats] latest users failed:", latest.error.message);
+      throw new Error("Failed to load stats");
+    }
     const { totalUsers, recentUsers, views: totalPageViews7d, activeUsers } = counts;
     const signups = signupRows.data;
     const latestUsers = latest.data;

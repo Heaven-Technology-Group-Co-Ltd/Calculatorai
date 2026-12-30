@@ -119,6 +119,8 @@ export function StatusClient() {
   const announcement = [liveNotice, historyNotice].filter(Boolean).join(" ") || null;
 
   const refresh = useCallback(() => {
+    // Never latch: SWR dedupes concurrent mutates, so a stale in-flight
+    // validation (e.g. retry backoff after a 5xx) must not block another try.
     void refreshStatus();
     void refreshHistory();
   }, [refreshStatus, refreshHistory]);
@@ -197,10 +199,11 @@ export function StatusClient() {
             ))}
           </div>
           <button
+            type="button"
             className={styles.refreshBtn}
-            onClick={() => { if (!refreshing) refresh(); }}
-            aria-disabled={refreshing}
+            onClick={refresh}
             aria-label={t("อัปเดตสถานะ", "Refresh status")}
+            aria-busy={refreshing}
           >
             <RefreshCw size={16} className={refreshing ? styles.spin : ""} aria-hidden="true" focusable="false" />
             {liveNotice || historyFetchError ? t("ลองอีกครั้ง", "Retry") : t("อัปเดต", "Refresh")}

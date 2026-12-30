@@ -81,7 +81,13 @@ return (
         </div>
       </div>
 
-      {user.isAdmin === true && <Link className={styles.cancelBtn} href="/dashboard" onClick={onClose}>{lang === "th" ? "แดชบอร์ดผู้ดูแล" : "Admin Dashboard"}</Link>}
+      {user.isAdmin === true && (
+        <div className={styles.profileAdminRow}>
+          <Link className={styles.profileAdminLink} href="/dashboard" onClick={onClose}>
+            {lang === "th" ? "แดชบอร์ดผู้ดูแล" : "Admin Dashboard"}
+          </Link>
+        </div>
+      )}
       <div className={`${styles.modalBtnRow} ${styles.profileActions}`}>
         <button
           type="button"

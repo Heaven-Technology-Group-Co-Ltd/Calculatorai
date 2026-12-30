@@ -115,11 +115,7 @@ function SidebarInner({
             className={`sidebar-nav-item ${activeLevel === "all" ? "active" : ""}`}
             aria-pressed={activeLevel === "all"}
             onClick={() => setActiveLevel("all")}
-            title={
-              collapsed
-                ? uiTranslations.allLevels[lang]
-                : undefined
-            }
+            title={uiTranslations.allLevels[lang]}
           >
             <Layers size={16} />
             <span className="navLabel"> {uiTranslations.allLevels?.[lang] || "All Levels"}</span>
@@ -137,7 +133,7 @@ function SidebarInner({
               }
               onClick={() => setActiveLevel(lv.id)}
               aria-pressed={activeLevel === lv.id}
-              title={collapsed ? lv.title[lang] : undefined}
+              title={lv.title[lang]}
             >
               {(() => { const Icon = lv.icon; return <span style={{ color: lv.color }}><Icon size={16} /></span>; })()}
               <span className="navLabel"> {lv.title[lang]}</span>
@@ -156,6 +152,7 @@ function SidebarInner({
             className={`dept-nav-item ${styles.allDepartments} ${activeDepartment === "all" ? "active" : ""}`}
             onClick={() => setActiveDepartment("all")}
             aria-pressed={activeDepartment === "all"}
+            title={uiTranslations.navAllDepartments[lang]}
           >
             <span className={styles.primaryIcon}>
               <Layers size={14} />
@@ -196,11 +193,7 @@ function SidebarInner({
           <button
             className="sidebar-footer-item"
             onClick={onShowHistory}
-            title={
-              collapsed
-                ? uiTranslations.navHistory[lang]
-                : undefined
-            }
+            title={uiTranslations.history?.[lang] || "History"}
           >
             <Clock size={14} />
             <span className="navLabel"> {uiTranslations.history?.[lang] || "History"}</span>
@@ -213,11 +206,7 @@ function SidebarInner({
           <button
             className="sidebar-footer-item"
             onClick={onShowInfo}
-            title={
-              collapsed
-                ? uiTranslations.navHowTo[lang]
-                : undefined
-            }
+            title={uiTranslations.navHowTo[lang]}
           >
             <Info size={14} />
             <span className="navLabel"> {uiTranslations.navHowTo[lang]}</span>
@@ -227,11 +216,7 @@ function SidebarInner({
           <button
             className="sidebar-footer-item"
             onClick={() => router.push("/purchase")}
-            title={
-              collapsed
-                ? uiTranslations.purchase?.[lang] || "Purchase"
-                : undefined
-            }
+            title={uiTranslations.purchase?.[lang] || "Purchase"}
           >
             <ShoppingCart size={14} />
             <span className="navLabel"> {uiTranslations.purchase?.[lang] || "Purchase"}</span>
@@ -242,11 +227,7 @@ function SidebarInner({
             <Link
               href="/dashboard"
               className="sidebar-footer-item"
-              title={
-                collapsed
-                  ? uiTranslations.navAdmin[lang]
-                  : undefined
-              }
+              title={uiTranslations.navAdmin[lang]}
             >
               <LayoutDashboard size={14} color="var(--primary)" />
               <span className="navLabel"> {uiTranslations.navAdmin[lang]}</span>
@@ -279,10 +260,10 @@ function SidebarInner({
                   )}
                 </span>
                 <span className="profile-info">
-                  <span className="profile-name">
+                  <span className="profile-name" title={session.user.name || session.user.email || "User"}>
                     {session.user.name || session.user.email || "User"}
                   </span>
-                  <span className="profile-email">
+                  <span className="profile-email" title={session.user.email || uiTranslations.navOnline[lang]}>
                     {session.user.email || uiTranslations.navOnline[lang]}
                   </span>
                 </span>
@@ -305,10 +286,10 @@ function SidebarInner({
             >
               <span className="profile-avatar"><User size={16} /></span>
               <span className="profile-info">
-                <span className="profile-name">
+                <span className="profile-name" title={uiTranslations.navGuest[lang]}>
                   {uiTranslations.navGuest[lang]}
                 </span>
-                <span className="profile-email">
+                <span className="profile-email" title={uiTranslations.navSignIn[lang]}>
                   {uiTranslations.navSignIn[lang]}
                 </span>
               </span>

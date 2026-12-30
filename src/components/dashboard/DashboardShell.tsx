@@ -85,6 +85,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
             className={`${styles.navItem}${isActive ? ` ${styles.navItemActive}` : ""}`}
             aria-current={isActive ? "page" : undefined}
             onClick={() => handleNav(item.id)}
+            title={item.label}
           >
             <Icon className={styles.navIcon} />
             <span>{item.label}</span>
@@ -112,7 +113,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
           <div className={styles.userRow}>
             <div className={styles.userAvatar}>{adminInitial}</div>
             <div className={styles.navContent}>
-              <div className={styles.userName}>{adminName}</div>
+              <div className={styles.userName} title={adminName}>{adminName}</div>
               <div className={styles.userRole}>Administrator</div>
             </div>
             <Link
@@ -151,7 +152,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
           <div className={styles.userRow}>
             <div className={styles.userAvatar}>{adminInitial}</div>
             <div className={styles.navContent}>
-              <div className={styles.userName}>{adminName}</div>
+              <div className={styles.userName} title={adminName}>{adminName}</div>
               <div className={styles.userRole}>Administrator</div>
             </div>
             <Link
@@ -181,7 +182,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
             <Menu size={20} />
           </button>
 
-          <span className={styles.pageTitle}>{activeTitle}</span>
+          <span className={styles.pageTitle} title={activeTitle}>{activeTitle}</span>
 
           <div className={styles.topbarActions}>
             {/* Date range pills */}
@@ -230,6 +231,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
               className={`${styles.bottomNavItem}${isActive ? ` ${styles.bottomNavItemActive}` : ""}`}
               aria-current={isActive ? "page" : undefined}
               onClick={() => handleNav(item.id)}
+              title={item.label}
             >
               <Icon size={18} />
               <span>{item.label}</span>

@@ -10,7 +10,7 @@ import { successResponse, badRequestResponse } from "@/lib/api-response";
 // which call the atomic RPCs in migration 024. Accepting them here would write
 // only users and skip session revocation, subscription sync and audit atomicity.
 const UserUpdateSchema = z.object({
-  name: z.string().max(FIELD_LIMITS.name).nullable().optional(),
+  name: z.string().trim().min(1).max(FIELD_LIMITS.name).nullable().optional(),
   is_admin: z.boolean().optional(),
 }).strict();
 
