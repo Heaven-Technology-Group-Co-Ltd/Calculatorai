@@ -15,7 +15,7 @@ interface ProfileSettingsProps { onDirtyChange?: (dirty: boolean) => void; }
 export function ProfileSettings({ onDirtyChange }: ProfileSettingsProps) {
   const { t } = useDashboardT();
   const { showToast } = useToast();
-  const { data: session } = authClient.useSession();
+  const { data: session, refetch } = authClient.useSession();
   const user = session?.user;
   const savedName = user?.name ?? "";
   const [draftName, setDraftName] = useState<string | null>(null);
@@ -24,8 +24,10 @@ export function ProfileSettings({ onDirtyChange }: ProfileSettingsProps) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const name = draftName ?? savedOverride ?? savedName;
   const baseline = savedOverride ?? savedName;
-  const dirty = draftName !== null && name !== baseline && user !== undefined;
-  const canSave = Boolean(user?.id) && dirty && state !== "saving";
+  const trimmedName = name.trim();
+  const nameRequired = user !== undefined && trimmedName.length === 0;
+  const dirty = draftName !== null && trimmedName !== baseline && user !== undefined;
+  const canSave = Boolean(user?.id) && dirty && !nameRequired && state !== "saving";
 
   const notifyDirty = (next: boolean) => {
     onDirtyChange?.(next);
@@ -34,16 +36,16 @@ export function ProfileSettings({ onDirtyChange }: ProfileSettingsProps) {
   const markEdited = (value: string) => {
     setDraftName(value);
     if (state === "saved") setState("idle");
-    notifyDirty(value !== baseline && user !== undefined);
+    notifyDirty(value.trim() !== baseline && user !== undefined);
   };
 
   const handleSave = async () => {
-    if (!user?.id || !canSave) return;
+    if (!user?.id || !canSave || !trimmedName) return;
     setState("saving");
     setSaveError(null);
     try {
-      await apiPut(`/api/users/${user.id}`, { name: name.trim() });
-      setSavedOverride(name.trim());
+      await apiPut(`/api/users/${user.id}`, { name: trimmedName });
+      setSavedOverride(trimmedName);
       setDraftName(null);
       notifyDirty(false);
       setState("saved");
@@ -51,6 +53,12 @@ export function ProfileSettings({ onDirtyChange }: ProfileSettingsProps) {
     } catch (failure) {
       setSaveError(failure instanceof ClientApiError ? failure.message : null);
       setState("error");
+      return;
+    }
+    try {
+      await refetch?.();
+    } catch (refreshFailure) {
+      console.warn("[ProfileSettings] session refresh failed:", refreshFailure);
     }
   };
 
@@ -68,7 +76,14 @@ export function ProfileSettings({ onDirtyChange }: ProfileSettingsProps) {
           placeholder={t("dashboard.settings.profile.displayNamePlaceholder")}
           autoComplete="name"
           onChange={(e) => markEdited(e.target.value)}
+          aria-invalid={nameRequired}
+          aria-describedby={nameRequired ? "profile-display-name-error" : undefined}
         />
+        {nameRequired && (
+          <div id="profile-display-name-error" role="alert" className={`${styles.formHint} ${styles.inlineError}`}>
+            {t("dashboard.settings.profile.nameRequired")}
+          </div>
+        )}
       </div>
       <div className={styles.formGroup}>
         <label className={styles.formLabel} htmlFor="profile-email">{t("dashboard.settings.profile.email")}</label>

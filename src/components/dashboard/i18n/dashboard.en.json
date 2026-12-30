@@ -92,6 +92,7 @@
   "dashboard.settings.profile.email": "Email",
   "dashboard.settings.profile.emailPlaceholder": "Your email",
   "dashboard.settings.profile.emailHint": "Email changes are managed through account verification.",
+  "dashboard.settings.profile.nameRequired": "Display name cannot be empty",
   "dashboard.settings.profile.saved": "Saved",
   "dashboard.settings.profile.saveFailed": "Save failed",
   "dashboard.settings.security": "Security",

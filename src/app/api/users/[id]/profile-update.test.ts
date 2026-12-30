@@ -38,4 +38,23 @@ describe("administrator profile changes", () => {
       expect(mocks.audit).not.toHaveBeenCalled();
     },
   );
+
+  it.each(["", "   "])("rejects blank name %j before any write", async (name) => {
+    const response = await PUT(put({ name }), { params: Promise.resolve({ id: "target" }) });
+    expect(response.status).toBe(400);
+    expect(mocks.update).not.toHaveBeenCalled();
+    expect(mocks.audit).not.toHaveBeenCalled();
+  });
+
+  it("trims a valid name before persisting", async () => {
+    const response = await PUT(put({ name: "  Ada  " }), { params: Promise.resolve({ id: "target" }) });
+    expect(response.status).toBe(200);
+    expect(mocks.update).toHaveBeenCalledWith({ name: "Ada" });
+  });
+
+  it("keeps accepting null name for existing nullable contract", async () => {
+    const response = await PUT(put({ name: null }), { params: Promise.resolve({ id: "target" }) });
+    expect(response.status).toBe(200);
+    expect(mocks.update).toHaveBeenCalledWith({ name: null });
+  });
 });

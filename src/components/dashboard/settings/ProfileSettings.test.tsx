@@ -20,7 +20,11 @@ vi.mock("react", async (importOriginal) => {
 });
 const apiPut = vi.hoisted(() => vi.fn(async () => undefined));
 const toast = vi.hoisted(() => ({ showToast: vi.fn() }));
-vi.mock("@/lib/auth-client", () => ({ authClient: { useSession: () => ({ data: { user: { id: "admin-1", name: "Ada Admin", email: "ada@example.com" } } }) } }));
+const session = vi.hoisted(() => ({
+  refetch: vi.fn(async () => undefined),
+  data: { user: { id: "admin-1", name: "Ada Admin", email: "ada@example.com" } },
+}));
+vi.mock("@/lib/auth-client", () => ({ authClient: { useSession: () => ({ data: session.data, refetch: session.refetch }) } }));
 vi.mock("@/lib/api-client", () => ({ apiPut, ClientApiError: class extends Error {} }));
 vi.mock("@/components/ui/Toast", () => ({ useToast: () => toast }));
 vi.mock("../i18n/useDashboardT", () => ({ useDashboardT: () => ({ t: (key: string) => key }) }));
@@ -70,9 +74,11 @@ describe("ProfileSettings prefill and dirty guard", () => {
     expect(onDirty).toHaveBeenLastCalledWith(true);
   });
 
-  it("saves the trimmed name, shows Saved, and resets Saved when edited again", async () => {
+  it("saves the trimmed name, shows Saved, refreshes the session, and resets Saved when edited again", async () => {
     harness.slots = [];
     apiPut.mockClear();
+    session.refetch.mockClear();
+    toast.showToast.mockClear();
     const onDirty = vi.fn();
     render({ onDirtyChange: onDirty });
     const input = findInput(render({ onDirtyChange: onDirty }), "profile-display-name");
@@ -80,6 +86,7 @@ describe("ProfileSettings prefill and dirty guard", () => {
     const withDraft = render({ onDirtyChange: onDirty });
     await (findSave(withDraft).props.onClick as () => Promise<void>)();
     expect(apiPut).toHaveBeenCalledWith("/api/users/admin-1", { name: "New Name" });
+    expect(session.refetch).toHaveBeenCalledTimes(1);
     const saved = render({ onDirtyChange: onDirty });
     expect(saved.some((el) => el.props.role === "status")).toBe(true);
     const savedInput = findInput(saved, "profile-display-name");
@@ -88,5 +95,42 @@ describe("ProfileSettings prefill and dirty guard", () => {
     const reEdited = render({ onDirtyChange: onDirty });
     expect(reEdited.some((el) => el.props.role === "status")).toBe(false);
     expect(findSave(reEdited).props.disabled).toBe(false);
+  });
+
+  it.each(["", "   "])("disables Save, blocks the request, and shows an inline alert for blank name %j", async (blank) => {
+    harness.slots = [];
+    apiPut.mockClear();
+    session.refetch.mockClear();
+    const onDirty = vi.fn();
+    render({ onDirtyChange: onDirty });
+    const input = findInput(render({ onDirtyChange: onDirty }), "profile-display-name");
+    (input.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: blank } });
+    const after = render({ onDirtyChange: onDirty });
+    expect(findSave(after).props.disabled).toBe(true);
+    await (findSave(after).props.onClick as () => Promise<void>)();
+    expect(apiPut).not.toHaveBeenCalled();
+    expect(session.refetch).not.toHaveBeenCalled();
+    const alert = after.find((el) => el.props.role === "alert");
+    expect(alert).toBeTruthy();
+    expect(alert!.props.id).toBe("profile-display-name-error");
+    expect(findInput(after, "profile-display-name").props["aria-describedby"]).toBe("profile-display-name-error");
+    expect(findInput(after, "profile-display-name").props["aria-invalid"]).toBe(true);
+  });
+
+  it("keeps the successful save state when the session refetch rejects", async () => {
+    harness.slots = [];
+    apiPut.mockClear();
+    session.refetch.mockClear();
+    session.refetch.mockRejectedValueOnce(new Error("session unavailable"));
+    vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    render();
+    const input = findInput(render(), "profile-display-name");
+    (input.props.onChange as (e: { target: { value: string } }) => void)({ target: { value: "New Name" } });
+    await (findSave(render()).props.onClick as () => Promise<void>)();
+    const after = render();
+    expect(after.some((el) => el.props.role === "status")).toBe(true);
+    expect(after.some((el) => el.props.role === "alert")).toBe(false);
+    expect(session.refetch).toHaveBeenCalledTimes(1);
+    vi.restoreAllMocks();
   });
 });

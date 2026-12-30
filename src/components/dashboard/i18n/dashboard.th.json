@@ -92,6 +92,7 @@
   "dashboard.settings.profile.email": "อีเมล",
   "dashboard.settings.profile.emailPlaceholder": "อีเมลของคุณ",
   "dashboard.settings.profile.emailHint": "การเปลี่ยนอีเมลต้องยืนยันผ่านบัญชีผู้ใช้",
+  "dashboard.settings.profile.nameRequired": "กรุณากรอกชื่อที่แสดง",
   "dashboard.settings.profile.saved": "บันทึกแล้ว",
   "dashboard.settings.profile.saveFailed": "บันทึกไม่สำเร็จ",
   "dashboard.settings.security": "ความปลอดภัย",
