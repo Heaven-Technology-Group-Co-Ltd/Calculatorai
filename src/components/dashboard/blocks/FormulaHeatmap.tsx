@@ -5,6 +5,7 @@ import { Grid, type CellComponentProps } from "react-window";
 import { Panel } from "../ui/Panel";
 import { Skeleton } from "../ui/Skeleton";
 import { ScopeBadge } from "../ui/ScopeBadge";
+import { ErrorState } from "../ui/ErrorState";
 import { useAnalytics, type FormulaUsageItem } from "../hooks/useAnalytics";
 import { useDashboardT } from "../i18n/useDashboardT";
 import styles from "../styles/dashboard-blocks.module.css";
@@ -36,6 +37,8 @@ function HeatmapCell({
       } as CSSProperties}
       className={styles.heatmapCell}
       title={`${f.name}: ${f.count}`}
+      role="img"
+      aria-label={`${f.name}: ${f.count}`}
     >
       <span className={styles.heatmapName}>{f.name}</span>
       <span className={styles.heatmapCount}>{f.count}</span>
@@ -46,12 +49,12 @@ function HeatmapCell({
 export function FormulaHeatmap() {
   const [showAll, setShowAll] = useState(false);
   const { t } = useDashboardT();
-  const { data, error, isLoading } = useAnalytics({ type: "sessions" });
+  const { data, error, isLoading, mutate } = useAnalytics({ type: "sessions" });
   const formulas = data?.formulas ?? [];
 
-  if (error) return null;
+  if (error) return <ErrorState message={t("dashboard.error.loadFailed")} onRetry={() => void mutate()} />;
   if (isLoading) return <Panel><Skeleton variant="panel" /></Panel>;
-  if (!formulas.length) return null;
+  if (!formulas.length) return <Panel><div className={styles.emptyWrap}><p className={styles.emptyText}>{t("dashboard.heatmap.empty")}</p></div></Panel>;
 
   const displayFormulas = showAll ? formulas : formulas.slice(0, 50);
   const rowCount = Math.ceil(displayFormulas.length / COLUMN_COUNT);
@@ -68,6 +71,7 @@ export function FormulaHeatmap() {
             type="button"
             onClick={() => setShowAll((v) => !v)}
             className={`${styles.panelAction} ${styles.panelActionButton}`}
+            aria-label={showAll ? t("dashboard.formula.showTop50") : `${t("dashboard.formula.showAll")} (${formulas.length})`}
           >
             {showAll ? t("dashboard.formula.showTop50") : `${t("dashboard.formula.showAll")} (${formulas.length})`}
           </button>

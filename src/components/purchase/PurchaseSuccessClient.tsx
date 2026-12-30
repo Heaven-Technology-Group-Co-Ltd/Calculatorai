@@ -26,6 +26,8 @@ const copy = {
     preventDuplicate: "หากจ่ายแล้ว อย่าจ่ายซ้ำระหว่างที่ยังตรวจสอบอยู่",
     returnHome: "กลับหน้าเครื่องคำนวณ",
     amount: "ยอดชำระ",
+    reference: "เลขอ้างอิงรายการ",
+    nextStep: "ไปใช้เครื่องคำนวณต่อ",
   },
   en: {
     checking: ["Checking payment status", "We're checking the original payment, not starting a new one."],
@@ -42,6 +44,8 @@ const copy = {
     preventDuplicate: "If you've already paid, don't pay again while checking.",
     returnHome: "Back to calculator",
     amount: "Amount paid",
+    reference: "Payment reference",
+    nextStep: "Continue to calculator",
   },
 } as const;
 
@@ -82,6 +86,7 @@ function PaymentReturn({ sessionId }: { sessionId: string | null }) {
   const [title, description] = labels[kind];
   const canRetry = Boolean(sessionId) && (kind === "pending" || kind === "retryable" || kind === "rate-limited");
   const amount = paid ? formatPaymentAmount(verification.payment, lang) : null;
+  const reference = paid && sessionId ? sessionId : null;
   const icon = checking ? <Loader2 size={40} className={reduceMotion ? undefined : "spin-animation"} /> :
     paid ? <CheckCircle size={48} color="var(--success)" /> :
     canRetry || kind === "no-payment" ? <Clock size={44} color="var(--primary)" /> :
@@ -102,6 +107,7 @@ function PaymentReturn({ sessionId }: { sessionId: string | null }) {
           <div className={styles.paymentCard}>
             <div className={styles.paymentLabel}>{labels.amount}</div>
             <div className={styles.paymentAmount}>{amount}</div>
+            {reference && <div className={styles.paymentLabel}>{labels.reference}: <code>{reference}</code></div>}
           </div>
         )}
         {!checking && !paid && kind !== "no-payment" && <p className={styles.desc}>{labels.preventDuplicate}</p>}
@@ -111,7 +117,11 @@ function PaymentReturn({ sessionId }: { sessionId: string | null }) {
               <RotateCw size={16} aria-hidden="true" />{labels.retry}
             </button>
           )}
-          <Link href="/" prefetch={false} className={styles.homeLink}>{labels.returnHome}</Link>
+          {paid ? (
+            <Link href="/" prefetch={false} className={styles.btnSecondary}>{labels.nextStep}</Link>
+          ) : (
+            <Link href="/" prefetch={false} className={styles.homeLink}>{labels.returnHome}</Link>
+          )}
         </div>
       </motion.div>
     </div>

@@ -4,7 +4,7 @@ import styles from "../styles/dashboard-blocks.module.css";
 
 interface SkeletonProps {
   variant?: "text" | "kpi" | "chart" | "panel";
-  width?: number;
+  width?: number | string;
   height?: number;
 }
 

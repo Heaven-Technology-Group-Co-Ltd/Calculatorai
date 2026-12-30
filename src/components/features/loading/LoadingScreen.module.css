@@ -5,7 +5,6 @@
 }
 
 .container {
-  min-height: 100vh;
   min-height: 100svh;
   display: grid;
   place-items: center;
@@ -80,9 +79,11 @@
   transition: color var(--transition-fast), background var(--transition-fast);
 }
 
+@media (hover: hover) {
 .entryAction:hover {
   color: var(--bg);
   background: var(--primary);
+}
 }
 
 @media (prefers-reduced-motion: reduce) {

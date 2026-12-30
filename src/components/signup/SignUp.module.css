@@ -5,7 +5,7 @@
 
 /* ── Page Shell ── */
 .shell {
-  min-height: 100vh;
+  min-height: 100svh;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -103,9 +103,9 @@
   padding: var(--space-12) var(--space-16);
   border-radius: var(--radius-sm);
   background: var(--bg);
-  border: 1.5px solid var(--border);
+  border: 1.5px solid color-mix(in srgb, var(--primary) 55%, var(--bg));
   color: var(--text);
-  font-size: var(--fs-3);
+  font-size: var(--fs-input);
   font-family: inherit;
   transition: border-color var(--transition-base), box-shadow var(--transition-base);
   min-height: 46px;
@@ -138,7 +138,7 @@
 .messageError {
   background: var(--error-bg);
   border: 1px solid var(--error-border);
-  color: var(--error);
+  color: color-mix(in srgb, var(--error) 70%, white);
 }
 
 /* ── Submit Button ── */
@@ -161,9 +161,11 @@
   gap: var(--space-8);
 }
 
+@media (hover: hover) {
 .submitBtn:hover:not(:disabled) {
   filter: brightness(1.08);
   box-shadow: 0 4px 20px var(--ursa-primary-alpha-25);
+}
 }
 
 .submitBtn:active:not(:disabled) {
@@ -200,6 +202,19 @@
 }
 
 /* ── Google Button ── */
+.googleError {
+  margin-bottom: var(--space-16);
+  padding: var(--space-8) var(--space-12);
+  border-radius: var(--radius-sm);
+  background: var(--error-bg);
+  border: 1px solid var(--error-border);
+  color: var(--error);
+  font-size: var(--fs-2);
+}
+.googleBtn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
 .googleBtn {
   width: 100%;
   padding: var(--space-12);
@@ -219,9 +234,11 @@
   min-height: 48px;
 }
 
+@media (hover: hover) {
 .googleBtn:hover {
   background: var(--surface-hover);
   border-color: var(--border-hover);
+}
 }
 
 .googleBtn:active {
@@ -250,8 +267,10 @@
   transition: opacity var(--transition-base);
 }
 
+@media (hover: hover) {
 .footerLink:hover {
   opacity: 0.8;
+}
 }
 
 /* ── Loading Spinner (full-page) ── */
@@ -308,7 +327,7 @@
    ═══════════════════════════════════════════════════════════════ */
 
 /* ── Desktop (≥901px) — centered card, generous spacing ── */
-@media (min-width: 900px) {
+@media (min-width: 901px) {
   .shell {
     padding: var(--space-48) var(--space-24);
   }
@@ -340,7 +359,6 @@
 @media (max-width: 640px) {
   .shell {
     padding: var(--space-20) var(--space-12);
-    padding-bottom: calc(var(--space-20) + var(--space-80)); /* bottom nav clearance */
     justify-content: flex-start;
     padding-top: var(--space-24);
   }
@@ -382,7 +400,7 @@
 
   .inputField {
     padding: var(--space-12) var(--space-12);
-    font-size: var(--fs-3);
+    font-size: var(--fs-input);
     min-height: 44px;
   }
 
@@ -438,10 +456,9 @@
 }
 
 /* ── Small Phone (≤400px) — ultra compact, maximized space ── */
-@media (max-width: 640px) {
+@media (max-width: 400px) {
   .shell {
     padding: var(--space-16) var(--space-8);
-    padding-bottom: calc(var(--space-16) + var(--space-80));
     padding-top: var(--space-16);
   }
 
@@ -483,8 +500,8 @@
 
   .inputField {
     padding: var(--space-12) var(--space-12);
-    font-size: var(--fs-2);
-    min-height: 42px;
+    font-size: var(--fs-input);
+    min-height: 44px;
     border-radius: var(--radius-sm);
   }
 

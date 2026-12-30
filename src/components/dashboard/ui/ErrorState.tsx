@@ -15,11 +15,11 @@ export function ErrorState({ message, onRetry }: ErrorStateProps) {
 
   return (
     <Panel padding="lg">
-      <div className={styles.errorWrap}>
+      <div className={styles.errorWrap} role="alert">
         <AlertTriangle size={28} className={styles.errorIcon} />
         <p className={styles.errorText}>{message}</p>
         {onRetry && (
-          <button onClick={onRetry} className={styles.retryBtn}>
+          <button onClick={onRetry} className={styles.retryBtn} aria-label={`${t("dashboard.error.retry")}: ${message}`}>
             <RefreshCw size={14} /> {t("dashboard.error.retry")}
           </button>
         )}

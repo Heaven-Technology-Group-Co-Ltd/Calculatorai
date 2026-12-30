@@ -3,7 +3,8 @@
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
 
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useSyncExternalStore } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, CheckCircle, Clock, RefreshCw, Wrench } from "lucide-react";
 import useSWR from "swr";
 import { useLanguage } from "@/lib/LanguageContext";
@@ -19,15 +20,45 @@ import { IncidentTimeline } from "./components/IncidentTimeline";
 import { KPIBar } from "./components/KPIBar";
 import { ServiceCard } from "./components/ServiceCard";
 import { SystemInfo } from "./components/SystemInfo";
+import { StatusSkeleton } from "./StatusSkeleton";
 import styles from "./StatusClient.module.css";
 
-const REFRESH_INTERVAL_MS = 3_600_000;
+const REFRESH_INTERVAL_MS = 60_000;
+
+export function getSnapshotAgeSeconds(observedAt: string | null | undefined, nowMs: number | null): number | null {
+  if (nowMs === null || !observedAt) return null;
+  const observedMs = new Date(observedAt).getTime();
+  return Number.isFinite(observedMs) ? Math.max(0, Math.round((nowMs - observedMs) / 1000)) : null;
+}
+
+function subscribeSecondClock(onTick: () => void) {
+  const timer = setInterval(onTick, 1000);
+  return () => clearInterval(timer);
+}
+
+function getCurrentSecond() {
+  return Math.floor(Date.now() / 1000);
+}
+
+function getServerSecond() {
+  return null;
+}
 
 export function StatusClient() {
   const { language } = useLanguage();
   const lang = language === "th" ? "th" : "en";
   const t = (th: string, en: string) => statusText(lang, th, en);
-  const [range, setRange] = useState<Range>("24h");
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialRange = (["24h", "7d", "30d"].includes(searchParams?.get("range") ?? "") ? searchParams?.get("range") : "24h") as Range;
+  const [range, setRangeState] = useState<Range>(initialRange);
+  const currentSecond = useSyncExternalStore(subscribeSecondClock, getCurrentSecond, getServerSecond);
+  const setRange = useCallback((next: Range) => {
+    setRangeState(next);
+    const params = new URLSearchParams(searchParams?.toString() ?? "");
+    params.set("range", next);
+    router.replace(`/status?${params.toString()}`, { scroll: false });
+  }, [router, searchParams]);
   // SWR owns the fetch lifecycle (mount, range change, hourly refresh, focus
   // revalidation), so the page keeps no effect-driven state machine.
   const {
@@ -61,6 +92,13 @@ export function StatusClient() {
   const time = receivedDate && Number.isFinite(receivedDate.getTime())
     ? receivedDate.toLocaleString(lang, { dateStyle: "medium", timeStyle: "short" })
       + " · " + new Intl.DateTimeFormat().resolvedOptions().timeZone
+    : null;
+  const observedDate = status?.observedAt ? new Date(status.observedAt) : null;
+  const observedValid = observedDate && Number.isFinite(observedDate.getTime());
+  const snapshotAgeSeconds = observedValid ? getSnapshotAgeSeconds(status?.observedAt, currentSecond === null ? null : currentSecond * 1000) : null;
+  const snapshotIsStale = status?.stale === true || (snapshotAgeSeconds !== null && snapshotAgeSeconds > 180);
+  const observedTime = observedValid
+    ? observedDate.toLocaleTimeString(lang, { hour: "2-digit", minute: "2-digit", second: "2-digit" })
     : null;
   const liveNotice = statusFetchError
     ? status
@@ -100,6 +138,7 @@ export function StatusClient() {
   };
   const banner = banners[bannerState];
   const BannerIcon = banner.icon;
+  const initialLoading = isLoading && !status;
 
   return (
     <div className={styles.container} lang={lang}>
@@ -123,7 +162,8 @@ export function StatusClient() {
             {time ? (
               <span>{t("เวลาตอบกลับล่าสุด", "Last status response at")} <time dateTime={responseTimestamp}>{time}</time></span>
             ) : t("ยังไม่ได้รับข้อมูลสถานะ", "No status response received yet")}
-            {refreshing ? t(" · กำลังอัปเดต…", " · refreshing…") : t(" · อัปเดตอัตโนมัติทุกชั่วโมง", " · auto-refresh 1h")}
+            {refreshing ? t(" · กำลังอัปเดต…", " · refreshing…") : t(" · อัปเดตอัตโนมัติทุก 60 วินาที", " · auto-refresh every 60s")}
+            {snapshotAgeSeconds !== null ? t(` · ข้อมูลเมื่อ ${snapshotAgeSeconds} วินาทีที่แล้ว`, ` · snapshot ${snapshotAgeSeconds}s ago`) : ""}
           </p>
         </div>
         <div className={styles.headerActions}>
@@ -169,6 +209,14 @@ export function StatusClient() {
       </div>
 
       {liveNotice && <p className={styles.dataNotice}>{liveNotice}</p>}
+      {snapshotIsStale && (
+        <p className={styles.dataNotice} role="alert">
+          {t(
+            `ข้อมูลสถานะอาจล่าช้า (บันทึกเมื่อ ${observedTime ?? "ไม่ทราบเวลา"})`,
+            `Status data may be stale (snapshot recorded ${observedTime ?? "at an unknown time"})`,
+          )}
+        </p>
+      )}
 
       {/* Maintenance notice */}
       {status?.maintenanceMode && status.maintenanceMessage && (
@@ -178,8 +226,9 @@ export function StatusClient() {
         </div>
       )}
 
+      {initialLoading && <StatusSkeleton />}
       {/* Overall banner */}
-      <div
+      {!initialLoading && (<div
         className={`${styles.banner} ${styles.fade}`}
         style={
           {
@@ -216,13 +265,13 @@ export function StatusClient() {
             <div className={styles.bannerUptimeLabel}>{t("เวลาที่พร้อมใช้งาน", "Uptime")} · {statusRanges[lang][range]}</div>
           </div>
         )}
-      </div>
+      </div>)}
 
       {/* KPI row */}
-      {overall && <KPIBar lang={lang} stats={overall} incidentCount={historyHasSamples ? incidents.length : null} />}
+      {!initialLoading && overall && <KPIBar lang={lang} stats={overall} incidentCount={historyHasSamples ? incidents.length : null} />}
 
       {/* Service cards */}
-      <section className={styles.fade}>
+      {!initialLoading && (<section className={styles.fade}>
         <h3 className={styles.sectionTitle}>{t("บริการ", "Services")}</h3>
         <div className={styles.services}>
           {SERVICE_META.map((m) => (
@@ -235,7 +284,7 @@ export function StatusClient() {
             />
           ))}
         </div>
-      </section>
+      </section>)}
 
       {/* Charts */}
       <div

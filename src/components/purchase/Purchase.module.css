@@ -23,10 +23,12 @@
   min-height: 38px;
 }
 
+@media (hover: hover) {
 .backBtn:hover {
   color: var(--text);
   border-color: var(--border-hover);
   background: var(--surface-hover);
+}
 }
 
 .header {
@@ -58,7 +60,7 @@
 
 /* ── Plan Card ── */
 .planCard {
-  cursor: pointer;
+  cursor: default;
   position: relative;
   overflow: hidden;
   transition: all var(--transition-base);
@@ -77,9 +79,11 @@
   background: var(--ursa-overlay-alpha-60);
 }
 
+@media (hover: hover) {
 .planCard:hover {
   border-color: var(--border-hover);
   background: var(--surface-hover);
+}
 }
 
 .planCard.active {
@@ -184,9 +188,11 @@
   gap: var(--space-8);
 }
 
+@media (hover: hover) {
 .selectCardBtn:hover {
   border-color: var(--border-hover);
   background: var(--surface-hover);
+}
 }
 
 .selectedCardBtn {
@@ -215,7 +221,7 @@
   font-weight: 700;
   font-size: var(--fs-4);
   background: var(--primary);
-  color: var(--text);
+  color: var(--bg);
   cursor: pointer;
   display: flex;
   align-items: center;
@@ -225,9 +231,11 @@
   transition: all var(--transition-fast);
 }
 
+@media (hover: hover) {
 .checkoutSubmitBtn:hover:not(:disabled) {
   filter: brightness(1.1);
   box-shadow: 0 10px 36px var(--border-gold-hover);
+}
 }
 
 .checkoutSubmitBtn:disabled {
@@ -236,7 +244,7 @@
 }
 
 .checkoutNote {
-  font-size: var(--fs-6);
+  font-size: var(--fs-2);
   color: var(--text-secondary);
   display: flex;
   align-items: center;
@@ -305,7 +313,7 @@
    ═══════════════════════════════════════════════════════════════ */
 
 /* ── Desktop Default (≥901px) ── */
-@media (min-width: 900px) {
+@media (min-width: 901px) {
   .planGrid {
     grid-template-columns: repeat(3, 1fr);
   }
@@ -409,10 +417,9 @@
 }
 
 /* ── Small Phone (≤400px) ── */
-@media (max-width: 640px) {
+@media (max-width: 400px) {
   .container {
     padding: var(--space-16) var(--space-12);
-    padding-bottom: calc(var(--space-16) + var(--space-80));
   }
 
   .planGrid {

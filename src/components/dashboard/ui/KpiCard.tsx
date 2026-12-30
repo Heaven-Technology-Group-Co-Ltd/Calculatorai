@@ -78,12 +78,12 @@ export function KpiCard({
         <div className={`${styles.kpiIconWrap} ${iconClass}`}>{icon}</div>
       </div>
       <div
-        className={`${styles.kpiValue} ${flash ? styles[`kpiFlash_${flash}`] : ""}`}
+        className={`${styles.kpiValue} ${flash === "up" ? styles.kpiFlash_up : flash === "down" ? styles.kpiFlash_down : ""}`}
       >
         {displayValue}
       </div>
       {trend && (
-        <div className={`${styles.kpiTrend} ${styles[`kpiTrend_${trend.direction}`]}`}>
+        <div className={`${styles.kpiTrend} ${trend.direction === "up" ? styles.kpiTrend_up : styles.kpiTrend_down}`}>
           {trend.direction === "up"
             ? <TrendingUp size={14} />
             : <TrendingDown size={14} />

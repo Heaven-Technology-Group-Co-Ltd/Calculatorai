@@ -17,6 +17,7 @@ export function UserActionDialog({ user, action, onClose, onSuccess }: UserActio
   const { t } = useDashboardT();
   const [content, setContent] = useState("");
   const [plan, setPlan] = useState(user.plan);
+  const [confirmingPlan, setConfirmingPlan] = useState(false);
   const isBanned = user.status === "banned";
   const { dialogRef, dialogProps } = useDialog({ open: true, onClose });
   const execute = useCallback(() => {
@@ -32,6 +33,7 @@ export function UserActionDialog({ user, action, onClose, onSuccess }: UserActio
   const invalid = (action === "message" && !content.trim()) || (action === "plan" && plan === user.plan);
   const confirm = async () => {
     if (invalid || submitting) return;
+    if (action === "plan" && !confirmingPlan) { setConfirmingPlan(true); return; }
     try { await run(); onSuccess(); onClose(); } catch { return; }
   };
   const title = action === "message" ? t("dashboard.modal.message.to", { name: user.name || user.email }) : action === "plan" ? t("dashboard.modal.plan.forUser", { name: user.name ?? user.email }) : isBanned ? t("dashboard.modal.ban.titleUnban") : t("dashboard.modal.ban.title");
@@ -45,13 +47,18 @@ export function UserActionDialog({ user, action, onClose, onSuccess }: UserActio
       </div>
       <div className={styles.body}>
         {action === "ban" && <p>{isBanned ? t("dashboard.modal.ban.descriptionUnban", { name: user.name ?? user.email }) : t("dashboard.modal.ban.description", { name: user.name ?? user.email })}</p>}
-        {action === "plan" && <select className={styles.modalSelect} aria-label={t("dashboard.modal.plan.title")} value={plan} onChange={(event) => setPlan(event.target.value)}>{ADMIN_ASSIGNABLE_PLANS.map((option) => <option key={option} value={option}>{planLabels[option]}</option>)}</select>}
+        {action === "plan" && <select className={styles.modalSelect} aria-label={t("dashboard.modal.plan.title")} value={plan} onChange={(event) => { setPlan(event.target.value); setConfirmingPlan(false); }}>{ADMIN_ASSIGNABLE_PLANS.map((option) => <option key={option} value={option}>{planLabels[option]}</option>)}</select>}
         {(action === "message" || (action === "ban" && !isBanned)) && <textarea className={styles.modalTextarea} aria-label={action === "ban" ? t("dashboard.modal.ban.reasonPlaceholder") : t("dashboard.modal.message.placeholder")} placeholder={action === "ban" ? t("dashboard.modal.ban.reasonPlaceholder") : t("dashboard.modal.message.placeholder")} value={content} onChange={(event) => setContent(event.target.value)} maxLength={maxLength} />}
         {action === "message" && <div className={styles.charCount}>{t("dashboard.modal.message.remaining", { count: (maxLength - content.length).toLocaleString() })}</div>}
+        {confirmingPlan && (
+          <div className={styles.confirmBox} role="alert">
+            <p>{t("dashboard.confirm.plan.message", { name: user.name ?? user.email ?? "", from: user.plan, to: plan })}</p>
+          </div>
+        )}
         {error && <div role="alert" className={styles.actionError}>{displayError}</div>}
         <div className={styles.actions}>
           <button type="button" className={styles.btnCancel} onClick={onClose}>{t("dashboard.modal.cancel")}</button>
-          <button type="button" className={action === "ban" && !isBanned ? styles.btnDanger : styles.btnPrimary} onClick={confirm} disabled={invalid || submitting}>{submitting ? busyLabel : submitLabel}</button>
+          <button type="button" className={action === "ban" && !isBanned ? styles.btnDanger : styles.btnPrimary} onClick={confirm} disabled={invalid || submitting}>{submitting ? busyLabel : action === "plan" && confirmingPlan ? t("dashboard.confirm.plan.confirm") : submitLabel}</button>
         </div>
       </div>
     </dialog>

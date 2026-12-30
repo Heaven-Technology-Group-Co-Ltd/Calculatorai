@@ -38,7 +38,7 @@
 
   /* ── Text ── */
   --text: #F2E6DA;
-  --text-secondary: rgba(242, 230, 218, 0.62);
+  --text-secondary: rgba(242, 230, 218, 0.68);
 
   /* ── Radius ── */
   --radius-sm: 8px;
@@ -75,8 +75,8 @@
   --fs-4: 17px;
   --fs-5: 21px;
   --fs-6: 27px;
-  --fs-2xs: 10px;
-  --fs-xs: 11px;
+  --fs-2xs: 12px;
+  --fs-xs: 12px;
   --fs-display-sm: clamp(2rem, 4vw, 3rem);
   --fs-display-lg: clamp(2.5rem, 7vw, 5rem);
   /* 16px prevents automatic page zoom when focusing inputs in iOS Safari. */
@@ -110,8 +110,8 @@
   --level-glow: rgba(236, 204, 168, 0.06);
 
   /* ── Compatibility Aliases (Old → New Mapping) ── */
-  --font-body: var(--font-inter), 'Inter', system-ui, sans-serif;
-  --font-title: var(--font-outfit), 'Outfit', system-ui, sans-serif;
+  --font-body: var(--font-inter), var(--font-noto-thai), 'Inter', system-ui, sans-serif;
+  --font-title: var(--font-outfit), var(--font-noto-thai), 'Outfit', system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), 'JetBrains Mono', monospace;
   --primary-soft: var(--primary-subtle);
   --primary-glow: rgba(232, 184, 150, 0.08);
@@ -238,7 +238,7 @@ body {
   background: var(--bg);
   color: var(--text);
   line-height: 1.6;
-  min-height: 100vh;
+  min-height: 100svh;
 }
 a { color: inherit; text-decoration: none; }
 button { cursor: pointer; font-family: inherit; background: none; border: none; color: inherit; }
@@ -254,7 +254,8 @@ input, textarea { font-family: inherit; }
 
 .app-wrapper {
   width: 100%;
-  max-width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
   padding: var(--space-xl) var(--space-2xl);
   display: flex;
   flex-direction: column;
@@ -274,7 +275,7 @@ input, textarea { font-family: inherit; }
   display: flex;
   flex-direction: column;
   gap: var(--space-lg);
-  height: 100vh;
+  height: 100svh;
   position: sticky;
   top: 0;
   overflow: hidden;
@@ -293,7 +294,7 @@ input, textarea { font-family: inherit; }
     top: 0;
     left: 0;
     bottom: 0;
-    height: 100vh;
+    height: 100svh;
     z-index: var(--z-drawer);
     box-shadow: var(--shadow-lg);
   }
@@ -494,7 +495,7 @@ button.sidebar-bottom-profile {
   border: 1px solid var(--border-hover);
   border-radius: var(--radius-sm);
   color: var(--text);
-  font-size: 0.85rem;
+  font-size: var(--fs-input);
   transition: border-color var(--transition-base), box-shadow var(--transition-base);
   width: 100%;
 }
@@ -820,33 +821,22 @@ dialog.m-info-container[open] {
    RESPONSIVE
    ═══════════════════════════════════════════════════════════════ */
 
-/* Wide Desktop (≥1600px) */
-@media (min-width: 1600px) {
-}
-/* Tablet Landscape (≤1200px) */
-@media (max-width: 1200px) {
-  .sidebar-premium { width: 240px; padding: var(--space-md); }
-}
 /* Tablet Portrait (≤900px) */
 @media (max-width: 900px) {
   .app-wrapper { padding: var(--space-md); gap: var(--space-md); }
   .sidebar-premium {
     position: fixed; left: var(--space-md); top: var(--space-md); bottom: var(--space-md);
-    z-index: var(--z-drawer); width: 280px; max-height: none;
+    z-index: var(--z-drawer); width: min(280px, 85vw); max-width: 85vw; max-height: none;
     box-shadow: var(--shadow-lg); transform: translateX(0);
   }
   .sidebar-premium.closed { transform: translateX(-320px); }
 }
 /* Mobile (≤600px) */
-@media (max-width: 600px) {
+@media (max-width: 640px) {
   .app-wrapper { padding: var(--space-sm); }
   .tile-input-row { grid-template-columns: 1fr; }
   .footer-premium { flex-direction: column; text-align: center; }
   .footer-left { justify-content: center; }
-
-}
-/* Mobile sidebar overlay */
-@media (max-width: 900px) {
 }
 /* ── Hero Premium ── */
 .hero {
@@ -899,13 +889,13 @@ dialog.m-info-container[open] {
   background: none;
   border: none;
   color: var(--text);
-  font-size: 14px;
+  font-size: var(--fs-input);
   font-family: "Inter", sans-serif;
   outline: none;
 }
 .search-row input::placeholder { color: var(--text-secondary); }
 .search-kbd {
-  font-size: 10px; padding: 2px 7px;
+  font-size: 12px; padding: 2px 7px;
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border);
@@ -925,21 +915,21 @@ dialog.m-info-container[open] {
   transition: color var(--transition-fast);
 }
 .search-clear-btn:hover { color: var(--text); }
-@media (max-width: 768px) {
+@media (pointer: coarse), (max-width: 900px) {
+  .search-clear-btn { min-width: var(--tap-target-mobile); min-height: var(--tap-target-mobile); }
+}
+@media (max-width: 640px) {
   .hero { padding: 18px 16px 10px; }
   .hero h1 { font-size: 22px; line-height: 1.3; }
-  .hero p { font-size: 13px; opacity: 0.8; }
+  .hero p { font-size: 13px; }
   .hero-stats { gap: 8px; flex-wrap: wrap; margin-top: 8px; }
-  .hero-stat { font-size: 11px; padding: 3px 8px; background: rgba(255,255,255,0.03); border-radius: var(--radius-sm); border: 1px solid var(--border); }
+  .hero-stat { font-size: 12px; padding: 3px 8px; background: rgba(255,255,255,0.03); border-radius: var(--radius-sm); border: 1px solid var(--border); }
   .search-row { max-width: 100%; height: 46px; }
   .search-row input { font-size: var(--fs-input); }
   input.p-input { font-size: var(--fs-input); height: var(--control-height-md); }
 }
 @media (max-width: 640px) {
   .modal-close { min-width: var(--tap-target-mobile); min-height: var(--tap-target-mobile); display: inline-flex; align-items: center; justify-content: center; }
-}
-@media (max-width: 480px) {
-  .hero h1 { font-size: 20px; }
 }
 /* ═══════════════════════════════════════════════════════════════
    APP SHELL (New Layout — replaces .app-wrapper structure)
@@ -948,7 +938,7 @@ dialog.m-info-container[open] {
   width: 100%;
   max-width: 100%;
   display: flex;
-  min-height: 100vh;
+  min-height: 100svh;
   position: relative;
   background: var(--bg);
 }
@@ -989,7 +979,13 @@ dialog.m-info-container[open] {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
 }
+.topbar-breadcrumb:hover { color: var(--text); }
 .topbar-right {
   display: flex;
   align-items: center;

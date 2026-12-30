@@ -83,6 +83,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
           <button
             key={item.id}
             className={`${styles.navItem}${isActive ? ` ${styles.navItemActive}` : ""}`}
+            aria-current={isActive ? "page" : undefined}
             onClick={() => handleNav(item.id)}
           >
             <Icon className={styles.navIcon} />
@@ -227,6 +228,7 @@ export function DashboardShell({ children }: DashboardShellProps) {
             <button
               key={item.id}
               className={`${styles.bottomNavItem}${isActive ? ` ${styles.bottomNavItemActive}` : ""}`}
+              aria-current={isActive ? "page" : undefined}
               onClick={() => handleNav(item.id)}
             >
               <Icon size={18} />

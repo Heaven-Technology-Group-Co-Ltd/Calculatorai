@@ -77,8 +77,10 @@ export default function ResetPasswordClient() {
     return (
       <div className={styles.shell}>
         <motion.div className={styles.card} variants={fadeSlideUp} custom={0} initial="hidden" animate="visible">
-          <CheckCircle size={48} className={styles.successIcon} />
-          <h2 className={styles.successTitle}>{t("resetPasswordSuccess")}</h2>
+          <div role="status">
+            <CheckCircle size={48} className={styles.successIcon} aria-hidden="true" focusable="false" />
+            <h1 className={styles.successTitle}>{t("resetPasswordSuccess")}</h1>
+          </div>
           <p className={styles.successDesc}>{t("resetPasswordSuccessDesc")}</p>
           <Link href="/login" className={`${styles.submitBtn} ${styles.backLink}`}>
             {t("signUpSignIn")}

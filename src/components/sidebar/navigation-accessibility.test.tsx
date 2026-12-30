@@ -8,7 +8,7 @@ import { DashboardProvider } from "../dashboard/DashboardProvider";
 import { LanguageProvider } from "@/lib/LanguageContext";
 import { departments } from "@/lib/math-data";
 
-vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock("next/navigation", () => ({ useRouter: () => ({ push: vi.fn() }), usePathname: () => "/dashboard", useSearchParams: () => new URLSearchParams() }));
 vi.mock("@/lib/auth-client", () => ({ authClient: { useSession: () => ({ data: null, isPending: false }) } }));
 
 const props: React.ComponentProps<typeof Sidebar> = {
@@ -71,5 +71,15 @@ describe("dashboard date range accessibility", () => {
     const range = markup.match(/<div[^>]*role="group" aria-label="(?:Date range|ช่วงวันที่)"[^>]*>[\s\S]*?<\/div>/)?.[0];
     expect(range?.match(/aria-pressed="true"/g)).toHaveLength(1);
     expect(range?.match(/aria-pressed="false"/g)).toHaveLength(2);
+  });
+});
+
+describe("dashboard nav aria-current", () => {
+  it("marks the active dashboard tab with aria-current", () => {
+    const markup = renderToStaticMarkup(<LanguageProvider><DashboardProvider initialTab="users">
+      <DashboardShell>Dashboard fixture</DashboardShell>
+    </DashboardProvider></LanguageProvider>);
+    const current = markup.match(/aria-current="page"/g) ?? [];
+    expect(current.length).toBeGreaterThanOrEqual(1);
   });
 });

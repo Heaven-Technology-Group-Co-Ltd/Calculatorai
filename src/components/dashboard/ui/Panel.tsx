@@ -11,6 +11,18 @@ interface PanelProps {
   className?: string;
 }
 
+const PANEL_VARIANT_CLASS: Record<NonNullable<PanelProps["variant"]>, string> = {
+  glass: styles.panel_glass,
+  solid: styles.panel_solid,
+  outlined: styles.panel_outlined,
+};
+
+const PANEL_PADDING_CLASS: Record<NonNullable<PanelProps["padding"]>, string> = {
+  sm: styles.panel_pad_sm,
+  md: styles.panel_pad_md,
+  lg: styles.panel_pad_lg,
+};
+
 export function Panel({
   children,
   variant = "glass",
@@ -20,8 +32,8 @@ export function Panel({
 }: PanelProps) {
   const cls = [
     styles.panel,
-    styles[`panel_${variant}`],
-    styles[`panel_pad_${padding}`],
+    PANEL_VARIANT_CLASS[variant],
+    PANEL_PADDING_CLASS[padding],
     hover ? styles.panel_hover : "",
     className,
   ]

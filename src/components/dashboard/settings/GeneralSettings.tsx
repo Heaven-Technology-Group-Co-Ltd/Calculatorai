@@ -10,7 +10,9 @@ import { useToast } from "@/components/ui/Toast";
 type SaveState = "idle" | "saving" | "saved" | "error";
 type LoadState = "loading" | "loaded" | "error";
 
-export function GeneralSettings() {
+interface GeneralSettingsProps { onDirtyChange?: (dirty: boolean) => void; }
+
+export function GeneralSettings({ onDirtyChange }: GeneralSettingsProps) {
   const { t } = useDashboardT();
   const { showToast } = useToast();
   const [name, setName] = useState("");
@@ -18,6 +20,8 @@ export function GeneralSettings() {
   const [state, setState] = useState<SaveState>("idle");
   const [saveError, setSaveError] = useState<string | null>(null);
   const [loadState, setLoadState] = useState<LoadState>("loading");
+  const [loadedValues, setLoadedValues] = useState({ name: "", desc: "" });
+  const dirty = (name !== loadedValues.name || desc !== loadedValues.desc) && loadState === "loaded";
 
   // Values live in site_settings; starting from empty state and saving would
   // overwrite the stored site name with a hardcoded default.
@@ -26,8 +30,8 @@ export function GeneralSettings() {
     apiGet<{ site_name?: string; description?: string }>("/api/settings")
       .then((settings) => {
         if (cancelled) return;
-        if (typeof settings?.site_name === "string") setName(settings.site_name);
-        if (typeof settings?.description === "string") setDesc(settings.description);
+        if (typeof settings?.site_name === "string") { setName(settings.site_name); setLoadedValues((prev) => ({ ...prev, name: settings.site_name as string })); }
+        if (typeof settings?.description === "string") { setDesc(settings.description); setLoadedValues((prev) => ({ ...prev, desc: settings.description as string })); }
         setLoadState("loaded");
       })
       .catch((err) => {
@@ -51,12 +55,21 @@ export function GeneralSettings() {
           { key: "description", value: desc },
         ],
       });
+      setLoadedValues({ name, desc });
       setState("saved");
       showToast(t("dashboard.toast.settingsSaved"));
     } catch (failure) {
       setSaveError(failure instanceof ClientApiError ? failure.message : null);
       setState("error");
     }
+  };
+
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+  }, [dirty, onDirtyChange]);
+
+  const markEdited = () => {
+    if (state === "saved") setState("idle");
   };
 
   return (
@@ -70,7 +83,7 @@ export function GeneralSettings() {
           id="general-site-name"
           className={styles.formInput}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => { setName(e.target.value); markEdited(); }}
         />
       </div>
       <div className={styles.formGroup}>
@@ -81,7 +94,7 @@ export function GeneralSettings() {
           className={styles.formTextarea}
           rows={3}
           value={desc}
-          onChange={(e) => setDesc(e.target.value)}
+          onChange={(e) => { setDesc(e.target.value); markEdited(); }}
         />
       </div>
       {loadState === "error" && (
@@ -89,7 +102,7 @@ export function GeneralSettings() {
           Failed to load current settings. Saving is disabled to prevent data loss.
         </div>
       )}
-      <button className={styles.saveBtn} onClick={handleSave} disabled={loadState !== "loaded" || state === "saving"}>
+      <button className={styles.saveBtn} onClick={handleSave} disabled={loadState !== "loaded" || state === "saving" || !dirty}>
         {t("dashboard.common.save")}
       </button>
       {state === "saved" && <span role="status" className={`${styles.inlineState} ${styles.inlineSuccess}`}>Saved</span>}

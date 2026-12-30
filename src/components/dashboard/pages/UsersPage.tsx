@@ -115,7 +115,7 @@ export function UsersPage() {
                         <button
                           className={styles.actionBtn}
                           title={t("dashboard.users.actions.view")}
-                          aria-label={t("dashboard.users.actions.view")}
+                          aria-label={`${t("dashboard.users.actions.view")}: ${u.name || u.email}`}
                           onClick={() => { setSelectedUser(u); setActiveModal("detail"); }}
                         >
                           <Eye size={16} aria-hidden="true" focusable="false" />
@@ -123,7 +123,7 @@ export function UsersPage() {
                         <button
                           className={styles.actionBtn}
                           title={t("dashboard.users.actions.message")}
-                          aria-label={t("dashboard.users.actions.message")}
+                          aria-label={`${t("dashboard.users.actions.message")}: ${u.name || u.email}`}
                           onClick={() => { setSelectedUser(u); setActiveModal("message"); }}
                         >
                           <Mail size={16} aria-hidden="true" focusable="false" />
@@ -131,7 +131,7 @@ export function UsersPage() {
                         <button
                           className={styles.actionBtn}
                           title={u.status === "banned" ? t("dashboard.users.actions.unban") : t("dashboard.users.actions.ban")}
-                          aria-label={u.status === "banned" ? t("dashboard.users.actions.unban") : t("dashboard.users.actions.ban")}
+                          aria-label={`${u.status === "banned" ? t("dashboard.users.actions.unban") : t("dashboard.users.actions.ban")}: ${u.name || u.email}`}
                           onClick={() => { setSelectedUser(u); setActiveModal("ban"); }}
                         >
                           <Ban size={16} aria-hidden="true" focusable="false" />
@@ -139,7 +139,7 @@ export function UsersPage() {
                         <button
                           className={styles.actionBtn}
                           title={t("dashboard.users.actions.changePlan")}
-                          aria-label={t("dashboard.users.actions.changePlan")}
+                          aria-label={`${t("dashboard.users.actions.changePlan")}: ${u.name || u.email}`}
                           onClick={() => { setSelectedUser(u); setActiveModal("plan"); }}
                         >
                           <CreditCard size={16} aria-hidden="true" focusable="false" />

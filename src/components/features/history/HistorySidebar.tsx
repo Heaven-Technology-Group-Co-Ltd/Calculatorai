@@ -60,7 +60,7 @@ function HistoryItem({
         onClick={onDeleteClick}
         className={`modal-close ${styles.itemDeleteBtn}`}
         disabled={item.saveStatus !== "unconfirmed" && !canChange}
-        aria-label={item.saveStatus === "unconfirmed" ? copy.dismissLocal : copy.delete}
+        aria-label={`${item.saveStatus === "unconfirmed" ? copy.dismissLocal : copy.delete}: ${item.calcTitle}`}
       >
         <Trash2 size={16} aria-hidden="true" focusable="false" />
       </button>
@@ -164,7 +164,7 @@ function HistorySidebarInner({
                   onClick={() => onDelete(item.id)}
                   className={styles.deleteBtn}
                   disabled={item.saveStatus !== "unconfirmed" && !canChange}
-                  aria-label={item.saveStatus === "unconfirmed" ? copy.dismissLocal : copy.delete}
+                  aria-label={`${item.saveStatus === "unconfirmed" ? copy.dismissLocal : copy.delete}: ${item.calcTitle}`}
                 >
                   <Trash2 size={16} aria-hidden="true" focusable="false" />
                 </button>

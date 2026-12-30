@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { LogOut } from "lucide-react";
+import { LogOut, X } from "lucide-react";
 import type { Lang } from "@/types/locale";
 import styles from "./Sidebar.module.css";
 import { useDialog } from "@/hooks/useDialog";
@@ -26,8 +26,16 @@ return (
       className={styles.modalCard}
       {...dialogProps}
     >
+      <button
+        type="button"
+        className={styles.modalCloseBtn}
+        onClick={onClose}
+        aria-label={lang === "th" ? "ปิด" : "Close"}
+      >
+        <X size={18} aria-hidden="true" focusable="false" />
+      </button>
       <div className={styles.modalIconWrap}>
-        <LogOut size={24} color="var(--error)" />
+        <LogOut size={24} color="var(--error)" aria-hidden="true" focusable="false" />
       </div>
       <h3 id="logout-modal-title" className={styles.modalTitle}>
         {lang === "th" ? "ยืนยันการออกจากระบบ" : "Confirm Sign Out"}

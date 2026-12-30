@@ -20,4 +20,15 @@ describe("formula fields and results", () => {
     expect(markup.match(/role="status" aria-atomic="true"/g)).toHaveLength(2);
     expect(markup.match(/type="submit"/g)).toHaveLength(2);
   });
+
+  it("gives Calculate and Reset unique accessible names per formula", () => {
+    const square = getFormulaById("geo_sq")!;
+    const area = getFormulaById("geo_rect")!;
+    const markup = renderToStaticMarkup(<><FormulaCard formula={square} lang="en" initialInputs={{ s: "2" }} /><FormulaCard formula={area} lang="en" initialInputs={{ w: "2", h: "3" }} /></>);
+    const labels = Array.from(markup.matchAll(/aria-label="([^"]+)"/g), m => m[1]);
+    expect(labels).toContain(`Calculate — ${square.title.en}`);
+    expect(labels).toContain(`RESET — ${square.title.en}`);
+    expect(labels).toContain(`Calculate — ${area.title.en}`);
+    expect(labels).toContain(`RESET — ${area.title.en}`);
+  });
 });

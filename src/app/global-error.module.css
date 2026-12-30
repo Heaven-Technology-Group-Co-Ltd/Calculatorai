@@ -1,4 +1,4 @@
-.body { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: var(--space-32); background: var(--bg); color: var(--text); font-family: var(--font-body); text-align: center; }
+.body { min-height: 100svh; display: flex; align-items: center; justify-content: center; padding: var(--space-32); background: var(--bg); color: var(--text); font-family: var(--font-body); text-align: center; }
 .content { max-width: 36rem; }
 .title { margin-bottom: var(--space-16); color: var(--error); font-size: var(--fs-display-sm); letter-spacing: var(--tracking-display); }
 .message { margin-bottom: var(--space-32); color: var(--text-secondary); opacity: 0.7; }

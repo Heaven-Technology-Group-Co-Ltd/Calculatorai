@@ -202,7 +202,7 @@ export function PurchaseClient({ initialSelectedPlan = "yearly", recurringBillin
           return (
             <div
               key={pkg.id}
-              className={`${styles.planCard} ${pkg.highlighted ? styles.active : ""} ${loading || locked ? styles.planCardDisabled : ""} ${isActive ? styles.planCardActive : ""}`}
+              className={`${styles.planCard} ${pkg.highlighted ? styles.active : ""} ${loading || locked || !checkoutEnabled ? styles.planCardDisabled : ""} ${isActive ? styles.planCardActive : ""}`}
               style={{
                 transform: isActive ? "scale(0.97)" : "scale(1)",
               }}
