@@ -33,6 +33,8 @@ async function readCounts(client: SupabaseClient, users: string, views: string, 
     client.from("users").select("id", { count: "exact", head: true }).gte("last_active_at", active),
   ]);
   if (total.error) throw new Error(`users: ${total.error.message}`);
+  if (recent.error) throw new Error("Failed to load recent users");
+  if (viewsTotal.error) throw new Error("Failed to load page views");
   if (activeUsers.error) throw new Error("Failed to load active users");
   return { totalUsers: total.count, recentUsers: recent.count, views: viewsTotal.count, activeUsers: activeUsers.count };
 }
@@ -59,6 +61,8 @@ export async function GET(request: NextRequest) {
       supabase.from("users").select("name, created_at").order("created_at", { ascending: false }).limit(8),
     ]);
     if (viewRows.error) throw new Error(`page_views: ${viewRows.error.message}`);
+    if (signupRows.error) throw new Error(`users signups: ${signupRows.error.message}`);
+    if (latest.error) throw new Error(`users latest: ${latest.error.message}`);
     const { totalUsers, recentUsers, views: totalPageViews7d, activeUsers } = counts;
     const signups = signupRows.data;
     const latestUsers = latest.data;

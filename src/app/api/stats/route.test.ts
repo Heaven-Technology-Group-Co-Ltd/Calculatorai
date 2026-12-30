@@ -62,4 +62,29 @@ describe("GET /api/stats", () => {
     expect(body.data.deviceData.map(({ device, count, value }: { device: string; count: number; value: number }) => ({ device, count, value })))
       .toEqual([{ device: "Desktop", count: 1, value: 50 }, { device: "Mobile", count: 1, value: 50 }, { device: "Tablet", count: 0, value: 0 }]);
   });
+
+  it("surfaces failed signup and latest-user queries as 500 instead of silent empty activity", async () => {
+    const now = new Date().toISOString();
+    const failedUsers: Array<{ error: unknown }> = [
+      { error: null },
+      { error: null },
+      { error: null },
+      { error: null },
+      { error: new Error("users unavailable") },
+    ];
+    let userReads = 0;
+    mocks.from.mockImplementation((table: string) => {
+      const chain = {
+        select: () => chain, gte: () => chain, eq: () => chain, in: () => chain, order: () => chain, limit: () => chain, range: () => chain,
+        then: (resolve: (value: unknown) => void) => resolve(
+          table === "users" ? { ...failedUsers[userReads++ % failedUsers.length], data: [], count: 0 }
+            : { data: [{ session_id: "s", user_agent: "desktop", created_at: now }], count: 1, error: null },
+        ),
+      };
+      return chain;
+    });
+    const response = await GET(new NextRequest("https://example.com/api/stats"));
+    expect(response.status).toBe(500);
+    expect((await response.json()).success).toBe(false);
+  });
 });

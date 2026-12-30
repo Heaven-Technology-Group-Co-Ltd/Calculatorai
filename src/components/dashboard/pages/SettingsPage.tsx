@@ -3,6 +3,7 @@
 import { useState, useCallback, useRef } from "react";
 import { useDashboardT, type DashboardTKey } from "../i18n/useDashboardT";
 import { GeneralSettings } from "../settings/GeneralSettings";
+import { ProfileSettings } from "../settings/ProfileSettings";
 import { SecuritySettings } from "../settings/SecuritySettings";
 import { BillingSettings } from "../settings/BillingSettings";
 import { WebhookManager } from "../settings/WebhookManager";
@@ -10,6 +11,7 @@ import styles from "../styles/dashboard-settings.module.css";
 
 const TABS: { key: string; labelKey: DashboardTKey }[] = [
   { key: "General", labelKey: "dashboard.settings.general" },
+  { key: "Profile", labelKey: "dashboard.settings.profile" },
   { key: "Security", labelKey: "dashboard.settings.security" },
   { key: "Billing", labelKey: "dashboard.settings.billing" },
   { key: "Webhooks", labelKey: "dashboard.settings.webhooks" },
@@ -68,6 +70,7 @@ export function SettingsPage() {
       )}
       <div className={styles.settingsContent} id={`settings-panel-${active}`} role="tabpanel" aria-labelledby={`settings-tab-${active}`}>
         {active === "General" && <GeneralSettings onDirtyChange={setDirty} />}
+        {active === "Profile" && <ProfileSettings onDirtyChange={setDirty} />}
         {active === "Security" && <SecuritySettings />}
         {active === "Billing" && <BillingSettings />}
         {active === "Webhooks" && <WebhookManager />}

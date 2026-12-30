@@ -799,12 +799,13 @@ dialog.m-info-container[open] {
 .lang-dropdown-wrapper { position: relative; }
 .lang-dropdown-menu {
   position: absolute; top: calc(100% + 4px); right: 0;
-  background: var(--surface-card);
-  border: 1px solid var(--border);
+  background: var(--surface-opaque);
+  border: 1px solid var(--border-gold);
   border-radius: var(--radius-sm);
-  box-shadow: var(--shadow-md);
-  z-index: 50;
+  box-shadow: var(--shadow-lg);
+  z-index: var(--z-modal);
   min-width: 140px;
+  overflow: hidden;
   animation: fadeUp 0.15s ease;
 }
 .lang-dropdown-item {
@@ -813,9 +814,13 @@ dialog.m-info-container[open] {
   font-size: 0.8rem; color: var(--text-secondary);
   transition: all var(--transition-fast);
   cursor: pointer;
-  border: none; background: none;
+  border: none; background: var(--surface-opaque);
+  min-height: 36px;
 }
-.lang-dropdown-item:hover { background: var(--surface); color: var(--text); }
+@media (pointer: coarse), (max-width: 900px) {
+  .lang-dropdown-item { min-height: var(--tap-target-mobile); }
+}
+.lang-dropdown-item:hover { background: var(--sidebar-bg); color: var(--text); }
 .lang-dropdown-item.active { color: var(--primary); }
 /* ═══════════════════════════════════════════════════════════════
    RESPONSIVE

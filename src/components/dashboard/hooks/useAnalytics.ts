@@ -17,11 +17,6 @@ export interface PlanItem {
   value: number;
 }
 
-export interface CountryItem {
-  name: string;
-  value: number;
-}
-
 export interface SessionsResponse {
   totalCalculations: number;
   activeSessions: number;
@@ -38,22 +33,15 @@ export interface FunnelStage {
   percentage: number;
 }
 
-export interface GeoResponse {
-  countries: CountryItem[];
-}
-
-type AnalyticsType = "sessions" | "funnel" | "geo";
+type AnalyticsType = "sessions" | "funnel";
 
 type AnalyticsResponse<T extends AnalyticsType> = T extends "sessions"
   ? SessionsResponse
-  : T extends "funnel"
-    ? FunnelStage[]
-    : GeoResponse;
+  : FunnelStage[];
 
 const ENDPOINT: Record<AnalyticsType, string> = {
   sessions: "/api/analytics/sessions",
   funnel: "/api/analytics/funnel",
-  geo: "/api/analytics/geo",
 };
 
 /**
