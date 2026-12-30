@@ -123,7 +123,7 @@
   font-weight: 600;
 }
 
-.userName { font-size: var(--fs-2); font-weight: 600; color: var(--text); }
+.userName { font-size: var(--fs-2); font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .userRole { font-size: var(--fs-xs); color: var(--text-secondary); }
 
 /* ── Main area (topbar + content, right of sidebar) ── */

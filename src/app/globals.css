@@ -232,7 +232,7 @@
 }
 /* ── Reset ── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; }
+html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; background: var(--bg); color-scheme: dark; }
 body {
   font-family: var(--font-body);
   background: var(--bg);
@@ -241,6 +241,7 @@ body {
   min-height: 100svh;
 }
 a { color: inherit; text-decoration: none; }
+h1, h2, h3, h4 { line-height: 1.45; }
 button { cursor: pointer; font-family: inherit; background: none; border: none; color: inherit; }
 input, textarea { font-family: inherit; }
 ::-webkit-scrollbar { width: 6px; }
@@ -348,14 +349,18 @@ input, textarea { font-family: inherit; }
   border-color: var(--border-gold);
 }
 .sidebar-nav-item i, .sidebar-nav-item svg { width: 16px; height: 16px; flex-shrink: 0; }
-/* ── Nav label — truncate with ellipsis ── */
+/* ── Nav label — wrap whole words, clamp to two lines with ellipsis ── */
 .navLabel {
-  display: block;
+  display: -webkit-box;
   flex: 1;
   min-width: 0;
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
+  word-break: normal;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  line-height: 1.45;
 }
 /* Department Navigation */
 .dept-nav-item {
@@ -852,6 +857,7 @@ dialog.m-info-container[open] {
   font-size: var(--fs-display-sm);
   letter-spacing: var(--tracking-display);
   font-weight: 800;
+  line-height: 1.45;
   margin-bottom: 6px;
 }
 .hero p {
@@ -925,7 +931,7 @@ dialog.m-info-container[open] {
 }
 @media (max-width: 640px) {
   .hero { padding: 18px 16px 10px; }
-  .hero h1 { font-size: 22px; line-height: 1.3; }
+  .hero h1 { font-size: 22px; line-height: 1.5; }
   .hero p { font-size: 13px; }
   .hero-stats { gap: 8px; flex-wrap: wrap; margin-top: 8px; }
   .hero-stat { font-size: 12px; padding: 3px 8px; background: rgba(255,255,255,0.03); border-radius: var(--radius-sm); border: 1px solid var(--border); }

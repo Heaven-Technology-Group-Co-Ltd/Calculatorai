@@ -63,7 +63,7 @@ const SidebarSectionInner: React.FC<SidebarSectionProps> = ({
       >
         {/* Label + Count */}
         <span className={styles.sectionLeft}>
-          <span className={`sidebar-section-title ${styles.sectionLabel}`}>
+          <span className={`sidebar-section-title ${styles.sectionLabel}`} title={label}>
             {label}
           </span>
           {itemCount !== undefined && (

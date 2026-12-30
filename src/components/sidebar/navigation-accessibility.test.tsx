@@ -82,4 +82,13 @@ describe("dashboard nav aria-current", () => {
     const current = markup.match(/aria-current="page"/g) ?? [];
     expect(current.length).toBeGreaterThanOrEqual(1);
   });
+
+  it("exposes full-text titles for dashboard nav items, page title and the admin user name", () => {
+    const markup = renderToStaticMarkup(<LanguageProvider><DashboardProvider initialTab="users">
+      <DashboardShell>Dashboard fixture</DashboardShell>
+    </DashboardProvider></LanguageProvider>);
+    expect(markup).toMatch(/<span[^>]*title="Users"[^>]*>Users<\/span>/);
+    expect(markup).toMatch(/title="Overview"/);
+    expect(markup.match(/title="Admin"/g)).toHaveLength(2);
+  });
 });
