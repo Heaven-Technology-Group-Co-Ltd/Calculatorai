@@ -433,8 +433,10 @@ export function AppShell() {
                 <span>{uiTranslations.navStatus[lang]}</span>
               </a>
               <div className="footer-credit">
-                <span className={styles.footerCreditSpan}>© {new Date().getFullYear()} Heaven Developer Team. All rights reserved.</span>
+                <span className={styles.footerCreditSpan}>Developed By</span>
+                <strong>Heaven Developer Team</strong>
               </div>
+              <div className="footer-copyright">© {new Date().getFullYear()} All rights reserved.</div>
             </div>
             <div className="footer-version">Release v{pkg.version}{process.env.NEXT_PUBLIC_CALCULATORAI_BUILD ?? ""}</div>
           </div>
