@@ -589,6 +589,11 @@ button.sidebar-bottom-profile {
   gap: var(--space-xs);
 }
 .footer-credit strong { color: var(--primary); font-weight: 600; }
+.footer-copyright {
+  flex-basis: 100%;
+  font-size: 0.75rem;
+  color: var(--text-secondary);
+}
 .footer-version {
   font-size: 0.65rem;
   padding: 4px 12px;
